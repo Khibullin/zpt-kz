@@ -197,3 +197,44 @@ class UploadHistoryTests(TestCase):
             response = self.client.get(reverse(name, args=[self.offer.pk]),
                 {'apify_source': self.payload['source']})
             self.assertEqual(response.status_code, 403)
+
+    def test_comparison_identifies_upload_and_returns_to_it_without_legacy_batch_link(self):
+        from datetime import date
+        self.offer.supplier_checked_on = date(2026, 11, 28)
+        self.offer.save(update_fields=['supplier_checked_on'])
+        self.payload['rows'][0]['application'] = 'Camry XV40/XV50'
+        event = self.import_event()
+        url = reverse('procurement:comparison', args=[self.offer.pk])
+        response = self.client.get(url, {'apify_source': self.payload['source']})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Загрузка: ' + self.payload['label'])
+        self.assertContains(response, 'Применимость из подбора: Camry XV40/XV50')
+        self.assertNotContains(response, 'К первым 10')
+        self.assertContains(response, 'Назад к загрузке')
+        self.assertContains(response, 'Прайс Phaeton DC: дата неизвестна')
+        self.assertContains(response, 'Город цены: Алматы')
+        self.assertContains(response, 'Дата наблюдения в источнике: 2026-11-29')
+        target = response.context['list_url']
+        from urllib.parse import parse_qs, urlsplit
+        self.assertEqual(parse_qs(urlsplit(target).query)['upload'], [str(event.pk)])
+        self.assertEqual(self.client.get(target).context['total'], 1)
+        # The original filter/search state remains on a valid return to this batch.
+        target += '&q=CTR'
+        response = self.client.get(url, {'apify_source': self.payload['source'], 'next': target})
+        self.assertEqual(response.context['list_url'], target)
+        # An unrelated older register is not a valid return target for this upload.
+        response = self.client.get(url, {'apify_source': self.payload['source'],
+            'next': reverse('procurement:dashboard') + '?mode=best&batch=next50'})
+        self.assertIn('upload=' + str(event.pk), response.context['list_url'])
+
+    def test_manual_unknown_pricelist_date_does_not_borrow_old_supplier_date(self):
+        from datetime import date
+        from .request_snapshot_import import supplier_snapshot_date
+        self.import_event()
+        audit = KaspiPriceAudit.objects.get()
+        old = date(2026, 11, 28)
+        self.assertIsNone(supplier_snapshot_date(audit, old))
+        audit.price_evidence = {'supplier_checked_on': '2026-11-25'}
+        self.assertEqual(supplier_snapshot_date(audit, old), date(2026, 11, 25))
+        audit.price_evidence = {}
+        self.assertEqual(supplier_snapshot_date(audit, old), old)

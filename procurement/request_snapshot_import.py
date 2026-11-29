@@ -86,7 +86,13 @@ def scoped_offer_index(saved, brands):
 
 def supplier_snapshot_date(audit, fallback):
     from datetime import date
-    value = (audit.price_evidence or {}).get('supplier_checked_on') if audit else None
+    evidence = (audit.price_evidence or {}) if audit else {}
+    # An unknown date of the manually uploaded pricelist is not the date of
+    # an older supplier Offer. Keep that absence explicit in every display.
+    manual = evidence.get('source_type') == 'manual_browser'
+    if manual:
+        fallback = None
+    value = evidence.get('supplier_pricelist_date') if manual else evidence.get('supplier_checked_on')
     try:
         return date.fromisoformat(value) if value else fallback
     except (ValueError, TypeError):

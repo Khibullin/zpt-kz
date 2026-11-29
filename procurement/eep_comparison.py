@@ -3,7 +3,7 @@
 Use the same Apify price-audit card selected by the visible buying list.
 Never infer missing product attributes from a price-only export.
 """
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs, urlencode
 from datetime import date, datetime, timedelta
 import re
 import logging
@@ -146,8 +146,9 @@ def _comparison_impl(request, pk):
     # Recorded upload rows remain reviewable even when financial gates failed.
     # Scope by this supplier AND exact saved source, with the same staff access.
     from .upload_history import upload_history
-    upload_review = bool(source_file and any(
-        entry['source'] == source_file for entry in upload_history(offer.supplier)))
+    upload_entry = next((entry for entry in upload_history(offer.supplier)
+                         if entry['source'] == source_file), None) if source_file else None
+    upload_review = upload_entry is not None
     # Both unverified export review flows are staff-only, even when an offer
     # also has an older buying-register entry. Do not disclose review evidence
     # through the generic workspace user's comparison detail URL.
@@ -288,6 +289,11 @@ def _comparison_impl(request, pk):
         list_path = reverse("procurement:apify_review")
     if parsed.scheme or parsed.netloc or parsed.path != list_path:
         target = list_path if apify_second_review or srr_snapshot or apify_crossquery_review else list_path + "?mode=best"
+    if upload_entry and (parsed.scheme or parsed.netloc or parsed.path != reverse('procurement:dashboard')
+                         or parse_qs(parsed.query).get('upload', [''])[0] not in
+                         (str(upload_entry['id']), 'latest', 'today')):
+        target = reverse('procurement:dashboard') + '?' + urlencode({
+            'mode': 'best', 'supplier': offer.supplier_id, 'upload': upload_entry['id']})
     kaspi_url = ((audit.card_url if audit else "") or
                  (srr_snapshot["url"] if srr_snapshot else "") or
                  (candidate.url if candidate else "") or
@@ -305,7 +311,8 @@ def _comparison_impl(request, pk):
     kaspi_price_stale = is_price_stale(kaspi_checked_at)
     from .comparison_screenshot_ai import screenshot_price_applies
     return render(request, "procurement/eep_comparison.html",
-                  context(request, offer=offer, rows=rows,
+                  context(request, offer=offer, rows=rows, comparison_upload=upload_entry,
+                          upload_application=(audit.price_evidence.get('application', '') if audit else ''),
                           supplier_photo=supplier_photos[0] if supplier_photos else "",
                           supplier_gallery=supplier_photos[1:],
                           kaspi_photo=kaspi_photos[0] if kaspi_photos else "",
