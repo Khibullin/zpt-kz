@@ -663,7 +663,8 @@ def upload(request, kaspi_only=False):
     ]
     form.fields['supplier'].initial = 'Omega'
     if request.procurement_role == 'admin':
-        form.fields['kind'].choices.append(('manual_buying', 'Ручная проверка цен Kaspi (JSON)'))
+        form.fields['kind'].choices = [*form.fields['kind'].choices,
+            ('manual_buying', 'Ручная проверка цен Kaspi (JSON)')]
     if kaspi_only:
         allowed_kinds = {'demand', 'competitors', 'matches', 'card_searches', 'apify_kaspi', 'apify_kaspi_all', 'manual_buying'}
         form.fields['kind'].choices = [

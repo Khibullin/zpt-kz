@@ -40,7 +40,7 @@
 {% if mode == 'best' %}
 <form method="get" class="buying-filter-line" id="buying-filter-line">
 <input type="hidden" name="mode" value="best">
-{% for key,values in request.GET.lists %}{% if key == 'batch' or key == 'apify_source' or key == 'rechecked' or key == 'sort' %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endif %}{% endfor %}
+{% for key,values in request.GET.lists %}{% if key == 'batch' or key == 'rechecked' or key == 'sort' %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endif %}{% endfor %}
 <label class="filter-field">Поставщик {{ filter_form.supplier }}</label>
 <label class="filter-field" style="max-width:360px">Загрузка <select name="upload" id="buying-upload-filter" style="max-width:100%">
 <option value="">Все загрузки</option>

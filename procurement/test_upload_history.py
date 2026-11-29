@@ -108,6 +108,7 @@ class UploadHistoryTests(TestCase):
         def file():
             return SimpleUploadedFile('manual.json', json.dumps(self.payload).encode(), content_type='application/json')
         url = reverse('procurement:upload')
+        self.assertContains(self.client.get(url), '<option value="manual_buying">', html=False)
         result = self.client.post(url, {'kind': 'manual_buying', 'supplier': 'Omega',
             'checked_on': '2026-11-29', 'file': file()})
         self.assertEqual(result.status_code, 400)
