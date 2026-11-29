@@ -327,6 +327,19 @@ class KaspiActiveExportRow(models.Model):
         ]
 
 
+class KaspiActiveSourceFile(models.Model):
+    """Private original ACTIVE bytes for a batch; never reconstruct stock columns."""
+    id = models.BigAutoField(primary_key=True)
+    batch = models.OneToOneField(
+        "catalog.CatalogImportBatch", on_delete=models.CASCADE,
+        related_name="repricer_source_file",
+    )
+    filename = models.CharField(max_length=255)
+    sha256 = models.CharField(max_length=64)
+    content = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class KaspiRepricerSearchSettings(models.Model):
     """Persisted operator choices for producing an Apify input file.
 
@@ -396,3 +409,4 @@ class KaspiActiveCityCheck(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=('active_row', 'city'), name='repr_active_city_check_unique')]
+

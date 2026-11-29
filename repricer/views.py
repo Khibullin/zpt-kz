@@ -342,7 +342,9 @@ def repricer_dashboard(request):
     apify_coverage = {row['city']: row for row in KaspiActiveCityCheck.objects.filter(
         active_row__batch=active_batch).values('city').annotate(
             checked=Count('active_row_id', distinct=True), last=Max('checked_at'))}
+    from .price_upload import price_panel
     response = render(request, "repricer/dashboard.html", {
+        "kaspi_price_panel": price_panel(request, active_batch),
         "monitored": monitored, "page": page, "page_numbers": page_numbers, "search": search, "supplier": supplier,
         "status": status, "selected_city": city, "cities": KASPI_KZ_CITIES,
         "suppliers": ProductKaspiListing._meta.get_field("product").related_model.SUPPLIER_CHOICES,
@@ -555,4 +557,5 @@ def repricer_export(request):
     )
     response["Content-Disposition"] = 'attachment; filename="zpt-kaspi-price-control.xlsx"'
     return response
+
 

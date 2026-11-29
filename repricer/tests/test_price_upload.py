@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from openpyxl import Workbook, load_workbook
 
-from repricer.models import KaspiActiveExportRow, KaspiManualPriceDraft, KaspiActiveCompetitorOffer, KaspiActiveCityCheck
+from repricer.models import KaspiActiveExportRow, KaspiManualPriceDraft, KaspiActiveCompetitorOffer, KaspiActiveCityCheck, KaspiActiveSourceFile
 from django.utils import timezone
 from procurement.models import Activity
 from repricer.price_upload import HEADERS
@@ -34,7 +34,19 @@ class KaspiPriceUploadTests(TestCase):
         self.active.competitor_min_price = 2201
         self.active.competitor_scan_status = 'MATCHED'
         self.active.save()
-        return self.client.get(reverse('repricer:prepare_prices'))
+        from hashlib import sha256
+        data = self.file().read()
+        digest = sha256(data).hexdigest()
+        self.batch.file_sha256 = digest
+        self.batch.save(update_fields=['file_sha256'])
+        KaspiActiveSourceFile.objects.update_or_create(batch=self.batch, defaults={
+            'filename': 'ACTIVE.xlsx', 'sha256': digest, 'content': data})
+        return self.page()
+
+    def page(self):
+        response = self.client.get(reverse('repricer:dashboard'))
+        response.context = response.context['kaspi_price_panel']
+        return response
 
     def file(self, duplicate=False, current=2700, headers=HEADERS):
         wb = Workbook()
@@ -52,7 +64,7 @@ class KaspiPriceUploadTests(TestCase):
     def download(self, response=None, **kwargs):
         response = response or self.ready()
         data = {'plan_token': response.context['plan_token'], 'selected': [str(self.active.pk)],
-                'kaspi_template': self.file()}
+                'action': 'download'}
         data.update(kwargs)
         return self.client.post(reverse('repricer:prepare_prices'), data)
 
@@ -82,33 +94,35 @@ class KaspiPriceUploadTests(TestCase):
         self.assertEqual(response.context['skipped'], 1)
         self.active.competitor_scan_status = 'NOT_CONFIRMED'
         self.active.save()
-        response = self.client.get(reverse('repricer:prepare_prices'))
+        response = self.page()
         self.assertFalse(response.context['eligible'])
 
     def test_reject_changed_monitoring_after_preview(self):
         response = self.ready()
         self.verified(self.active, 1900)
         output = self.download(response)
-        self.assertEqual(output.status_code, 400)
-        self.assertContains(output, 'Данные контроля цен изменились', status_code=400)
+        self.assertEqual(output.status_code, 302)
+        self.assertContains(self.client.get(output.url), 'Данные контроля цен изменились')
 
     def test_reject_bad_template_duplicate_sku_and_conflicting_price(self):
         response = self.ready()
         for file in [self.file(headers=('Wrong',) + HEADERS[1:]), self.file(duplicate=True), self.file(current=2800)]:
-            output = self.download(response, kaspi_template=file)
-            self.assertEqual(output.status_code, 400)
-            self.assertNotIn('Content-Disposition', output)
+            from repricer.price_upload import update_price_file
+            with self.assertRaises(ValueError):
+                update_price_file(file, response.context['eligible'])
 
     def test_reject_empty_selection_and_tampered_token(self):
         response = self.ready()
         for overrides in [{'selected': []}, {'plan_token': 'tampered'}, {'selected': [str(self.unknown.pk)]}]:
-            self.assertEqual(self.download(response, **overrides).status_code, 400)
+            result = self.download(response, **overrides)
+            self.assertEqual(result.status_code, 302)
+            self.assertNotIn('Content-Disposition', result)
 
     def test_reject_duplicate_source_and_no_stock(self):
         self.ready()
         KaspiActiveExportRow.objects.create(batch=self.batch, row_number=4,
             master_sku=self.active.master_sku, status='DUPLICATE_MASTER_SKU')
-        response = self.client.get(reverse('repricer:prepare_prices'))
+        response = self.page()
         self.assertFalse(response.context['eligible'])
 
     def test_all_pages_are_in_plan(self):
@@ -117,8 +131,8 @@ class KaspiPriceUploadTests(TestCase):
             KaspiActiveExportRow(batch=self.batch, row_number=i+5, master_sku=f'unknown-{i}', status='MISSING_LISTING')
             for i in range(25)
         ])
-        response = self.client.get(reverse('repricer:prepare_prices') + '?page=2&city=Almaty')
-        self.assertEqual(len(response.context['plan']), 27)
+        response = self.client.get(reverse('repricer:dashboard') + '?page=2&city=Almaty')
+        self.assertEqual(len(response.context['kaspi_price_panel']['plan']), 27)
 
     def test_staff_only_and_csrf(self):
         self.client.force_login(User.objects.create_user('ordinary'))
@@ -135,7 +149,7 @@ class KaspiPriceUploadTests(TestCase):
         self.unknown.competitor_scan_status = 'MATCHED'
         self.unknown.competitor_min_price = 4000
         self.unknown.save()
-        response = self.client.get(reverse('repricer:prepare_prices'))
+        response = self.page()
         eligible = {item['sku']: item for item in response.context['eligible']}
         self.assertEqual(eligible['UNMAPPED']['new'], 3880)
         output = self.download(response, selected=[str(self.unknown.pk)])
@@ -153,11 +167,79 @@ class KaspiPriceUploadTests(TestCase):
                 self.active.competitor_scan_status = 'MATCHED'
                 self.active.competitor_min_price = minimum
                 self.active.save()
-                response = self.client.get(reverse('repricer:prepare_prices'))
+                response = self.page()
                 self.assertFalse(response.context['eligible'])
 
     def test_upload_defense_rejects_a_price_increase(self):
         from repricer.price_upload import update_price_file
         with self.assertRaisesMessage(ValueError, 'только снижение'):
             update_price_file(self.file(), [{'sku': '1017110XEN01', 'current': 2700, 'new': 2800}])
+
+    def test_old_bookmark_redirects_to_same_output_block(self):
+        self.assertRedirects(self.client.get(reverse('repricer:prepare_prices')),
+            reverse('repricer:dashboard') + '#kaspi-output', fetch_redirect_response=False)
+
+    def test_inline_panel_counts_reconcile_and_requires_no_template_upload(self):
+        page = self.ready()
+        panel = page.context
+        self.assertEqual(panel['lower'] + panel['unchanged'] + panel['review'], 2)
+        self.assertContains(page, 'Скачать файл для Kaspi')
+        self.assertNotContains(page, 'name="kaspi_template"')
+        self.assertTrue(panel['has_source'])
+        result = self.download(page)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(self.client.session['repricer_download_result']['count'], 1)
+
+    def test_legacy_source_restoration_is_exact_and_does_not_reset_monitoring(self):
+        page = self.ready()
+        original = bytes(KaspiActiveSourceFile.objects.get(batch=self.batch).content)
+        KaspiActiveSourceFile.objects.filter(batch=self.batch).delete()
+        page = self.page()
+        self.assertTrue(page.context['needs_source'])
+        url = reverse('repricer:prepare_prices')
+        token = page.context['plan_token']
+        bad = self.client.post(url, {'action': 'restore_source', 'plan_token': token,
+            'active_source': self.file(current=9999)}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(bad.status_code, 400)
+        self.assertFalse(KaspiActiveSourceFile.objects.exists())
+        restored = self.client.post(url, {'action': 'restore_source', 'plan_token': token,
+            'active_source': SimpleUploadedFile('ACTIVE.xlsx', original)}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(restored.status_code, 200)
+        self.active.refresh_from_db()
+        self.assertEqual(self.active.competitor_min_price, 2201)
+        self.assertEqual(self.download(self.page()).status_code, 200)
+
+    def test_source_corruption_blocks_download(self):
+        page = self.ready()
+        KaspiActiveSourceFile.objects.filter(batch=self.batch).update(content=b'changed')
+        result = self.client.post(reverse('repricer:prepare_prices'), {
+            'action': 'download', 'plan_token': page.context['plan_token'],
+            'selected': [str(self.active.pk)]}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(result.status_code, 400)
+        self.assertIn('оригинал', result.json()['error'])
+        self.assertNotIn('Content-Disposition', result)
+
+    def test_clear_retains_source_and_floor_but_resets_download_status(self):
+        self.download(self.ready())
+        original = bytes(KaspiActiveSourceFile.objects.get(batch=self.batch).content)
+        floors = list(Activity.objects.filter(action='repricer_price_floor').values_list('id', flat=True))
+        self.client.post(reverse('repricer:apify_clear'))
+        self.assertEqual(bytes(KaspiActiveSourceFile.objects.get(batch=self.batch).content), original)
+        self.assertEqual(list(Activity.objects.filter(action='repricer_price_floor').values_list('id', flat=True)), floors)
+        self.assertNotIn('repricer_download_result', self.client.session)
+        self.assertFalse(self.page().context['monitored'])
+
+    def test_ajax_floor_save_returns_recalculated_panel_without_navigation(self):
+        page = self.ready()
+        Activity.objects.filter(action='repricer_price_floor').delete()
+        page = self.page()
+        self.assertEqual(len(page.context['floor_rows']), 1)
+        result = self.client.post(reverse('repricer:prepare_prices'), {
+            'action': 'save_floors', 'plan_token': page.context['plan_token'],
+            'floor_' + str(self.active.pk): '1500'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(result.status_code, 200)
+        self.assertNotIn('Location', result)
+        self.assertIn('Снизить цену', result.json()['panel'])
+        self.assertEqual(len(self.page().context['eligible']), 1)
+
 
