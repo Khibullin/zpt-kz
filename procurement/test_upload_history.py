@@ -163,6 +163,9 @@ class UploadHistoryTests(TestCase):
         self.assertEqual(quick.status_code, 200)
         self.assertEqual(quick.context['analysis']['kaspi_price'], Decimal(19260))
         self.assertContains(quick, '121149084')
+        self.assertNotContains(quick, 'Карточка Kaspi не найдена')
+        self.assertNotContains(quick, '>В список закупки</button>')
+        self.assertNotContains(quick, '>Подтвердить совпадение</button>')
         searched = self.client.get(reverse('procurement:dashboard'),
             {'mode': 'best', 'upload': event.pk, 'q': 'CTR CQ0300L'})
         self.assertEqual(searched.context['total'], 1)
