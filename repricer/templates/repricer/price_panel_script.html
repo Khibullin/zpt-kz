@@ -14,7 +14,7 @@
     if (button) button.disabled = true;
     setStatus(downloading ? 'Подготавливается файл…' : 'Сохраняется. Пересчитываем цены…');
     try {
-      const response = await fetch(form.action, {
+      const response = await fetch(form.getAttribute('action'), {
         method: 'POST', body: data, credentials: 'same-origin',
         headers: {'X-Requested-With': 'XMLHttpRequest'}
       });
