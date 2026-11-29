@@ -242,6 +242,7 @@
           <p class="pc-file-hint">Откроется проверка новых цен и скачивание файла. Без подтверждённой свежей цены или допустимого минимума товар останется без изменения.</p>
         </div>
         <div><a class="pc-text-link" href="{% url 'repricer:apify_diagnostics' %}">Скачать диагностику всех товаров (CSV)</a></div>
+        <div><a class="pc-text-link" href="{% url 'repricer:export' %}?{{ request.GET.urlencode }}">Скачать Excel-отчёт контроля цен</a></div>
         <details class="pc-optional-upload"><summary>Фактическое покрытие городов</summary>
           {% for city in apify_city_coverage %}<p>{{ city.name }}: {{ city.checked }} / {{ summary.total }} товаров · {% if city.last %}{{ city.last|date:'d.m.Y H:i' }}{% else %}проверка не зафиксирована{% endif %}</p>{% endfor %}
           <p>Количество означает подтверждённые карточки с полученным списком продавцов. Для старых загрузок без истории городов покрытие не подтверждено.</p>
@@ -307,9 +308,7 @@
   <div class="pc-table-toolbar">
     <div><h2>Таблица репрайсинга</h2><p>Наши товары, минимальные цены конкурентов и ручная корректировка.</p></div>
     <div class="pc-actions">
-      <a class="pc-button pc-button-primary" href="{% url 'repricer:prepare_prices' %}">Подготовить Excel для Kaspi (−3%)</a>
       <button class="pc-button pc-button-primary" type="submit" form="bulk-price-form">Сохранить изменения</button>
-      <a class="pc-button pc-button-primary" href="{% url 'repricer:export' %}?{{ request.GET.urlencode }}">Excel-отчёт контроля цен</a>
     </div>
   </div>
   <form method="post" id="bulk-price-form" action="{% url 'repricer:save_prices' %}">{% csrf_token %}
