@@ -1,0 +1,25 @@
+name: Procurement upload history
+on:
+  push:
+    branches: [main, 'feature/procurement-upload-history-*']
+    paths:
+      - 'procurement/**'
+      - '.github/workflows/procurement-upload-history.yml'
+  pull_request:
+    paths:
+      - 'procurement/**'
+      - '.github/workflows/procurement-upload-history.yml'
+jobs:
+  upload-history:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: upload-history-ci-only
+      DATABASE_URL: 'sqlite:///:memory:'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python manage.py check --settings=backend.settings_ui_ci
+      - run: python manage.py test procurement.test_upload_history --settings=backend.settings_ui_ci --noinput

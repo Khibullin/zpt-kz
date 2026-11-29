@@ -467,6 +467,10 @@ def dashboard(request):
     supplier_stats = None
     if supplier and request.GET.get('mode') != 'best':
         supplier_stats = {'loaded': Offer.objects.filter(supplier=supplier).count()}
+    upload_options, selected_uploads, upload_summary = [], [], None
+    if request.GET.get('mode') == 'best':
+        from .upload_history import resolve_upload_filter
+        upload_options, selected_uploads = resolve_upload_filter(request, supplier)
     if valid and request.GET.get('mode') == 'best':
         from .permanent_buying_visible import visible_permanent_buying_rows
         rows = visible_permanent_buying_rows(request, preferences, form.cleaned_data)
@@ -524,6 +528,9 @@ def dashboard(request):
     for row in page.object_list:
         row['in_basket'] = row['offer'].pk in selected_ids
     if request.GET.get('mode') == 'best':
+        from .upload_history import annotate_upload_dates, upload_review
+        annotate_upload_dates(request, page.object_list)
+        upload_summary = upload_review(request, supplier)
         from .compact_applicability import populate_compact_applicability
         populate_compact_applicability(page.object_list)
 
@@ -543,7 +550,7 @@ def dashboard(request):
         apify_summary = apify_source_summary(apify_summary_source, supplier)
     # The displayed row count already comes from the paginated buying list.
     # A second count by Apify source was misleading and unnecessary.
-    response = render(request, 'procurement/dashboard.html', context(request, apify_in_best=apify_in_best, apify_sources=apify_sources, apify_selected_source=apify_selected_source, apify_summary_source=apify_summary_source, apify_summary=apify_summary, page=page, total=getattr(request, 'catalog_total', len(rows)), preferences=preferences,
+    response = render(request, 'procurement/dashboard.html', context(request, upload_options=upload_options, selected_uploads=selected_uploads, selected_upload=request.GET.get('upload', ''), upload_summary=upload_summary, apify_in_best=apify_in_best, apify_sources=apify_sources, apify_selected_source=apify_selected_source, apify_summary_source=apify_summary_source, apify_summary=apify_summary, page=page, total=getattr(request, 'catalog_total', len(rows)), preferences=preferences,
                   commission_rate=preferences.commission.normalize() if preferences.commission is not None else None,
                   effective_expenses=max(PACKAGING_COST, preferences.expenses) if preferences.expenses is not None else None,
                   filter_form=form, buying_order_choices=getattr(request, 'buying_order_choices', []), preliminary=preliminary, preliminary_total=len(displayed_rows) if preliminary else 0, best_empty_reason=best_empty_reason, supplier_stats=supplier_stats, catalogue_total=(supplier_stats['loaded'] if supplier_stats else Offer.objects.count()) if request.GET.get('mode') != 'best' else None,
@@ -655,8 +662,10 @@ def upload(request, kaspi_only=False):
         item for item in form.fields['kind'].choices if item[0] != 'apify_kaspi_all'
     ]
     form.fields['supplier'].initial = 'Omega'
+    if request.procurement_role == 'admin':
+        form.fields['kind'].choices.append(('manual_buying', 'Ручная проверка цен Kaspi (JSON)'))
     if kaspi_only:
-        allowed_kinds = {'demand', 'competitors', 'matches', 'card_searches', 'apify_kaspi', 'apify_kaspi_all'}
+        allowed_kinds = {'demand', 'competitors', 'matches', 'card_searches', 'apify_kaspi', 'apify_kaspi_all', 'manual_buying'}
         form.fields['kind'].choices = [
             item for item in form.fields['kind'].choices if item[0] in allowed_kinds
         ]
@@ -666,6 +675,27 @@ def upload(request, kaspi_only=False):
         elif form.cleaned_data['checked_on'] > timezone.localdate():
             form.add_error('checked_on', 'Дата не может быть в будущем.')
         else:
+            if form.cleaned_data['kind'] == 'manual_buying':
+                import json
+                from django.core.exceptions import ValidationError
+                from .manual_buying_upload import import_manual_buying_upload
+                try:
+                    upload = form.cleaned_data['file']
+                    if upload.size > 1024 * 1024 or not upload.name.lower().endswith('.json'):
+                        raise ValueError('Нужен JSON ручной проверки размером до 1 МБ.')
+                    payload = json.loads(upload.read().decode('utf-8-sig'))
+                    if (payload.get('supplier') != form.cleaned_data['supplier'].strip()
+                            or payload.get('checked_on') != form.cleaned_data['checked_on'].isoformat()):
+                        raise ValueError('Поставщик и дата формы должны совпадать с файлом.')
+                    event = import_manual_buying_upload(payload, request.user)
+                except (ValueError, KeyError, TypeError, ValidationError) as error:
+                    form.add_error(None, '; '.join(error.messages) if isinstance(error, ValidationError) else str(error))
+                else:
+                    messages.success(request, f"Сохранена загрузка: {event.details['label']}. Товаров: {event.details['total']}.")
+                    return redirect(reverse('procurement:dashboard') +
+                        f"?supplier={event.details['supplier_id']}&mode=best&upload={event.pk}")
+                return render(request, 'procurement/form.html', context(request, form=form,
+                    title='Загрузка данных', help='Ручная проверка сохраняется отдельной партией. Исходный прайс и история не перезаписываются.'), status=400)
             try:
                 handler = {'demand': import_demand, 'catalog': import_offers, 'enrichment': import_enrichment, 'catalogue_fitments': import_catalogue_fitments, 'competitors': import_competitors, 'apify_kaspi': import_apify_kaspi, 'apify_kaspi_all': lambda file, supplier, date, user: import_apify_kaspi(file, 'Все поставщики', date, user), 'matches': import_matches, 'card_searches': import_card_searches}[form.cleaned_data['kind']]
                 count = handler(form.cleaned_data['file'], form.cleaned_data['supplier'], form.cleaned_data['checked_on'], request.user)

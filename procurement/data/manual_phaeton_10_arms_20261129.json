@@ -1,0 +1,130 @@
+{
+  "supplier": "Phaeton DC",
+  "label": "Phaeton — 10 рычагов — 29.11.2026",
+  "source": "manual_phaeton_10_arms_20261129.json",
+  "checked_on": "2026-11-29",
+  "supplier_pricelist": "Price_List Фаетон (XLSX)(1).xlsx",
+  "supplier_pricelist_sha256": "697a1258ddf395ccb23ac52eae4ef8d08561b566faf1bc37fca802f9a5bbd2da",
+  "rows": [
+    {
+      "brand": "CTR",
+      "article": "CQ0300L",
+      "cost": 15633,
+      "stock": 5,
+      "source_row": 5417,
+      "price": 19260,
+      "product_id": "121149084",
+      "seller": "STELLOX",
+      "application": "Camry XV40/XV50",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0300l-121149084/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0300R",
+      "cost": 15633,
+      "stock": 8,
+      "source_row": 5418,
+      "price": 19947,
+      "product_id": "105873710",
+      "seller": "DROMAUTO.KZ",
+      "application": "Camry XV40/XV50",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0300r-105873710/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0295L",
+      "cost": 24224,
+      "stock": 10,
+      "source_row": 5415,
+      "price": 30258,
+      "product_id": "167579405",
+      "seller": "STETS PARTS",
+      "application": "RAV4 XA30 2006–2012",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0295l-167579405/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0295R",
+      "cost": 24224,
+      "stock": 1,
+      "source_row": 5416,
+      "price": 31168,
+      "product_id": "164913639",
+      "seller": "DROMAUTO.KZ",
+      "application": "RAV4 XA30 2006–2012",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0295r-164913639/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0159L",
+      "cost": 21800,
+      "stock": 9,
+      "source_row": 5366,
+      "price": 27455,
+      "product_id": "121149114",
+      "seller": "RIMS",
+      "application": "Accent/Solaris/Rio 2011–2017",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0159l-121149114/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0159R",
+      "cost": 21800,
+      "stock": 10,
+      "source_row": 5367,
+      "price": 28007,
+      "product_id": "172570846",
+      "seller": "DEMIPARTS",
+      "application": "Accent/Solaris/Rio 2011–2017",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0159r-172570846/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0166L",
+      "cost": 30051,
+      "stock": 10,
+      "source_row": 5369,
+      "price": 37553,
+      "product_id": "172609761",
+      "seller": "DROMAUTO.KZ",
+      "application": "ix35 2010–2013",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0166l-172609761/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0166R",
+      "cost": 30051,
+      "stock": 4,
+      "source_row": 5370,
+      "price": 37506,
+      "product_id": "171919414",
+      "seller": "RIMS",
+      "application": "ix35 2009–2012",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0166r-171919414/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0214L",
+      "cost": 23782,
+      "stock": 1,
+      "source_row": 5380,
+      "price": 26900,
+      "product_id": "124371126",
+      "seller": "ИП INKOR - AKTAU",
+      "application": "Cerato 2013–2020",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0214l-124371126/?c=750000000"
+    },
+    {
+      "brand": "CTR",
+      "article": "CQ0214R",
+      "cost": 23782,
+      "stock": 3,
+      "source_row": 5381,
+      "price": 26900,
+      "product_id": "124371147",
+      "seller": "ИП INKOR - AKTAU",
+      "application": "Cerato 2013–2020",
+      "url": "https://kaspi.kz/shop/p/ctr-rychag-podveski-cq0214r-124371147/?c=750000000"
+    }
+  ]
+}
