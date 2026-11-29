@@ -8,6 +8,7 @@ on:
       - 'catalog/tests/test_kaspi_repricing.py'
       - 'integrations/kaspi_competitors.py'
       - 'repricer/**'
+      - 'tests-js/repricer-inline-download.test.cjs'
       - 'scripts/kaspi_readonly_pilot.py'
       - 'backend/settings.py'
       - 'backend/urls.py'
@@ -21,6 +22,7 @@ on:
       - feature/kaspi-repricer-v1
     paths:
       - 'repricer/**'
+      - 'tests-js/repricer-inline-download.test.cjs'
       - 'integrations/kaspi_competitors.py'
       - '.github/workflows/repricer-ci.yml'
 
@@ -47,8 +49,12 @@ jobs:
       - name: Django checks
         run: python manage.py check
 
+      - name: Inline price download browser logic
+        run: node --test tests-js/repricer-inline-download.test.cjs
+
       - name: Migration consistency
         run: python manage.py makemigrations --check --dry-run
 
       - name: Repricer tests
         run: python manage.py test catalog.tests.test_kaspi_repricing repricer.tests --settings=backend.settings_ui_ci -v 2
+
