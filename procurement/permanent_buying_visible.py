@@ -62,11 +62,13 @@ def apify_source_summary(source, supplier=None):
     return counts
 
 
-def price_audits_for_display(offer_ids, source=''):
+def price_audits_for_display(offer_ids, source='', sources=None):
     audits = {}
     display_audits = KaspiPriceAudit.objects.filter(offer_id__in=offer_ids)
     if source:
         display_audits = display_audits.filter(source_filename=source)
+    if sources is not None:
+        display_audits = display_audits.filter(source_filename__in=sources)
     previous = KaspiPriceAudit.objects.filter(
         offer_id=OuterRef('offer_id'), pk__lt=OuterRef('pk')).order_by('-pk')
     for audit in display_audits.annotate(
@@ -118,7 +120,11 @@ def visible_permanent_buying_rows(request, preferences, filters):
             Q(offer__supplier__name='Omega') &
             ~Q(offer__stock__regex=POSITIVE_STOCK_PATTERN)
         )
-    source = request.GET.get('apify_source', '').strip()[:255]
+    upload_sources = getattr(request, 'buying_upload_sources', None)
+    source = '' if upload_sources is not None else request.GET.get('apify_source', '').strip()[:255]
+    if upload_sources is not None:
+        rows = rows.filter(offer_id__in=KaspiPriceAudit.objects.filter(
+            source_filename__in=upload_sources).values('offer_id'))
     if source:
         rows = rows.filter(offer_id__in=KaspiPriceAudit.objects.filter(
             source_filename=source).values('offer_id'))
@@ -172,6 +178,8 @@ def visible_permanent_buying_rows(request, preferences, filters):
     # Prefer the newest separate seller-price audit for visible ranking.
     # Archived profits remain unchanged in PermanentBuyingItem.
     latest = KaspiPriceAudit.objects.filter(offer_id=OuterRef('offer_id'))
+    if upload_sources is not None:
+        latest = latest.filter(source_filename__in=upload_sources)
     if source:
         latest = latest.filter(source_filename=source)
     latest = latest.order_by('-observed_at', '-pk')
@@ -230,7 +238,7 @@ def visible_permanent_buying_rows(request, preferences, filters):
             product_id__in=[i.product_id for i in items if i.product_id]
         )
     }
-    audits, previous_audit = price_audits_for_display(offer_ids, source)
+    audits, previous_audit = price_audits_for_display(offer_ids, source, upload_sources)
     prepared_photos = dict(KaspiPreparedCard.objects.filter(
         offer_id__in=offer_ids).exclude(photo_url='').values_list('offer_id', 'photo_url'))
     favorite_ids = set(Favorite.objects.filter(
@@ -358,6 +366,9 @@ def visible_permanent_buying_rows(request, preferences, filters):
             row['best_status'] = (
                 'Повторная проверка Apify · ' +
                 str(len(audit.card_ids or [])) + ' подходящих карточек')
+            if audit.price_evidence.get('source_type') == 'manual_browser':
+                row['best_status'] = 'Ручная проверка Kaspi · Алматы'
+                row['price_evidence_status'] = 'Минимум среди просмотренных предложений; полный охват не подтверждён'
             material = materials.get((audit.offer_id, audit.source_filename, audit.product_id))
             if screenshot_price_applies(material, audit):
                 row['price_evidence_status'] = 'Цена подтверждена по скриншоту · исполнение требует проверки'

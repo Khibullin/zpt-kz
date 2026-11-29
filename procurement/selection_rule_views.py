@@ -287,6 +287,8 @@ def selection_rules(request):
                     f"уже имеется {result['already']}; "
                     f"не допущено {result['skipped']}. "
                     "Совпадение товаров остаётся на проверке.")
+                return redirect(reverse('procurement:dashboard') + '?mode=best&supplier=' +
+                    str(omega.pk) + '&upload=' + str(session_id))
         return redirect('procurement:selection_rules')
     if request.method == 'POST' and request.POST.get('action') == 'process_apify_batch':
         from django.http import JsonResponse

@@ -1,0 +1,101 @@
+"""Upload filters use recorded intake dates, never a price's last edit time."""
+from zoneinfo import ZoneInfo
+
+from django.db.models import CharField, Value
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Coalesce, NullIf
+from django.utils import timezone
+
+from .catalog_paging import MIN_PROFITABLE_COST, MIN_PROFITABLE_ROI
+from .models import Activity, KaspiPriceAudit
+
+LOCAL_ZONE = ZoneInfo('Asia/Qyzylorda')
+
+
+def upload_history(supplier=None):
+    sources = KaspiPriceAudit.objects.all()
+    if supplier:
+        sources = sources.filter(offer__supplier=supplier)
+    source = Coalesce(
+        NullIf(KeyTextTransform('audit_source', 'details'), Value('')),
+        KeyTextTransform('filename', 'details'), output_field=CharField())
+    events = (Activity.objects.filter(action__in=(
+        'apify_upload_session', 'manual_buying_upload'))
+        .annotate(_source=source)
+        .filter(_source__in=sources.order_by().values('source_filename'))
+        .order_by('-created_at', '-pk'))
+    result = []
+    for event in events.iterator(chunk_size=100):
+        d = event.details or {}
+        if event.action == 'apify_upload_session':
+            from .apify_profitable_publish import complete_session
+            if not complete_session(event):
+                continue
+        result.append({
+            'id': event.pk, 'source': event._source,
+            'label': d.get('label') or d.get('filename') or event._source,
+            'uploaded_at': event.created_at,
+        })
+    return result
+
+
+def resolve_upload_filter(request, supplier=None):
+    history = upload_history(supplier)
+    selected = request.GET.get('upload', '').strip()
+    chosen = []
+    if selected == 'latest':
+        chosen = history[:1]
+    elif selected == 'today':
+        today = timezone.now().astimezone(LOCAL_ZONE).date()
+        chosen = [h for h in history
+                  if h['uploaded_at'].astimezone(LOCAL_ZONE).date() == today]
+    elif selected:
+        chosen = [h for h in history if str(h['id']) == selected]
+    # [] must remain an empty scope, never silently become the full catalogue.
+    request.buying_upload_sources = list(dict.fromkeys(h['source'] for h in chosen)) if selected else None
+    request.buying_upload_history = {}
+    for entry in history:
+        request.buying_upload_history.setdefault(entry['source'], entry)
+    for entry in chosen:
+        request.buying_upload_history[entry['source']] = entry
+    request.buying_upload_selected = selected
+    options = history[:30]
+    for entry in chosen:
+        if entry not in options:
+            options.append(entry)
+    return options, chosen
+
+
+def upload_review(request, supplier=None):
+    sources = getattr(request, 'buying_upload_sources', None)
+    if sources is None:
+        return None
+    audits = KaspiPriceAudit.objects.filter(source_filename__in=sources).select_related('offer')
+    if supplier:
+        audits = audits.filter(offer__supplier=supplier)
+    rows, eligible, total = [], 0, 0
+    for audit in audits.order_by('offer__article', 'pk').iterator(chunk_size=100):
+        total += 1
+        reasons = []
+        if audit.cost_snapshot < MIN_PROFITABLE_COST:
+            reasons.append('Закупка ниже 2 000 ₸')
+        if audit.profit < 1000:
+            reasons.append('Прибыль ниже 1 000 ₸')
+        if audit.roi < MIN_PROFITABLE_ROI:
+            reasons.append('Доходность ниже 50%')
+        stock = audit.price_evidence.get('supplier_stock', audit.offer.stock)
+        from .analysis import stock_status
+        if stock_status(str(stock)) != 'in_stock':
+            reasons.append('Наличие не подтверждено')
+        eligible += not reasons
+        if len(rows) < 40:
+            rows.append({'audit': audit, 'reason': '; '.join(reasons) or 'Финансовые условия пройдены'})
+    return {'total': total, 'eligible': eligible, 'excluded': total - eligible, 'rows': rows}
+
+
+def annotate_upload_dates(request, rows):
+    history = getattr(request, 'buying_upload_history', {})
+    for row in rows:
+        event = history.get(row.get('audit_file'))
+        if event:
+            row['uploaded_at'] = event['uploaded_at']
