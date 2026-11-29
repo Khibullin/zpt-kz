@@ -237,6 +237,10 @@
           <label class="pc-merge-label"><input name="merge" type="checkbox" value="1" checked> Дополнить уже найденные цены, не удалять их</label>
           <button class="pc-button pc-button-primary" type="submit">Обработать / Провести мониторинг</button>
         </form>
+        <div class="pc-output-download">
+          <a class="pc-button pc-button-primary" href="{% url 'repricer:prepare_prices' %}">Скачать Excel для Kaspi</a>
+          <p class="pc-file-hint">Откроется проверка новых цен и скачивание файла. Без подтверждённой свежей цены или допустимого минимума товар останется без изменения.</p>
+        </div>
         <div><a class="pc-text-link" href="{% url 'repricer:apify_diagnostics' %}">Скачать диагностику всех товаров (CSV)</a></div>
         <details class="pc-optional-upload"><summary>Фактическое покрытие городов</summary>
           {% for city in apify_city_coverage %}<p>{{ city.name }}: {{ city.checked }} / {{ summary.total }} товаров · {% if city.last %}{{ city.last|date:'d.m.Y H:i' }}{% else %}проверка не зафиксирована{% endif %}</p>{% endfor %}
