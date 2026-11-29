@@ -9,14 +9,15 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core import signing
-from django.http import HttpResponse
-from django.shortcuts import render, redirect
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect
+from django.template.loader import render_to_string
 from django.contrib import messages
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from openpyxl import load_workbook
 
-from .models import KaspiActiveExportRow
+from .models import KaspiActiveExportRow, KaspiActiveSourceFile
 from .views import _latest_active_batch
 
 HEADERS = ('SKU', 'model', 'brand', 'price', 'PP1', 'PP2', 'PP3', 'PP4', 'PP5', 'preorder')
@@ -68,6 +69,9 @@ def price_plan(batch, user=None):
             'current': record.price, 'minimum': minimum, 'floor': floor,
             'new': proposed, 'delta': proposed - record.price if proposed is not None and record.price else None,
             'checked_at': best.checked_at if best else record.competitor_checked_at, 'reason': reason,
+            'needs_floor': reason == 'Укажите минимальную допустимую цену с расходами',
+            'outcome': 'lower' if not reason else 'unchanged' if reason in (
+                'Подтверждённый конкурент не дешевле нашей цены', 'Цена не требует снижения') else 'review',
         })
     return plan
 
@@ -122,58 +126,128 @@ def update_price_file(upload, selected):
     return output.getvalue()
 
 
+def price_panel(request, batch):
+    """One authoritative plan for the dashboard, across all pages and filters."""
+    plan = price_plan(batch, request.user)
+    eligible = [item for item in plan if not item['reason']]
+    counts = Counter(item['outcome'] for item in plan)
+    source = KaspiActiveSourceFile.objects.filter(batch=batch).defer('content').first() if batch else None
+    has_source = bool(source and source.sha256 == batch.file_sha256 and source.filename.lower().endswith('.xlsx'))
+    monitored = bool(batch and KaspiActiveExportRow.objects.filter(batch=batch).exclude(competitor_scan_status='').exists())
+    digest = plan_digest(batch, plan)
+    downloaded = request.session.get('repricer_download_result', {})
+    return {
+        'plan': plan, 'eligible': eligible, 'skipped': len(plan) - len(eligible),
+        'lower': counts['lower'], 'unchanged': counts['unchanged'], 'review': counts['review'],
+        'floor_rows': [item for item in plan if item['needs_floor']],
+        'reasons': [{'reason': reason, 'count': count} for reason, count in Counter(
+            item['reason'] for item in plan if item['reason']).items()],
+        'has_source': has_source, 'needs_source': bool(batch and not source),
+        'unsupported_source': bool(source and not has_source),
+        'monitored': monitored, 'batch': batch,
+        'downloaded': downloaded if downloaded.get('digest') == digest else None,
+        'plan_token': signing.dumps({'digest': digest, 'user': request.user.pk}, salt=SALT),
+    }
+
+
+def _dashboard_redirect():
+    from django.urls import reverse
+    return redirect(reverse('repricer:dashboard') + '#kaspi-output')
+
+
+def _panel_result(request, batch, status):
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        html = render_to_string('repricer/price_panel.html', {'kaspi_price_panel': price_panel(request, batch)}, request=request)
+        return JsonResponse({'panel': html, 'status': status})
+    messages.success(request, status)
+    return _dashboard_redirect()
+
+
+def _save_floors(request, batch, plan):
+    from procurement.models import Activity
+    from django.db import transaction
+    changes = []
+    for item in plan:
+        raw = request.POST.get('floor_' + str(item['id']), '').strip()
+        if not raw:
+            continue
+        if not raw.isascii() or not raw.isdecimal() or not 1 <= int(raw) <= 999999999:
+            raise ValueError('Минимальная цена должна быть целым положительным числом.')
+        if int(raw) != item['floor']:
+            changes.append((item, int(raw)))
+    with transaction.atomic():
+        for item, price in changes:
+            Activity.objects.create(user=request.user, action='repricer_price_floor', details={
+                'batch_id': batch.pk, 'row_id': item['id'], 'sku': item['sku'],
+                'price': price, 'previous': item['floor']})
+    request.session.pop('repricer_download_result', None)
+
+
+def _restore_source(request, batch):
+    """Legacy imports discarded their original file. Restore only identical bytes."""
+    upload = request.FILES.get('active_source')
+    if not upload or not upload.name.lower().endswith('.xlsx') or upload.size > MAX_BYTES:
+        raise ValueError('Выберите исходный ACTIVE.xlsx не больше 15 МБ.')
+    data = upload.read()
+    digest = sha256(data).hexdigest()
+    if digest != batch.file_sha256:
+        raise ValueError('Это другой файл ACTIVE. Выберите тот же оригинал, который загружался ранее. Для нового ассортимента используйте левый блок.')
+    KaspiActiveSourceFile.objects.get_or_create(batch=batch, defaults={
+        'filename': upload.name, 'sha256': digest, 'content': data})
+
+
 @staff_member_required
 @require_http_methods(['GET', 'POST'])
 def prepare_kaspi_prices(request):
+    # Old bookmarks lead back to the same block, never a second preparation page.
+    if request.method == 'GET':
+        return _dashboard_redirect()
     batch = _latest_active_batch()
-    plan = price_plan(batch, request.user)
-    digest = plan_digest(batch, plan)
-    eligible = [item for item in plan if not item['reason']]
-    error = ''
-    if request.method == 'POST':
-        try:
-            payload = signing.loads(request.POST.get('plan_token', ''), salt=SALT, max_age=3600)
-            if payload != {'digest': digest, 'user': request.user.pk}:
-                raise ValueError('Данные контроля цен изменились. Проверьте обновлённый расчёт и повторите скачивание.')
-            if request.POST.get('action') == 'save_floors':
-                from procurement.models import Activity
-                changes = []
-                for item in plan:
-                    raw = request.POST.get('floor_' + str(item['id']), '').strip()
-                    if not raw:
-                        continue
-                    if not raw.isascii() or not raw.isdecimal() or not 1 <= int(raw) <= 999999999:
-                        raise ValueError('Минимальная цена должна быть целым положительным числом.')
-                    if int(raw) != item['floor']:
-                        changes.append((item, int(raw)))
-                from django.db import transaction
-                with transaction.atomic():
-                    for item, price in changes:
-                        Activity.objects.create(user=request.user, action='repricer_price_floor', details={
-                            'batch_id': batch.pk, 'row_id': item['id'], 'sku': item['sku'],
-                            'price': price, 'previous': item['floor']})
-                messages.success(request, 'Минимальные цены сохранены. Проверьте обновлённый расчёт.')
-                return redirect('repricer:prepare_prices')
-            ids = set(request.POST.getlist('selected'))
-            selected = [item for item in eligible if str(item['id']) in ids]
-            if not selected or ids != {str(item['id']) for item in selected}:
-                raise ValueError('Выберите товары из доступного расчёта.')
-            content = update_price_file(request.FILES.get('kaspi_template'), selected)
-            response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-            stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
-            response['Content-Disposition'] = f'attachment; filename="Kaspi_prices_{stamp}.xlsx"'
-            response['Cache-Control'] = 'private, no-store'
-            return response
-        except signing.BadSignature:
-            error = 'Расчёт устарел. Проверьте таблицу и повторите скачивание.'
-        except ValueError as exc:
-            error = str(exc)
-    selected_ids = set(request.POST.getlist('selected')) if request.method == 'POST' else {str(item['id']) for item in eligible}
-    for item in plan:
-        item['selected'] = str(item['id']) in selected_ids
-    return render(request, 'repricer/price_upload.html', {
-        'active_batch': batch, 'plan': plan, 'eligible': eligible,
-        'skipped': len(plan) - len(eligible), 'error': error,
-        'plan_token': signing.dumps({'digest': digest, 'user': request.user.pk}, salt=SALT),
-    }, status=400 if error else 200)
+    panel = price_panel(request, batch)
+    try:
+        payload = signing.loads(request.POST.get('plan_token', ''), salt=SALT, max_age=3600)
+        digest = plan_digest(batch, panel['plan'])
+        if payload != {'digest': digest, 'user': request.user.pk}:
+            raise ValueError('Данные контроля цен изменились. Проверьте обновлённый расчёт и повторите скачивание.')
+        if not batch:
+            raise ValueError('Сначала загрузите ACTIVE в левом блоке.')
+        action = request.POST.get('action', 'download')
+        if action == 'restore_source':
+            _restore_source(request, batch)
+            return _panel_result(request, batch, 'Исходный ACTIVE восстановлен. Результаты мониторинга сохранены.')
+        if action == 'save_floors':
+            _save_floors(request, batch, panel['plan'])
+            return _panel_result(request, batch, 'Минимальные цены сохранены. Расчёт обновлён.')
+        if action != 'download':
+            raise ValueError('Неизвестное действие.')
+        ids = set(request.POST.getlist('selected'))
+        selected = [item for item in panel['eligible'] if str(item['id']) in ids]
+        if not selected or ids != {str(item['id']) for item in selected}:
+            raise ValueError('Нет выбранных товаров, доступных для снижения цены. Проверьте причины в этом блоке.')
+        source = KaspiActiveSourceFile.objects.filter(batch=batch).first()
+        if not source:
+            raise ValueError('Оригинал прежнего ACTIVE не сохранён. Восстановите его один раз в этом блоке.')
+        data = bytes(source.content)
+        if source.sha256 != batch.file_sha256 or sha256(data).hexdigest() != source.sha256:
+            raise ValueError('Сохранённый оригинал ACTIVE не соответствует текущей загрузке.')
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        content = update_price_file(SimpleUploadedFile(source.filename, data), selected)
+        stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
+        filename = f'Kaspi_prices_{stamp}.xlsx'
+        request.session['repricer_download_result'] = {
+            'digest': digest, 'filename': filename, 'count': len(selected),
+            'at': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
+        response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        response['Cache-Control'] = 'private, no-store'
+        response['X-Kaspi-Changed'] = str(len(selected))
+        return response
+    except (signing.BadSignature, ValueError) as exc:
+        error = 'Расчёт устарел. Обновите расчёт в этом блоке.' if isinstance(exc, signing.BadSignature) else str(exc)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            html = render_to_string('repricer/price_panel.html', {'kaspi_price_panel': price_panel(request, batch)}, request=request)
+            return JsonResponse({'error': error, 'panel': html}, status=400)
+        messages.error(request, error)
+        return _dashboard_redirect()
+
 

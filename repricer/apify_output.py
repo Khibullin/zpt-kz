@@ -554,6 +554,7 @@ def repricer_clear_output(request):
                 "candidate_price", "candidate_title", "candidate_url", "candidate_seller",
             ])
     request.session.pop("repricer_apify_result", None)
+    request.session.pop("repricer_download_result", None)
     messages.success(request, "Результаты мониторинга очищены. Наши цены не изменены.")
     return redirect("repricer:dashboard")
 
@@ -586,4 +587,5 @@ def repricer_output_diagnostics(request):
             row.competitor_seller, row.competitor_city, row.competitor_url,
         ])
     return response
+
 

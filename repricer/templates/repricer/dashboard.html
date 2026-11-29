@@ -165,6 +165,7 @@
 .pc-clear-form{margin:0}
 .pc-pipeline-body .pc-button{min-height:32px}
 
+.pc-inline-prices{border:1px solid #d5e1ef;border-radius:8px;padding:12px;margin:12px 0}.pc-inline-prices h3{font-size:15px;margin:0 0 8px}.pc-inline-prices p{line-height:1.45}.pc-inline-prices button:disabled{opacity:.5;cursor:not-allowed}.pc-inline-prices .pc-price-choice{display:block;margin:6px 0;font-size:12px}.pc-price-scroll{max-height:360px;overflow:auto;margin:10px 0}.pc-price-scroll table{border-collapse:collapse;width:100%;font-size:12px}.pc-price-scroll th,.pc-price-scroll td{padding:7px;border-bottom:1px solid #d5e1ef;text-align:left;vertical-align:top}.pc-price-scroll small{display:block;color:#60738c}.pc-price-scroll input{width:95px;max-width:100%;padding:6px}.pc-inline-prices .pc-output-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.pc-inline-prices details{margin:10px 0}.pc-inline-prices input[type=file]{max-width:100%}
 </style>
 
 <div class="price-control">
@@ -226,7 +227,7 @@
 
       </div>
     </section>
-    <section class="pc-pipeline-card pc-pipeline-output">
+    <section class="pc-pipeline-card pc-pipeline-output" id="kaspi-output">
       <header class="pc-pipeline-header"><span class="pc-step-number">2</span><div><h2>Обработка результатов Apify (Output JSON)</h2><p>Загрузите Dataset JSON и проведите сравнение цен</p></div></header>
       <div class="pc-pipeline-body">
         <div class="pc-field-label">Output JSON с предложениями продавцов</div>
@@ -237,10 +238,7 @@
           <label class="pc-merge-label"><input name="merge" type="checkbox" value="1" checked> Дополнить уже найденные цены, не удалять их</label>
           <button class="pc-button pc-button-primary" type="submit">Обработать / Провести мониторинг</button>
         </form>
-        <div class="pc-output-download">
-          <a class="pc-button pc-button-primary" href="{% url 'repricer:prepare_prices' %}">Скачать Excel для Kaspi</a>
-          <p class="pc-file-hint">Откроется проверка новых цен и скачивание файла. Без подтверждённой свежей цены или допустимого минимума товар останется без изменения.</p>
-        </div>
+        {% include 'repricer/price_panel.html' %}
         <div><a class="pc-text-link" href="{% url 'repricer:apify_diagnostics' %}">Скачать диагностику всех товаров (CSV)</a></div>
         <div><a class="pc-text-link" href="{% url 'repricer:export' %}?{{ request.GET.urlencode }}">Скачать Excel-отчёт контроля цен</a></div>
         <details class="pc-optional-upload"><summary>Фактическое покрытие городов</summary>
@@ -249,7 +247,7 @@
         </details>
         <form method="post" action="{% url 'repricer:apify_clear' %}" class="pc-clear-form">
           {% csrf_token %}
-          <button class="pc-button" type="submit" onclick="return confirm('Очистить результаты мониторинга по текущему ACTIVE.xlsx?')">Очистить результаты</button>
+          <button class="pc-button" type="submit" onclick="return confirm('Очистить мониторинг и расчёт? ACTIVE и минимальные цены сохранятся.')">Очистить результаты</button>
         </form>
         <div class="pc-output-stats">
           <div><small>Наши цены из ACTIVE</small><strong>{{ apify_scan_our_prices }} / {{ summary.total }}</strong></div>
@@ -342,7 +340,7 @@
           <td class="money">{% if row.our != None %}<strong>{{ row.our|intcomma }}</strong>{% else %}—{% endif %}</td>
           <td class="money">{% if row.active %}{% if row.best != None %}<strong>{{ row.best|floatformat:0|intcomma }}</strong>{% if row.apify_best != None %}<span class="pc-sub">{{ row.best_seller }} · {{ row.best_city }}</span>{% if row.best_url %}<a class="pc-inline-link pc-small-link" href="{{ row.best_url }}" target="_blank" rel="noopener noreferrer">Kaspi ↗</a>{% endif %}{% endif %}{% if row.stale %}<span class="pc-stale">Устарело — обновите мониторинг</span>{% endif %}{% if row.apify_checked_at %}<span class="pc-sub">{{ row.apify_checked_at|date:"d.m.Y H:i" }}</span>{% endif %}{% else %}—{% if row.candidate_price != None %}<span class="pc-review-candidate">На проверке: {{ row.candidate_price|intcomma }} ₸</span>{% if row.candidate_url %}<a class="pc-inline-link pc-small-link" href="{{ row.candidate_url }}" target="_blank" rel="noopener noreferrer">Карточка для сверки ↗</a>{% endif %}{% endif %}{% endif %}{% else %}{% if row.state.best_price != None %}{{ row.state.best_price|floatformat:0|intcomma }}{% if row.state.is_stale %}<span class="pc-stale">Устарело</span>{% endif %}{% else %}—{% endif %}{% endif %}</td>
           <td>{% if row.listing %}<a class="pc-inline-link" href="{% url 'repricer:product' row.listing.pk %}">{% if row.active %}{{ row.count }}{% else %}{{ row.state.competitor_count }}{% endif %}</a>{% else %}—{% endif %}<span class="pc-status">{% if row.active %}{{ row.state_label }}{% else %}{{ row.state.state_label }}{% endif %}{% if row.scan_note %}<span class="pc-diagnostic-note">{{ row.scan_note }}</span>{% endif %}{% if row.candidate_title %}<span class="pc-diagnostic-note">Кандидат: {{ row.candidate_title }}</span>{% endif %}</span></td>
-          <td class="money">{% if row.listing %}<input class="pc-new-price" aria-label="Новая цена" name="price_{{ row.listing.pk }}" type="number" min="1" max="999999999" step="1" value="{% if row.draft %}{{ row.draft.price }}{% elif row.our != None %}{{ row.our }}{% endif %}">{% if row.draft %}<span class="pc-sub">Черновик</span>{% endif %}{% else %}<a href="{% url 'repricer:prepare_prices' %}">Расчёт в Excel для Kaspi</a>{% endif %}</td>
+          <td class="money">{% if row.listing %}<input class="pc-new-price" aria-label="Новая цена" name="price_{{ row.listing.pk }}" type="number" min="1" max="999999999" step="1" value="{% if row.draft %}{{ row.draft.price }}{% elif row.our != None %}{{ row.our }}{% endif %}">{% if row.draft %}<span class="pc-sub">Черновик</span>{% endif %}{% else %}<a href="#kaspi-output">Расчёт в блоке результатов</a>{% endif %}</td>
           <td class="money">{% if row.delta != None %}<span class="{% if row.delta > 0 %}pc-delta-high{% elif row.delta < 0 %}pc-delta-low{% endif %}">{{ row.delta|floatformat:0|intcomma }}</span>{% else %}—{% endif %}</td>
           <td>{% if row.listing %}<a class="pc-open" href="{% url 'repricer:product' row.listing.pk %}">Открыть ↗</a>{% else %}<span class="pc-status">Без связи с каталогом ZPT</span>{% endif %}</td>
         </tr>
@@ -386,5 +384,7 @@
 })();
 </script>
 </div>
+{% include 'repricer/price_panel_script.html' %}
 {% endblock %}
+
 

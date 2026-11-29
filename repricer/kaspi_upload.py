@@ -4,6 +4,7 @@ Only observed Kaspi listing prices/quantities are refreshed. Product, PP1/PP2
 stock, SKU mapping, price drafts and Kaspi itself are never modified.
 """
 from pathlib import Path
+from hashlib import sha256
 from zipfile import BadZipFile
 from tempfile import TemporaryDirectory
 
@@ -18,7 +19,7 @@ from catalog.kaspi_listing_facts import (
     load_kaspi_fact_rows, summarize_kaspi_fact_rows, sync_kaspi_listing_facts,
 )
 from catalog.models import KaspiListingFactSnapshot, SellerProfile
-from .models import KaspiActiveExportRow
+from .models import KaspiActiveExportRow, KaspiActiveSourceFile
 from catalog.warehouse_stock_sync import parse_stock_quantity
 
 def _optional_index(headers, names):
@@ -114,6 +115,11 @@ def upload_kaspi_assortment(request):
                     source=KaspiListingFactSnapshot.SOURCE_ACTIVE_XLSX,
                 )
                 _persist_active_rows(result, source_rows)
+                original = path.read_bytes()
+                KaspiActiveSourceFile.objects.create(
+                    batch_id=result.batch_id, filename=path.name,
+                    sha256=sha256(original).hexdigest(), content=original,
+                )
     except (ValueError, OSError, KeyError, RuntimeError, BadZipFile) as exc:
         messages.error(request, "Выгрузку не удалось прочитать: " + str(exc)[:250])
         return redirect("repricer:dashboard")
@@ -122,6 +128,7 @@ def upload_kaspi_assortment(request):
     matched = counts["updated"] + counts["matched_no_change"]
     problems = counts["total_rows"] - matched
     # Per-user session shows the latest upload result; don't store full uploads in cookies.
+    request.session.pop("repricer_download_result", None)
     request.session["kaspi_upload_result"] = {
         "filename": Path(upload.name).name[:120],
         "rows": counts["total_rows"],
@@ -146,3 +153,4 @@ def upload_kaspi_assortment(request):
         f"не сопоставлено/ошибок {problems}. Все строки ACTIVE сохранены для репрайсинга. Складские остатки не изменены."
     )
     return redirect("repricer:dashboard")
+

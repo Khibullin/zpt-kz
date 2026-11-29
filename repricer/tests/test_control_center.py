@@ -137,6 +137,12 @@ class PriceControlCenterTests(TestCase):
         self.assertEqual(self.product.stock_qty, 7)
         self.assertEqual(self.product.price, None)
         self.assertEqual(ProductWarehouseStock.objects.count(), 0)
+        from repricer.models import KaspiActiveSourceFile
+        from hashlib import sha256
+        source = KaspiActiveSourceFile.objects.get()
+        self.assertEqual(bytes(source.content), data.getvalue())
+        self.assertEqual(source.sha256, sha256(data.getvalue()).hexdigest())
+        self.assertEqual(source.sha256, source.batch.file_sha256)
         self.assertContains(self.client.get(self.dashboard), "Обновить ассортимент ACTIVE.xlsx")
 
     def test_xlsx_download_contains_saved_draft(self):
@@ -166,3 +172,4 @@ class PriceControlCenterTests(TestCase):
         self.assertEqual(self.client.get(reverse("repricer:export")).status_code, 302)
         self.client.force_login(User.objects.create_user("ordinary"))
         self.assertEqual(self.client.get(reverse("repricer:export")).status_code, 302)
+
