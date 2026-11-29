@@ -143,12 +143,18 @@ def _comparison_impl(request, pk):
                                KaspiPriceAudit.objects.filter(
                                    offer=offer, source_filename=source_file,
                                    identity_status='needs_review').exists())
+    # Recorded upload rows remain reviewable even when financial gates failed.
+    # Scope by this supplier AND exact saved source, with the same staff access.
+    from .upload_history import upload_history
+    upload_review = bool(source_file and any(
+        entry['source'] == source_file for entry in upload_history(offer.supplier)))
     # Both unverified export review flows are staff-only, even when an offer
     # also has an older buying-register entry. Do not disclose review evidence
     # through the generic workspace user's comparison detail URL.
-    if (srr_snapshot or apify_second_review or apify_crossquery_review) and request.procurement_role not in ('sales', 'admin'):
+    if (srr_snapshot or apify_second_review or apify_crossquery_review or upload_review) and request.procurement_role not in ('sales', 'admin'):
         return render(request, 'procurement/access_denied.html', status=403)
-    if review_only and not (apify_second_review or srr_snapshot or apify_crossquery_review):
+    if review_only and not (apify_second_review or srr_snapshot or apify_crossquery_review or
+                            (upload_review and KaspiPriceAudit.objects.filter(offer=offer, source_filename=source_file).exists())):
         from django.http import Http404
         raise Http404('Товар не прошёл проверку или отсутствует в закупочном реестре.')
     audits = KaspiPriceAudit.objects.filter(offer=offer)

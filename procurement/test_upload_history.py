@@ -65,9 +65,19 @@ class UploadHistoryTests(TestCase):
         url = reverse('procurement:dashboard')
         response = self.client.get(url, {'mode': 'best', 'supplier': self.supplier.pk, 'upload': low.pk})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['total'], 0)
+        self.assertEqual(response.context['total'], 1)
+        row = response.context['page'][0]
+        self.assertEqual(row['kaspi_price'], Decimal(19260))
+        self.assertFalse(row['financial_eligible'])
+        self.assertNotContains(response, 'name="offer_ids"')
         self.assertEqual(response.context['upload_summary']['total'], 1)
         self.assertContains(response, 'Доходность ниже 50%')
+        quick = self.client.get(reverse('procurement:detail', args=[self.offer.pk]),
+            {'apify_source': self.payload['source']})
+        self.assertEqual(quick.context['analysis']['kaspi_price'], Decimal(19260))
+        comparison = self.client.get(reverse('procurement:comparison', args=[self.offer.pk]),
+            {'apify_source': self.payload['source']})
+        self.assertEqual(comparison.context['kaspi_price'], Decimal(19260))
         response = self.client.get(url, {'mode': 'best', 'supplier': self.supplier.pk, 'upload': high.pk})
         self.assertEqual(response.context['total'], 1)
         self.assertEqual(response.context['page'][0]['kaspi_price'], Decimal(35000))
@@ -118,3 +128,69 @@ class UploadHistoryTests(TestCase):
         event = Activity.objects.get(action='manual_buying_upload')
         self.assertRedirects(result, reverse('procurement:dashboard') +
             f'?supplier={self.supplier.pk}&mode=best&upload={event.pk}')
+
+    def test_all_ten_nonqualifying_rows_use_working_table_and_exact_card_links(self):
+        import json
+        from pathlib import Path
+        payload = json.loads((Path(__file__).parent / 'data/manual_phaeton_10_arms_20261129.json').read_text())
+        for line in payload['rows']:
+            Offer.objects.get_or_create(supplier=self.supplier, brand=line['brand'], article=line['article'],
+                defaults={'name': 'Рычаг подвески', 'cost': line['cost'], 'stock': str(line['stock'])})
+        event = import_manual_buying_upload(payload, self.user)
+        response = self.client.get(reverse('procurement:dashboard'), {'mode': 'best', 'upload': event.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['total'], 10)
+        self.assertEqual(response.context['upload_summary']['excluded'], 10)
+        self.assertNotContains(response, 'Состав загрузки и причины исключения')
+        self.assertNotContains(response, 'name="offer_ids"')
+        self.assertContains(response, '>Просмотр</button>', count=10)
+        self.assertContains(response, '>Подробнее</a>', count=10)
+        self.assertNotContains(response, 'Было:')
+        rows = list(response.context['page'])
+        self.assertEqual([r['markup'] for r in rows], sorted((r['markup'] for r in rows), reverse=True))
+        for row in rows:
+            expected = next(line for line in payload['rows'] if line['article'] == row['offer'].article)
+            self.assertEqual(row['kaspi_price'], Decimal(expected['price']))
+            self.assertEqual(row['candidate']['id'], expected['product_id'])
+            self.assertEqual(row['audit_file'], payload['source'])
+        comparison = self.client.get(reverse('procurement:comparison', args=[self.offer.pk]),
+            {'apify_source': payload['source']})
+        self.assertEqual(comparison.status_code, 200)
+        self.assertEqual(comparison.context['selected_product_id'], '121149084')
+        self.assertEqual(comparison.context['kaspi_price'], Decimal(19260))
+        quick = self.client.get(reverse('procurement:detail', args=[self.offer.pk]),
+            {'compact': 1, 'apify_source': payload['source']})
+        self.assertEqual(quick.status_code, 200)
+        self.assertEqual(quick.context['analysis']['kaspi_price'], Decimal(19260))
+        self.assertContains(quick, '121149084')
+        searched = self.client.get(reverse('procurement:dashboard'),
+            {'mode': 'best', 'upload': event.pk, 'q': 'CTR CQ0300L'})
+        self.assertEqual(searched.context['total'], 1)
+        self.assertEqual(searched.context['page'][0]['offer'].pk, self.offer.pk)
+        self.assertFalse(PermanentBuyingItem.objects.exists())
+        self.offer.refresh_from_db()
+        self.assertEqual((self.offer.cost, self.offer.stock, self.offer.kaspi_price), (Decimal(15633), '6', None))
+        # Default profitable register keeps its financial gate.
+        default = self.client.get(reverse('procurement:dashboard'), {'mode': 'best'})
+        self.assertEqual(default.context['total'], 0)
+
+    def test_review_does_not_allow_an_unrelated_source_or_product(self):
+        event = self.import_event()
+        comparison = reverse('procurement:comparison', args=[self.offer.pk])
+        self.assertEqual(self.client.get(comparison, {'apify_source': 'missing.json'}).status_code, 404)
+        other = Offer.objects.create(supplier=self.supplier, brand='CTR', article='OTHER', cost=2000)
+        self.assertEqual(self.client.get(reverse('procurement:comparison', args=[other.pk]),
+            {'apify_source': self.payload['source']}).status_code, 404)
+        self.assertEqual(self.client.get(reverse('procurement:detail', args=[self.offer.pk]),
+            {'apify_source': 'missing.json'}).status_code, 404)
+
+    def test_upload_review_card_is_staff_only(self):
+        from .models import Membership
+        self.import_event()
+        user = get_user_model().objects.create_user('ordinary-reader')
+        Membership.objects.create(user=user, role='user')
+        self.client.force_login(user)
+        for name in ('procurement:detail', 'procurement:comparison'):
+            response = self.client.get(reverse(name, args=[self.offer.pk]),
+                {'apify_source': self.payload['source']})
+            self.assertEqual(response.status_code, 403)

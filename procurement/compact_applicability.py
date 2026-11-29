@@ -95,3 +95,7 @@ def populate_compact_applicability(rows):
         if not kaspi and key and isinstance(saved, dict) and str(saved.get('product_id', '')) == key[2]:
             kaspi = _text(saved.get('fitment')) or _text(saved.get('applicability'))
         row['applicability_short'], row['applicability_full'], row['applicability_conflict'] = compact_summary(models, supplier, kaspi)
+
+        if not row['applicability_full'] and row.get('upload_application'):
+            row['applicability_full'] = _text(row['upload_application'])
+            row['applicability_short'] = 'Применимость по загрузке: ' + row['applicability_full']

@@ -76,17 +76,7 @@ def upload_review(request, supplier=None):
     rows, eligible, total = [], 0, 0
     for audit in audits.order_by('offer__article', 'pk').iterator(chunk_size=100):
         total += 1
-        reasons = []
-        if audit.cost_snapshot < MIN_PROFITABLE_COST:
-            reasons.append('Закупка ниже 2 000 ₸')
-        if audit.profit < 1000:
-            reasons.append('Прибыль ниже 1 000 ₸')
-        if audit.roi < MIN_PROFITABLE_ROI:
-            reasons.append('Доходность ниже 50%')
-        stock = audit.price_evidence.get('supplier_stock', audit.offer.stock)
-        from .analysis import stock_status
-        if stock_status(str(stock)) != 'in_stock':
-            reasons.append('Наличие не подтверждено')
+        reasons = financial_reasons(audit)
         eligible += not reasons
         if len(rows) < 40:
             rows.append({'audit': audit, 'reason': '; '.join(reasons) or 'Финансовые условия пройдены'})
@@ -99,3 +89,19 @@ def annotate_upload_dates(request, rows):
         event = history.get(row.get('audit_file'))
         if event:
             row['uploaded_at'] = event['uploaded_at']
+
+
+def financial_reasons(audit):
+    """Explain admission gates without changing saved audit or register data."""
+    from .analysis import stock_status
+    reasons = []
+    if audit.cost_snapshot < MIN_PROFITABLE_COST:
+        reasons.append('Закупка ниже 2 000 ₸')
+    if audit.profit < 1000:
+        reasons.append('Прибыль ниже 1 000 ₸')
+    if audit.roi < MIN_PROFITABLE_ROI:
+        reasons.append('Доходность ниже 50%')
+    stock = (audit.price_evidence or {}).get('supplier_stock', audit.offer.stock)
+    if stock_status(str(stock)) != 'in_stock':
+        reasons.append('Наличие не подтверждено')
+    return reasons

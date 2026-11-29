@@ -21,7 +21,7 @@
 <section class="panel">
 <h2>Расчёт и объяснение</h2>
 <p class="muted">Прайс поставщика: {{ offer.supplier_checked_on|date:'d.m.Y'|default:'нет данных' }} · Цена Kaspi: {{ offer.kaspi_price_checked_on|date:'d.m.Y'|default:'нужна проверка' }}.</p>
-<p>Закупка: {{ offer.cost }} ₸ · Kaspi: {{ offer.kaspi_price|default_if_none:'Нет данных' }}</p>
+{% if price_audit %}<p>Закупка: {{ price_audit.cost_snapshot }} ₸ · Kaspi: {{ price_audit.min_price }} ₸</p><p class="muted">{{ analysis.best_status }} · {{ analysis.price_evidence_status }}</p>{% else %}<p>Закупка: {{ offer.cost }} ₸ · Kaspi: {{ offer.kaspi_price|default_if_none:'Нет данных' }}</p>{% endif %}
 <p>Комиссия Kaspi без НДС: {% if analysis.commission_rate == None %}не задана{% else %}{{ analysis.commission_rate }}%{% endif %} · Сумма комиссии: {{ analysis.commission_amount|floatformat:2|default:'Нет данных' }} ₸.</p>
 <p>Kaspi после комиссии: {{ analysis.kaspi_after_commission|floatformat:2|default:'Нет данных' }} ₸.</p>
 <p>Разница после комиссии, до прочих расходов: {{ analysis.difference|floatformat:2|default:'Нет данных' }} ₸ · Доходность после комиссии: {{ analysis.markup|floatformat:1|default:'—' }}%.</p>
@@ -33,7 +33,7 @@
 <p>Упаковка: {{ analysis.packaging_cost|floatformat:0 }} ₸ за деталь, уже включена в расходы и повторно не вычитается.</p>
 <p>{{ analysis.qualified|yesno:'Кандидат для минимального теста,Условия рекомендации не выполнены' }}</p>
 <ul>{% for reason in analysis.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
-<a href="{% url 'procurement:settings' %}">Изменить расходы и правила</a>{% if offer.kaspi_url %}<p>
+<a href="{% url 'procurement:settings' %}">Изменить расходы и правила</a>{% if price_audit %}<p><a href="{{ price_audit.card_url }}" target="_blank" rel="noopener noreferrer">Открыть карточку Kaspi</a></p>{% elif offer.kaspi_url %}<p>
 <a href="{{ offer.kaspi_url }}" target="_blank" rel="noopener noreferrer">Открыть карточку Kaspi</a>
 </p>{% endif %}{% if can_manage and not offer.match_verified %}<form method="post" action="{% url 'procurement:verify' offer.pk %}">{% csrf_token %}<p>
 <label>

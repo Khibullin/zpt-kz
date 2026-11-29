@@ -473,13 +473,19 @@ def dashboard(request):
         upload_options, selected_uploads = resolve_upload_filter(request, supplier)
     if valid and request.GET.get('mode') == 'best':
         from .permanent_buying_visible import visible_permanent_buying_rows
-        rows = visible_permanent_buying_rows(request, preferences, form.cleaned_data)
+        if request.buying_upload_sources is not None:
+            from .upload_buying_visible import visible_upload_rows
+            rows = visible_upload_rows(request, preferences, form.cleaned_data)
+        else:
+            rows = visible_permanent_buying_rows(request, preferences, form.cleaned_data)
     else:
         rows = filtered_rows(request, preferences, form.cleaned_data, paginate=request.GET.get('download') != 'csv') if valid else []
     rows_finished = perf_counter()
     best_empty_reason = ''
     if request.GET.get('mode') == 'best' and not rows:
-        best_empty_reason = 'По выбранным фильтрам выгодных товаров нет.'
+        best_empty_reason = ('В выбранной загрузке по этим фильтрам товаров нет.'
+                             if getattr(request, 'buying_upload_sources', None) is not None
+                             else 'По выбранным фильтрам выгодных товаров нет.')
     counts = getattr(request, 'catalog_status_counts', {})
     form.fields['kaspi_status'].choices = [(key, f'{label} ({counts.get(key, 0)})') for key, label in form.fields['kaspi_status'].choices]
     preliminary = False
@@ -579,7 +585,19 @@ def detail(request, pk):
     minimum_cost = min(available_costs) if available_costs else None
     for item in alternatives:
         item.minimum_available_cost = item.cost == minimum_cost and stock_status(item.stock) == 'in_stock'
-    return render(request, 'procurement/detail.html', context(request, offer=offer, analysis=evaluate(offer, preferences), alternatives=alternatives))
+    analysis = evaluate(offer, preferences)
+    source = request.GET.get('apify_source', '').strip()[:255]
+    audit = None
+    if source:
+        if request.procurement_role not in ('sales', 'admin'):
+            return render(request, 'procurement/access_denied.html', status=403)
+        from .models import KaspiPriceAudit
+        audit = get_object_or_404(KaspiPriceAudit.objects.filter(
+            offer=offer, source_filename=source).order_by('-observed_at', '-pk'))
+        from .upload_buying_visible import audit_display_row
+        analysis = audit_display_row(audit, preferences)
+    return render(request, 'procurement/detail.html', context(request, offer=offer,
+        analysis=analysis, price_audit=audit, alternatives=alternatives))
 
 
 @access()
