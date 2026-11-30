@@ -47,6 +47,11 @@ def audit_display_row(audit, preferences):
         'price_evidence_status': ('Минимум среди просмотренных предложений; полный охват не подтверждён'
                                   if manual else 'Цена из загрузки · исполнение требует проверки'),
     })
+    if audit.identity_status == 'verified':
+        row['best_status'] = 'Совпадение подтверждено'
+        row['monitoring_note'] = 'Ручное решение сохранено; повторная проверка этих расхождений не требуется.'
+        row['price_evidence_status'] = 'Данные сохранены после ручного подтверждения. Цена из сохранённого источника.'
+        row['candidate']['match_status'] = 'verified'
     return row
 
 

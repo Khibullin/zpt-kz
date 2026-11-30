@@ -382,6 +382,10 @@ def visible_permanent_buying_rows(request, preferences, filters):
                 'match_status': 'candidate',
                 'seller_count': None,
             }
+            if audit.identity_status == 'verified':
+                row['best_status'] = 'Совпадение подтверждено'
+                row['price_evidence_status'] = 'Данные сохранены после ручного подтверждения. Цена из сохранённого источника.'
+                row['candidate']['match_status'] = 'verified'
             row['display_kaspi_date'] = None
             prior_price = previous_audit.get(offer.pk)
             row['apify_change_status'] = ('first' if prior_price is None else

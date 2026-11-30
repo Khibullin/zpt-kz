@@ -53,10 +53,10 @@
 {% if pending_review %}<section class="panel"><strong>{{ pending_review.reason }}</strong>
 {% for card in pending_review.candidate_cards %}<p><a href="{{ card.url }}" target="_blank" rel="noopener noreferrer">{{ card.title }}</a> · {{ card.display_price }} ₸ · {{ card.rejection_reason }}. Цена не используется в расчёте.</p>{% endfor %}
 </section>{% endif %}
-{% if monitoring_notes %}<details><summary>Проверка дублей и расхождений</summary>{% for note in monitoring_notes %}<p>{{ note }}</p>{% endfor %}
+{% if monitoring_notes %}<details><summary>{% if comparison_identity_confirmed %}Замечания проверены и подтверждены{% else %}Проверка дублей и расхождений{% endif %}</summary>{% for note in monitoring_notes %}<p>{{ note }}</p>{% endfor %}
 {% for card in monitoring_cards %}<p><a href="{{ card.url }}" target="_blank" rel="noopener noreferrer">{{ card.title }} · {{ card.id }}</a> · {{ card.display_price }} ₸ · {% if card.comparable %}сопоставимый кандидат{% else %}{{ card.rejection_reason }}{% endif %}</p>{% endfor %}</details>{% endif %}
-{% if comparison_upload and upload_application %}<p class="eep-muted">Применимость из подбора: {{ upload_application }} · требует проверки по карточке.</p>{% endif %}
-{% if apify_srr_review %}<p class="eep-muted" role="status" style="padding:9px;border:1px solid #d6e1eb;border-radius:8px"><strong>Заблокировано для публикации: Kaspi указывает SRR, а Omega — SRR OE или SRR/JAPAN.</strong> Артикул в заголовке совпадает, но линейка, исполнение, применимость и комплектация не подтверждены. Цена и фото справа взяты из выгрузки Apify от 21.11.2026; фактическая цена Kaspi может измениться. Скриншоты служат доказательствами для проверки, а не подтверждением товара.</p>{% endif %}
+{% if comparison_upload and upload_application %}<p class="eep-muted">Применимость из подбора: {{ upload_application }}{% if not comparison_identity_confirmed %} · требует проверки по карточке{% endif %}.</p>{% endif %}
+{% if apify_srr_review and not comparison_identity_confirmed %}<p class="eep-muted" role="status" style="padding:9px;border:1px solid #d6e1eb;border-radius:8px"><strong>Заблокировано для публикации: Kaspi указывает SRR, а Omega — SRR OE или SRR/JAPAN.</strong> Артикул в заголовке совпадает, но линейка, исполнение, применимость и комплектация не подтверждены. Цена и фото справа взяты из выгрузки Apify от 21.11.2026; фактическая цена Kaspi может измениться. Скриншоты служат доказательствами для проверки, а не подтверждением товара.</p>{% endif %}
 {% if apify_second_review %}<p class="eep-muted" role="status" style="padding:9px;border:1px solid #d6e1eb;border-radius:8px"><strong>Предварительная карточка на проверке; эта выгрузка не публикует товар автоматически в «Выгодные».</strong> Совпадение бренда и артикула по исходному файлу не подтверждает применимость, комплектность и фактическое исполнение. Цена — снимок выгрузки Apify от 21.11.2026.</p>{% endif %}
 <div class="eep-sources">
  <section class="eep-source"><h2>{{ offer.supplier.name }}</h2>
@@ -66,7 +66,7 @@
  <section class="eep-source"><h2>Kaspi</h2>
  {% if kaspi_photo %}<img class="eep-img" src="{{ kaspi_photo }}" alt="Фото Kaspi {{ offer.brand }} {{ offer.article }}" referrerpolicy="no-referrer">{% else %}<div class="eep-missing">Нет сохранённого фото Kaspi</div>{% endif %}
  {% if kaspi_gallery %}<div class="eep-thumbs">{% for photo in kaspi_gallery %}<a href="{{ photo }}" target="_blank" rel="noopener noreferrer" aria-label="Дополнительное фото Kaspi"><img src="{{ photo }}" alt="Фото Kaspi {{ forloop.counter|add:1 }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
- {% if kaspi_url %}<a href="{{ kaspi_url }}" target="_blank" rel="noopener noreferrer">{% if apify_srr_review %}Выбранная карточка Kaspi из исходной выгрузки (не проверена){% else %}Карточка Kaspi для сравнения{% endif %}</a>{% else %}<p class="eep-muted">Ссылка на выбранную карточку Kaspi отсутствует</p>{% endif %}
+ {% if kaspi_url %}<a href="{{ kaspi_url }}" target="_blank" rel="noopener noreferrer">{% if apify_srr_review and not comparison_identity_confirmed %}Выбранная карточка Kaspi из исходной выгрузки (не проверена){% else %}Карточка Kaspi для сравнения{% endif %}</a>{% else %}<p class="eep-muted">Ссылка на выбранную карточку Kaspi отсутствует</p>{% endif %}
  {% if cheaper_kaspi_url %}<p class="eep-muted">Для этого артикула в той же выгрузке нашлась другая карточка с более низкой ценой продавца; ниже в расчётном поле показана именно она.</p><a href="{{ cheaper_kaspi_url }}" target="_blank" rel="noopener noreferrer">Дешевле: карточка Kaspi ID {{ cheaper_kaspi_id }}</a>{% endif %}
 
  {% if material and material.kaspi_status == "unavailable" %}<p class="eep-muted" role="status">Данные Kaspi не загружены автоматически: {{ material.kaspi_error }}</p>{% elif material and material.kaspi_status == "manual_verified" %}<p class="eep-muted" role="status">Данные сверены по предоставленному скриншоту Kaspi.</p>{% elif material and material.kaspi_status == "screenshot_extracted" %}<p class="eep-muted" role="status">Заполнено со скриншота автоматически.</p>{% endif %}</section>
@@ -98,11 +98,11 @@
  <div class="eep-ai-actions" id="eep-ai-actions">
   <button type="button" class="button primary" id="eep-ai-recognize" {% if not manual_screenshots %}disabled{% endif %}>Повторить распознавание</button>
   <button type="button" class="button" id="eep-edit-saved" {% if not manual_screenshots %}disabled{% endif %}>Исправить сохранённые данные</button>
-  <span class="eep-muted" style="font-size:12px">При несовпадении бренда или артикула потребуется исправление.</span>
+  <span class="eep-muted" style="font-size:12px">Ручное подтверждение сохраняет ваше решение, включая проверенные расхождения.</span>
  </div>
  <div class="eep-ai-review" id="eep-ai-review" hidden>
   <strong>Проверка данных Kaspi</strong>
-  <p class="eep-muted">Распознано со скриншотов. Проверьте бренд и полный артикул. Пробелы и тире не учитываются; L/R — разные детали. Если указано несколько номеров, среди них должен быть полный артикул поставщика. Сохранение применяет проверенные данные и цену к расчёту.</p>
+  <p class="eep-muted">Распознано со скриншотов. Проверьте бренд и полный артикул. Пробелы и тире не учитываются; L/R — разные детали. Кнопка «Подтвердить и сохранить» сохраняет ваше решение и проверенные расхождения, применяет данные и цену к расчёту. Автоматическое распознавание не отменяет ручное подтверждение.</p>
   <div class="eep-ai-photo" id="eep-ai-photo" hidden>
     <img id="eep-ai-photo-preview" alt="Предварительно выделенное фото товара из скриншота Kaspi">
     <small>Фото товара извлечено из скриншота. Проверьте, что показана сама деталь, а не вся страница.</small>
@@ -148,12 +148,13 @@
   <td class="eep-cell">
    <div class="eep-price-name">{% if screenshot_price_applied %}Kaspi — цена со скриншота{% elif apify_srr_review %}Kaspi — минимум по карточкам того же артикула (Apify, не проверено){% else %}Kaspi — минимум полученной выгрузки (Apify){% endif %}</div>
    <div class="eep-price-amount">{% if kaspi_price is not None %}{{ kaspi_price|floatformat:0 }} ₸{% else %}Нет подтверждённой цены{% endif %}</div>
-   <span class="eep-price-date">{% if screenshot_price_applied %}Скриншот: {% else %}Обработано в системе: {% endif %}{% if apify_srr_review %}21.11.2026 (исторический снимок){% elif kaspi_checked_at %}{{ kaspi_checked_at|date:"d.m.Y H:i" }}{% else %}дата неизвестна{% endif %}</span>
+   <span class="eep-price-date">{% if screenshot_price_applied %}Скриншот: {% else %}Обработано в системе: {% endif %}{% if apify_srr_review and not comparison_identity_confirmed %}21.11.2026 (исторический снимок){% elif kaspi_checked_at %}{{ kaspi_checked_at|date:"d.m.Y H:i" }}{% else %}дата неизвестна{% endif %}</span>
    <span class="eep-price-date">Город цены: {% if price_evidence.cities_checked_names %}{{ price_evidence.cities_checked_names|join:', ' }}{% else %}{% firstof price_evidence.city_name price_evidence.city 'не указан в источнике' %}{% endif %} · Дата наблюдения в источнике: {% firstof price_evidence.price_observed_at price_evidence.checked_on 'не указана' %}. Полнота поиска по Казахстану не подтверждена.</span>
    {% if kaspi_price_stale %}<div class="eep-price-stale">Требует обновления</div>{% endif %}
   </td>
 </tr>{% endif %}
  {% endfor %}</tbody></table></div>
+{% if comparison_identity_confirmed %}<p role="status"><strong>Совпадение подтверждено. Данные сохранены.</strong></p>{% endif %}
 {% if comparison_source %}<p class="eep-muted">Источник цены: {{ comparison_source }}{% if selected_product_id %} · ID карточки Kaspi: {{ selected_product_id }}{% endif %}</p>{% endif %}
 <p class="eep-muted" title="Нет данных — сведения не подтверждены доступным источником; Kaspi может ограничивать доступ. Исходная выгрузка и история сохраняются.">Цена со скриншота применяется к расчёту. Нет данных — сведения не подтверждены.</p>
 </div>

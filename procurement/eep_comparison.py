@@ -270,7 +270,8 @@ def _comparison_impl(request, pk):
         rows.append({"label": label, "supplier": supplier_value or "Нет данных",
                      "kaspi": kaspi_value or "Нет данных",
                      "different": bool(supplier_value and kaspi_value and
-                                       supplier_value.casefold() != kaspi_value.casefold())})
+                                       supplier_value.casefold() != kaspi_value.casefold() and
+                                       not (audit and audit.identity_status == 'verified'))})
     supplier_photos = _image_urls([offer.photo_url] if offer.photo_url else [])
     supplier_photos.extend(url for url in _image_urls(source.get("supplier_images", []))
                            if url not in supplier_photos)
@@ -328,6 +329,7 @@ def _comparison_impl(request, pk):
     return render(request, "procurement/eep_comparison.html",
                   context(request, offer=offer, rows=rows, comparison_upload=upload_entry,
                           pending_review=pending,
+                          comparison_identity_confirmed=bool(audit and audit.identity_status == 'verified'),
                           monitoring_notes=notes,
                           monitoring_cards=(audit.price_evidence.get('candidate_cards', []) if audit else []),
                           upload_application=(audit.price_evidence.get('application', '') if audit else pending.get('application', '') if pending else ''),

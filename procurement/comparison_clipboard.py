@@ -51,7 +51,7 @@ from .comparison_photo_crop import crop_photo, photo_box_from_request
 from .views import access
 from .comparison_screenshot_ai import (recognize_screenshots, article_agrees, manual_article_agrees,
                                        price_from_image, parsed_screenshot_price, separate_article_oem,
-                                       screenshot_article_fields, FIELDS, TEXT_LIMITS)
+                                       screenshot_article_fields, manual_confirmation_applies, FIELDS, TEXT_LIMITS)
 
 MAX_IMAGE_BYTES = 500_000
 MAX_SHOTS = 3
@@ -246,11 +246,16 @@ def confirm_kaspi_screenshots(request, pk):
 def _save_screenshot_fields(request, offer, material, payload, *, photo_box=None,
                             automatic=False, expected_screenshots=None):
     """Apply only this offer/export/card; OCR is not a human identity review."""
+    if automatic:
+        current = BuyingComparisonMaterial.objects.get(pk=material.pk)
+        current_audit = KaspiPriceAudit.objects.filter(offer=offer,
+            source_filename=current.source_filename, product_id=current.kaspi_product_id).first()
+        if manual_confirmation_applies(current, current_audit):
+            return JsonResponse({'ok': True, 'message': 'Ручное подтверждение уже сохранено.'})
     fields = {field: str(payload.get(field) or '').strip()[:TEXT_LIMITS[field]]
               for field in FIELDS}
     fields = separate_article_oem(screenshot_article_fields(fields), offer.article)
-    if not (article_agrees(fields['article'], offer.article) if automatic
-            else manual_article_agrees(fields['article'], offer.article)):
+    if automatic and not article_agrees(fields['article'], offer.article):
         observed = fields['article'] or 'не распознан'
         left_right = (article_agrees(observed[:-1], offer.article[:-1])
                       and {observed[-1:].casefold(), offer.article[-1:].casefold()} == {'l', 'r'})
@@ -260,9 +265,11 @@ def _save_screenshot_fields(request, offer, material, payload, *, photo_box=None
             f'у поставщика: {offer.article}. ' + explanation +
             'Проверьте артикул на скриншоте и исправьте распознавание '
             'или загрузите скриншот точного товара.'}, status=400)
-    if fields['brand'].casefold() != offer.brand.casefold():
+    if automatic and fields['brand'].casefold() != offer.brand.casefold():
         return JsonResponse({'error': f'Цена и данные не обновлены. Бренд Kaspi: {fields["brand"] or "не распознан"}; '
                              f'у поставщика: {offer.brand}. Проверьте бренд на скриншоте.'}, status=400)
+    if not automatic and not (fields['brand'] and fields['article']):
+        return JsonResponse({'error': 'Заполните бренд и артикул перед сохранением.'}, status=400)
     try:
         price = parsed_screenshot_price(fields['screenshot_price']) if fields['screenshot_price'] else None
         product_id = fields['screenshot_product_id']
@@ -273,6 +280,8 @@ def _save_screenshot_fields(request, offer, material, payload, *, photo_box=None
     with transaction.atomic():
         material = BuyingComparisonMaterial.objects.select_for_update().get(pk=material.pk)
         existing = material.kaspi_data if isinstance(material.kaspi_data, dict) else {}
+        if automatic and current_audit and manual_confirmation_applies(material, current_audit):
+            return JsonResponse({'ok': True, 'message': 'Ручное подтверждение уже сохранено.'})
         if expected_screenshots is not None and existing.get('manual_screenshots', []) != expected_screenshots:
             return JsonResponse({'error': 'Скриншоты изменились во время распознавания. Повторите распознавание.'}, status=409)
         if automatic:
@@ -299,13 +308,17 @@ def _save_screenshot_fields(request, offer, material, payload, *, photo_box=None
             audit.profit = net_buying_profit(price, audit.cost_snapshot,
                 audit.commission_snapshot, audit.expenses_snapshot).quantize(Decimal('.01'))
             audit.roi = (audit.profit * 100 / audit.cost_snapshot).quantize(Decimal('.0001'))
-            audit.identity_status = 'needs_review'
-            audit.minimum_review_status = 'needs_review'
-            audit.minimum_reviewed_at = None
-            audit.minimum_review_evidence = {}
-            audit.seller_name = ''
-            audit.price_evidence = {'source': 'screenshot', 'material_id': material.pk,
-                'observed_at': timezone.now().isoformat(), 'coverage': 'single_card_screenshot'}
+            audit.identity_status = 'needs_review' if automatic else 'verified'
+            if price != Decimal(previous['min_price']) or (product_id and product_id != audit.product_id):
+                audit.minimum_review_status = 'needs_review'
+                audit.minimum_reviewed_at = None
+                audit.minimum_review_evidence = {}
+            if price != Decimal(previous['min_price']) or (product_id and product_id != audit.product_id):
+                audit.seller_name = ''
+                supplier_evidence = {key: value for key, value in (audit.price_evidence or {}).items()
+                    if key.startswith('supplier_') or key in ('application', 'selection_request_id', 'price_batch_id')}
+                audit.price_evidence = {**supplier_evidence, 'source': 'screenshot', 'material_id': material.pk,
+                    'observed_at': timezone.now().isoformat(), 'coverage': 'single_card_screenshot'}
             if product_id:
                 if BuyingComparisonMaterial.objects.filter(offer=offer,
                         source_filename=material.source_filename,
@@ -324,6 +337,16 @@ def _save_screenshot_fields(request, offer, material, payload, *, photo_box=None
                 'offer': offer.pk, 'source': material.source_filename,
                 'previous': previous, 'price': str(price), 'product_id': audit.product_id,
                 'material': material.pk, 'automatic': automatic})
+        if not automatic:
+            if audit:
+                audit.identity_status = 'verified'
+                audit.save(update_fields=['identity_status'])
+            Activity.objects.create(user=request.user, action='kaspi_identity_review', details={
+                'offer': offer.pk, 'source': material.source_filename,
+                'product_id': material.kaspi_product_id, 'status': 'verified',
+                'method': 'confirm_and_save',
+                'supplier_brand': offer.brand, 'supplier_article': offer.article,
+                'confirmed_brand': fields['brand'], 'confirmed_article': fields['article']})
         screenshots = [
             s for s in existing.get('manual_screenshots', [])
             if isinstance(s, str) and s.startswith('data:image/jpeg;base64,')
@@ -342,7 +365,9 @@ def _save_screenshot_fields(request, offer, material, payload, *, photo_box=None
             saved.update(auto_applied_at=timezone.now().isoformat(), auto_applied_by=request.user.pk)
         else:
             saved.update(manual_confirmed_at=timezone.now().isoformat(), manual_confirmed_by=request.user.pk,
-                         manual_confirmed_article=offer.article)
+                         manual_confirmed_article=offer.article,
+                         manual_confirmed_brand=offer.brand,
+                         manual_identity_decision='verified')
         if photo:
             previous = existing.get('images')
             old_remote = [v for v in previous if isinstance(v, str) and
@@ -353,7 +378,10 @@ def _save_screenshot_fields(request, offer, material, payload, *, photo_box=None
         material.kaspi_status = 'screenshot_extracted' if automatic else 'manual_verified'
         material.kaspi_error = ''
         material.save(update_fields=['kaspi_data', 'kaspi_status', 'kaspi_error', 'checked_at', 'kaspi_product_id', 'kaspi_url'])
-    return JsonResponse({'ok': True, 'message': 'Данные Kaspi заполнены. Цена применена к расчёту.' if price is not None else 'Характеристики Kaspi заполнены.'})
+    return JsonResponse({'ok': True, 'identity_status': 'needs_review' if automatic else 'verified',
+        'message': ('Данные Kaspi заполнены автоматически.' if automatic else
+                    'Совпадение подтверждено. Данные сохранены.') +
+                   (' Цена применена к расчёту.' if price is not None else '')})
 
 
 @access('sales', 'admin')
@@ -416,45 +444,17 @@ def review_kaspi_identity(request, pk):
     status = str(request.POST.get('identity_status') or '').strip()
     if status not in ('verified', 'needs_review', 'mismatch'):
         return JsonResponse({'error': 'Неизвестный статус соответствия.'}, status=400)
-    if status == 'verified':
-        if request.POST.get('confirm_all') != 'yes':
-            return JsonResponse({'error': 'Подтвердите проверку наименования, бренда, артикула, фото, характеристик, применимости и комплектации.'}, status=400)
-        material = BuyingComparisonMaterial.objects.filter(
-            offer=offer, source_filename=source, kaspi_product_id=product).first()
-        supplier = offer.characteristics if isinstance(offer.characteristics, dict) else {}
-        kaspi = material.kaspi_data if material and isinstance(material.kaspi_data, dict) else {}
-        supplier_material = material.supplier_data if material and isinstance(material.supplier_data, dict) else {}
-        supplier_images = offer.photo_url or supplier.get('supplier_images') or supplier_material.get('images')
-        kaspi_source = supplier.get('kaspi_card_details') or supplier.get('kaspi_details') or {}
-        firsthand = supplier.get('firsthand_omega_20261117') or {}
-        kaspi_images = kaspi.get('images') or (
-            kaspi_source.get('images') if isinstance(kaspi_source, dict) else None) or (
-            firsthand.get('images') if isinstance(firsthand, dict) and
-            str(firsthand.get('kaspi_product_id', '')) == product else None)
-        supplier_specs = (supplier_material.get('specs') or supplier.get('technical_characteristics')
-                          or supplier.get('specifications') or supplier.get('technical_specs'))
-        if not (material and material.kaspi_status == 'manual_verified'
-                and kaspi.get('manual_confirmed_at')):
-            return JsonResponse({'error': 'Сначала сохраните проверенные сведения Kaspi по скриншотам.'}, status=400)
-        if not (article_agrees(kaspi.get('article'), offer.article)
-                and str(kaspi.get('brand') or '').casefold() == str(offer.brand).casefold()):
-            return JsonResponse({'error': 'Бренд или полный артикул не совпадают.'}, status=400)
-        if not (supplier_images and kaspi_images and supplier_specs and
-                (kaspi.get('specs') or kaspi.get('characteristics')) and
-                (offer.applicability or supplier_material.get('fitment')) and
-                kaspi.get('fitment') and kaspi.get('name') and
-                kaspi.get('package')):
-            return JsonResponse({'error': 'Недостаточно фото, характеристик, применимости или комплектности. Оставьте «Требует проверки».'}, status=400)
-        from .omega_policy import POSITIVE_STOCK_PATTERN
-        import re
-        if not (audit.roi >= 50 and audit.cost_snapshot == offer.cost
-                and re.match(POSITIVE_STOCK_PATTERN, str(offer.stock or ''))
-                and audit.min_price > 0 and audit.seller_name):
-            return JsonResponse({'error': 'Доходность, остаток, закупочная цена или цена продавца не подтверждены.'}, status=400)
+    # The explicit manager decision is authoritative for this source/card.
+    # Financial/availability checks belong to procurement, not identity review.
     before = audit.identity_status
     if before != status:
         audit.identity_status = status
         audit.save(update_fields=['identity_status'])
+        material = BuyingComparisonMaterial.objects.filter(offer=offer,
+            source_filename=source, kaspi_product_id=product).first()
+        if material and isinstance(material.kaspi_data, dict):
+            material.kaspi_data = {**material.kaspi_data, 'manual_identity_decision': status}
+            material.save(update_fields=['kaspi_data'])
         Activity.objects.create(
             user=request.user, action='kaspi_identity_review',
             details={'offer': offer.pk, 'source': source, 'product_id': product,

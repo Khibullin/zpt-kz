@@ -190,3 +190,16 @@ def screenshot_article_fields(fields):
     if len(candidates) == 1:
         return {**fields, 'article': candidates.pop()}
     return fields
+
+
+def manual_confirmation_applies(material, audit):
+    """A human decision belongs to this exact supplier offer, source and card."""
+    if not material or not audit or not isinstance(material.kaspi_data, dict):
+        return False
+    data = material.kaspi_data
+    return bool(material.kaspi_status == 'manual_verified'
+        and data.get('manual_confirmed_at') and data.get('manual_confirmed_by')
+        and data.get('manual_identity_decision', 'verified') == 'verified'
+        and material.offer_id == audit.offer_id
+        and material.source_filename == audit.source_filename
+        and material.kaspi_product_id == audit.product_id)

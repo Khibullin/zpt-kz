@@ -251,10 +251,11 @@ def import_apify_recheck_results(raw, filename, user, *, selection_request=None,
             record, created = KaspiPriceAudit.objects.select_for_update().get_or_create(
                 offer=offer, source_filename=source, defaults=defaults)
             if not created:
-                from .comparison_screenshot_ai import screenshot_price_applies
+                from .comparison_screenshot_ai import screenshot_price_applies, manual_confirmation_applies
                 materials = BuyingComparisonMaterial.objects.filter(
                     offer=offer, source_filename=source, kaspi_product_id=record.product_id)
-                if any(screenshot_price_applies(material, record) for material in materials):
+                if any(screenshot_price_applies(material, record) or
+                       manual_confirmation_applies(material, record) for material in materials):
                     stats['protected_verified'] += 1
                     continue
                 price_changed = price < record.min_price
@@ -291,4 +292,3 @@ def import_apify_recheck_results(raw, filename, user, *, selection_request=None,
                 stats['rejected_below_50'] += 1
     # Only the audit table is altered. No old product or purchase is changed.
     return stats
-
