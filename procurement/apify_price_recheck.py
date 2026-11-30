@@ -180,10 +180,6 @@ def import_apify_recheck_results(raw, filename, user, *, selection_request=None,
             if not re.match(POSITIVE_STOCK_PATTERN, str(offer.stock or '')):
                 stats['rejected_unverifiable'] += 1
                 continue
-            if re.search(r'пружин|spring', ' '.join((
-                    offer.name or '', offer.category or '', title)), re.I):
-                stats['rejected_unverifiable'] += 1
-                continue
             sellers = row.get('offers') or row.get('sellers') or []
             if not isinstance(sellers, list):
                 sellers = []

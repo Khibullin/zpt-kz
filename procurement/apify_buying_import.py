@@ -197,10 +197,6 @@ def import_apify_results(upload, filename, user=None):
         if not _re.match(POSITIVE_STOCK_PATTERN, stock):
             counts['rejected_unverifiable'] += 1
             continue
-        product_type = ' '.join((match.name or '', match.category or '', p['title']))
-        if any(x in product_type.casefold() for x in ('пружин', 'spring')):
-            counts['rejected_unverifiable'] += 1
-            continue
         if is_consumable(match.name, match.category):
             if match.cost < MIN_CONSUMABLE_COST:
                 counts['rejected_unverifiable'] += 1

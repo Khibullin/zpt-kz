@@ -75,6 +75,7 @@ def fitment_age(row, max_age):
 
 
 def _is_spring(row):
+    # Used only to reproduce immutable historical requests with this flag.
     text = ' '.join(str(row.get(field) or '') for field in ('name', 'category', 'title')).casefold()
     return 'пружин' in text or 'spring' in text
 
@@ -224,7 +225,7 @@ def request_queries(saved):
 
 @transaction.atomic
 def save_request(*, batch_id, categories, minimum, user,
-                 max_vehicle_age=20, in_stock_only=True, exclude_springs=False):
+                 max_vehicle_age=20, in_stock_only=True):
     supplier_id = PriceUpdate.objects.values_list('supplier_id', flat=True).get(
         pk=batch_id, supplier__name__in=ACTIVE_SUPPLIER_NAMES)
     Supplier.objects.select_for_update().get(pk=supplier_id)
@@ -247,7 +248,7 @@ def save_request(*, batch_id, categories, minimum, user,
         raise ValidationError('Допустимый возраст: от 0 до 100 лет.')
     requested = set(unique)
     excluded_keys = set()
-    filtered, unknown_age = pick_rows(batch, requested, minimum, max_vehicle_age, in_stock_only, exclude_springs, excluded_keys)
+    filtered, unknown_age = pick_rows(batch, requested, minimum, max_vehicle_age, in_stock_only, False, excluded_keys)
     if not filtered:
         raise ValidationError('По выбранным условиям товары не найдены.')
     from .request_snapshot_import import validate_snapshot_rows
@@ -274,11 +275,11 @@ def save_request(*, batch_id, categories, minimum, user,
         'category_keys': unique, 'min_cost': str(minimum),
         'total': len(filtered), 'query_count': len(queries),
         'max_vehicle_age': max_vehicle_age, 'unknown_age': unknown_age,
-        'in_stock_only': bool(in_stock_only), 'exclude_springs': bool(exclude_springs),
+        'in_stock_only': bool(in_stock_only), 'exclude_springs': False,
         'status': 'Подготовлен',
     })
 
-def preview_request(*, batch_id, categories, minimum, max_vehicle_age, in_stock_only=True, exclude_springs=False):
+def preview_request(*, batch_id, categories, minimum, max_vehicle_age, in_stock_only=True):
     try:
         minimum = Decimal(str(minimum).replace(',', '.'))
         max_vehicle_age = int(max_vehicle_age)
@@ -291,7 +292,7 @@ def preview_request(*, batch_id, categories, minimum, max_vehicle_age, in_stock_
     keys = {category_key(x) for x in categories}
     if not keys.issubset(available):
         raise ValidationError('Категории не найдены в выбранном прайсе.')
-    selected, unknown_age = pick_rows(batch, keys, minimum, max_vehicle_age, in_stock_only, exclude_springs, ())
+    selected, unknown_age = pick_rows(batch, keys, minimum, max_vehicle_age, in_stock_only, False, ())
     from .request_snapshot_import import validate_snapshot_rows
     validate_snapshot_rows(selected)
     from .selection_exports import JSON_BATCH_SIZE

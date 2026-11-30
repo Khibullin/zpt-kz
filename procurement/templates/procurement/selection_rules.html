@@ -133,7 +133,6 @@
         <li><strong>Закупочная цена — по выбранному порогу в блоке №1; по умолчанию от 1 000 ₸ за продаваемую единицу. Порог можно изменить для отдельного запроса.</strong></li>
         <li><strong>Наличие — только товары с положительным остатком.</strong></li>
         <li><strong>Категории — все товары выбранных категорий или групп.</strong> Если в прайсе нет категории, она предварительно определяется по названию. Неопознанные товары остаются в «Без категории»; применимость этим не подтверждается.</li>
-        <li><strong>Исключить пружины — отдельная галочка, по умолчанию выключена.</strong></li>
         <li><strong>Приоритетные марки и модели:</strong>
           <ul>
             {% for group in vehicle_priority_groups %}
@@ -177,7 +176,6 @@
       <div class="rule-field"><label for="omega-min-cost">Закупочная цена от, ₸</label><input id="omega-min-cost" type="number" name="omega_min_cost" value="1000" min="0" max="999999999999" step="0.01" required></div>
       <div class="rule-field"><label for="omega-max-age">Возраст автомобиля, до лет</label><input id="omega-max-age" type="number" name="omega_max_vehicle_age" value="20" min="0" max="100" step="1" required></div>
       <label class="omega-stock-option"><input type="checkbox" name="omega_in_stock_only" checked> Только товары в наличии</label>
-      <label class="omega-stock-option"><input type="checkbox" name="omega_exclude_springs"> Исключить пружины</label>
     </div>
     <div class="omega-category-tools">
       <label for="omega-category-search"><strong>Категории поставщика</strong> <span class="muted">({{ omega_categories|length }})</span></label>
@@ -485,7 +483,6 @@ document.addEventListener('DOMContentLoaded',function(){
   form.addEventListener('change',()=>{updateGroupCounts();invalidate()});
   form.querySelector('#omega-min-cost').addEventListener('input',invalidate);
   form.querySelector('#omega-max-age').addEventListener('input',invalidate);
-  form.querySelector('[name="omega_exclude_springs"]').addEventListener('change',invalidate);
   updateGroupCounts();
   form.addEventListener('submit',e=>{
     if(!confirmed){e.preventDefault();status.textContent='Сначала нажмите «Выбрать товары».';}

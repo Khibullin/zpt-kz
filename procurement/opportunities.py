@@ -26,9 +26,6 @@ def capture_profitable_offer(offer, *, batch=None, terms=None):
         return False
     if stock_status(offer.stock) != 'in_stock':
         return False
-    if any(x in ((offer.name or '') + ' ' + (offer.category or '')).casefold()
-           for x in ('пружин', 'spring')):
-        return False
     terms = terms or owner_terms()
     if terms is None:
         return False

@@ -8,6 +8,11 @@ on:
       - 'procurement/omega_selection_requests.py'
       - 'procurement/retail_bulk.py'
       - 'procurement/test_removed_selection_rules.py'
+      - 'procurement/test_springs_allowed.py'
+      - 'procurement/apify_buying_import.py'
+      - 'procurement/apify_price_recheck.py'
+      - 'procurement/opportunities.py'
+      - 'procurement/selection_rule_views.py'
       - 'procurement/templates/procurement/selection_rules.html'
       - '.github/workflows/procurement-selection-policy.yml'
 jobs:
@@ -21,4 +26,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
-      - run: python manage.py test procurement.test_removed_selection_rules procurement.test_price_updates.PriceUpdateTests procurement.test_multi_supplier_preparation procurement.test_vehicle_priorities --settings=backend.settings_ui_ci --noinput
+      - run: python manage.py test procurement.test_springs_allowed procurement.test_removed_selection_rules procurement.test_price_updates.PriceUpdateTests procurement.test_multi_supplier_preparation procurement.test_vehicle_priorities --settings=backend.settings_ui_ci --noinput
