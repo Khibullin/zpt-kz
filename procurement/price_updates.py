@@ -227,8 +227,6 @@ def advance_update(batch_id, prepared_rows=None):
     ).exclude(kaspi_url='').values_list('brand', 'article', 'name')) if creates else set()
     new_review_tasks = []
     for offer in affected:
-        if 'подшипник' in (offer.name + ' ' + offer.category).casefold() or 'bearing' in (offer.name + ' ' + offer.category).casefold():
-            continue
         if stock_status(offer.stock) != 'in_stock':
             KaspiReviewTask.objects.filter(offer=offer).update(status='done', reason='Нет подтверждённого наличия')
             continue
@@ -243,27 +241,26 @@ def advance_update(batch_id, prepared_rows=None):
             batch.summary['reused'] += 1
         if capture_profitable_offer(offer, batch=batch, terms=terms):
             batch.summary['profitable_new'] = batch.summary.get('profitable_new', 0) + 1
-        price_fresh = offer.kaspi_price_checked_on and today - timedelta(days=7) <= offer.kaspi_price_checked_on <= today
-        snapshot = KaspiSellerSnapshot.objects.filter(offer=offer, source_url=offer.kaspi_url, city='750000000', complete=True, checked_on__gte=today-timedelta(days=7), checked_on__lte=today).exists()
-        if not offer.match_verified or not price_fresh or not snapshot:
-            reason = 'Найти и проверить карточку Kaspi' if not offer.kaspi_url else (
-                'Проверить соответствие карточки' if not offer.match_verified else 'Обновить цену и продавцов Kaspi')
-            # A supplier upload must not reopen an access-blocked Kaspi task.
-            # The source-recovery probe is the only path that may resume it.
-            existing_review = KaspiReviewTask.objects.filter(offer=offer).only('status', 'reason').first()
-            access_blocked = bool(
-                existing_review and existing_review.status == 'blocked' and (
-                    existing_review.reason.startswith('Источник Kaspi ограничил доступ.')
-                    or existing_review.reason.startswith('Проверки приостановлены после отказа источника Kaspi.')
-                    or existing_review.reason.startswith('Источник Kaspi недоступен или не подтвердил полноту.')
-                )
+        # Every applied supplier batch opens a fresh check, even if its SKU,
+        # price and recent seller snapshot are unchanged. Old observations stay.
+        reason = 'Найти и проверить карточку Kaspi' if not offer.kaspi_url else (
+            'Проверить соответствие карточки' if not offer.match_verified else 'Новый прайс: заново проверить цену и продавцов Kaspi')
+        # A supplier upload must not reopen an access-blocked Kaspi task.
+        # The source-recovery probe is the only path that may resume it.
+        existing_review = KaspiReviewTask.objects.filter(offer=offer).only('status', 'reason').first()
+        access_blocked = bool(
+            existing_review and existing_review.status == 'blocked' and (
+                existing_review.reason.startswith('Источник Kaspi ограничил доступ.')
+                or existing_review.reason.startswith('Проверки приостановлены после отказа источника Kaspi.')
+                or existing_review.reason.startswith('Источник Kaspi недоступен или не подтвердил полноту.')
             )
-            KaspiReviewTask.objects.update_or_create(offer=offer, defaults={
-                'batch': batch,
-                'reason': existing_review.reason if access_blocked else reason,
-                'priority': 1 if offer.match_verified else 3,
-                'status': 'blocked' if access_blocked else 'pending'})
-            batch.summary['queued'] += 1
+        )
+        KaspiReviewTask.objects.update_or_create(offer=offer, defaults={
+            'batch': batch,
+            'reason': existing_review.reason if access_blocked else reason,
+            'priority': 1 if offer.match_verified else 3,
+            'status': 'blocked' if access_blocked else 'pending'})
+        batch.summary['queued'] += 1
     KaspiReviewTask.objects.bulk_create(new_review_tasks, batch_size=BATCH_SIZE)
     # Actual price processing date, without changing original supplier/Kaspi dates.
     from .models import ProfitableOfferRecord

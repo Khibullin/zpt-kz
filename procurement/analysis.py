@@ -64,7 +64,7 @@ def evaluate(offer, preferences, today=None):
     elif evidence_fresh and offer.review_count == 0:
         result['signal'] = 'Отзывы отсутствуют; продажи неизвестны'
     result['qualified'] = bool(
-        price_fresh and in_stock and (sales or reviews)
+        price_fresh and in_stock
         and result['profit'] is not None and result['profit'] >= preferences.min_profit
         and result['markup'] is not None and result['markup'] >= preferences.min_markup
     )
@@ -74,8 +74,6 @@ def evaluate(offer, preferences, today=None):
         result['reasons'].append('Не подтверждён положительный остаток у поставщика.')
     if not price_fresh:
         result['reasons'].append('Цена устарела или дата цены неизвестна.')
-    if not evidence_fresh:
-        result['reasons'].append('Данные спроса устарели или не проверены.')
     if reviews:
         result['reasons'].append(f'Найдено свежих отзывов за 90 дней: {offer.recent_reviews}. Это не количество продаж.')
     if sales:

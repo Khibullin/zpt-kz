@@ -1,0 +1,24 @@
+name: Procurement selection policy
+on:
+  pull_request:
+    paths:
+      - 'procurement/analysis.py'
+      - 'procurement/price_updates.py'
+      - 'procurement/kaspi_refresh.py'
+      - 'procurement/omega_selection_requests.py'
+      - 'procurement/retail_bulk.py'
+      - 'procurement/test_removed_selection_rules.py'
+      - 'procurement/templates/procurement/selection_rules.html'
+      - '.github/workflows/procurement-selection-policy.yml'
+jobs:
+  selection-policy:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: test-only-selection-policy-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python manage.py test procurement.test_removed_selection_rules procurement.test_price_updates.PriceUpdateTests procurement.test_multi_supplier_preparation procurement.test_vehicle_priorities --settings=backend.settings_ui_ci --noinput

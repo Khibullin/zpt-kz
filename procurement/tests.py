@@ -345,17 +345,17 @@ class WorkspaceTests(TestCase):
         self.assertContains(settings, 'Комиссия Kaspi без НДС, %')
         self.assertContains(settings, 'комиссия повторно не вычитается')
 
-    def test_stale_and_future_evidence_excluded(self):
+    def test_stale_and_future_demand_evidence_does_not_block_selection(self):
         preferences = Preferences(user=self.user, commission=0, expenses=0)
         for date in [timezone.localdate()-timedelta(days=8), timezone.localdate()+timedelta(days=1)]:
             self.offer.evidence_date = date
-            self.assertFalse(evaluate(self.offer, preferences)['qualified'])
+            self.assertTrue(evaluate(self.offer, preferences)['qualified'])
 
     def test_no_sales_claim_from_reviews(self):
         self.offer.review_count = 20
         self.offer.recent_reviews = None
         result = evaluate(self.offer, Preferences(user=self.user, commission=0, expenses=0))
-        self.assertFalse(result['qualified'])
+        self.assertTrue(result['qualified'])
         self.assertEqual(result['signal'], 'Данных недостаточно')
 
     def test_unverified_match_is_eligible_without_changing_verification(self):

@@ -83,7 +83,7 @@ class MultiSupplierPreparationTests(TestCase):
         self.assertContains(page, 'Минимальная закупочная цена в наличии', count=1)
         self.assertEqual([x.supplier_id for x in page.context['alternatives']], [self.phaeton.pk, self.omega.pk])
 
-    def test_only_verified_unchanged_fresh_audits_avoid_repeat_queries(self):
+    def test_new_pricelist_never_skips_even_verified_unchanged_fresh_audits(self):
         from .omega_selection_requests import fresh_checked_keys
         offer = Offer.objects.create(supplier=self.phaeton, brand='555', article='SA-1', name='Рычаг', cost=6000, stock='5')
         raw = [dict(id='123456789', brand='555', title='555 SA-1 Рычаг',
@@ -97,7 +97,7 @@ class MultiSupplierPreparationTests(TestCase):
         KaspiPriceAudit.objects.filter(offer=offer).update(identity_status='verified',
             minimum_review_status='confirmed', minimum_reviewed_at=timezone.now(),
             minimum_review_evidence=dict(scope='kazakhstan', search_complete=True, sellers_complete=True))
-        self.assertEqual(len(fresh_checked_keys(batch)), 1)
+        self.assertFalse(fresh_checked_keys(batch))
         offer.cost = 7000; offer.save()
         self.assertFalse(fresh_checked_keys(batch))
 

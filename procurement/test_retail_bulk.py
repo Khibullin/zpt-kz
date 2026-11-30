@@ -41,11 +41,13 @@ class BulkRetailTests(TestCase):
         response = self.client.get(listing.product.get_absolute_url())
         self.assertContains(response, 'data-cart-add')
 
-    def test_unknown_sales_do_not_become_verified(self):
+    def test_unknown_sales_do_not_block_manager_selection_or_become_verified(self):
         self.offer.sales_30 = None
         self.offer.save()
-        self.assertEqual(publication_candidates(self.user), [])
-        self.assertEqual(publish_candidate(self.offer.pk, self.user), 'skipped')
+        self.assertEqual(len(publication_candidates(self.user)), 1)
+        self.assertEqual(publish_candidate(self.offer.pk, self.user), 'published')
+        self.offer.refresh_from_db()
+        self.assertIsNone(self.offer.sales_30)
 
     def test_stale_mismatched_partial_snapshot_blocks_price(self):
         for changes in ({'complete': False}, {'city': 'wrong'}, {'source_url': 'https://kaspi.kz/shop/p/other/'},
