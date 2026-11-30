@@ -600,6 +600,9 @@ def detail(request, pk):
                 return comparison(request, pk)
             from django.http import Http404
             raise Http404('В выбранной загрузке товар не найден.')
+        if 'candidate_cards' in (audit.price_evidence or {}):
+            from .eep_comparison import comparison
+            return comparison(request, pk)
         from .upload_buying_visible import audit_display_row
         analysis = audit_display_row(audit, preferences)
     return render(request, 'procurement/detail.html', context(request, offer=offer,

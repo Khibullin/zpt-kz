@@ -50,11 +50,12 @@ class ManualMonitoringTests(TestCase):
                 self.assertEqual(response.context['kaspi_price'],Decimal(row['price']))
                 self.assertEqual(response.context['omega_price'],Decimal(row['cost']))
         for row in self.payload['rows']:
-            if row['status']=='brand_review':
+            if row['status'] in ('brand_review', 'observed'):
                 response=self.client.get(reverse('procurement:detail',args=[row['offer_id']]), {'apify_source':self.payload['source']})
                 self.assertEqual(response.status_code,200)
-                self.assertIsNone(response.context['kaspi_price'])
-                break
+                self.assertNotContains(response,'OLD DESCRIPTION')
+                self.assertNotContains(response,'OLD FITMENT')
+                self.assertEqual(response.context['kaspi_price'], Decimal(row['price']) if row['status']=='observed' else None)
 
     def test_rejects_higher_price_wrong_brand_and_wrong_offer_atomically(self):
         for mutation in ('price','brand','offer_id'):
