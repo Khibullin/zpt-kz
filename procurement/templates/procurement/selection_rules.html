@@ -136,10 +136,11 @@
         <li><strong>Исключить пружины — отдельная галочка, по умолчанию выключена.</strong></li>
         <li><strong>Приоритетные марки и модели:</strong>
           <ul>
-            <li><strong>Toyota:</strong> Camry XV40, XV50, XV55, XV70; Corolla E140, E150, E160; RAV4 XA30, XA40.</li>
-            <li><strong>Kia:</strong> Rio 3-го и 4-го поколений; Sportage SL (3-е поколение), QL (4-е поколение); Cerato.</li>
-            <li><strong>Hyundai:</strong> Accent / Solaris; Elantra.</li>
+            {% for group in vehicle_priority_groups %}
+            <li><strong>{{ group.make }}:</strong> {{ group.models }}.</li>
+            {% endfor %}
           </ul>
+          <p>Сначала обрабатываются товары для приоритетных моделей, затем остальные товары выбранных категорий. Модель определяется по применимости в прайсе поставщика, а не по бренду запчасти. Неясная модель или поколение сохраняются для уточнения; текст прайса не подтверждает точную применимость и спрос.</p>
         </li>
         <li><strong>Возраст автомобиля — до 20 лет, с возможностью изменения.</strong> Модель и поколение сверять с применимостью в прайсе. Данные без подтверждённого поколения или возраста рассматривать отдельно для уточнения.</li>
         <li><strong>Первая очередь:</strong> стойки и втулки стабилизатора, сайлентблоки передних рычагов, шаровые опоры, рулевые наконечники и тяги, ступичные подшипники и ступицы, тормозные колодки.</li>
@@ -519,7 +520,7 @@ document.addEventListener('DOMContentLoaded',function(){
       queries.textContent=Number(data.queries).toLocaleString('ru-RU');
       batches.textContent=data.batches;
       document.getElementById('omega-selected-count').textContent=data.categories;
-      note.textContent='Возраст не подтверждён у '+Number(data.unknown_age).toLocaleString('ru-RU')+' товаров; требуется проверка применимости.';
+      note.textContent='Приоритетные модели: '+Number(data.priority_products).toLocaleString('ru-RU')+' товаров. Остальные / для уточнения: '+Number(data.vehicle_review_products).toLocaleString('ru-RU')+'. Возраст не подтверждён у '+Number(data.unknown_age).toLocaleString('ru-RU')+' товаров; требуется проверка применимости.';
       result.hidden=false;
       confirmed=true;
       choose.hidden=true;
