@@ -367,7 +367,7 @@ def visible_permanent_buying_rows(request, preferences, filters):
                 'Повторная проверка Apify · ' +
                 str(len(audit.card_ids or [])) + ' подходящих карточек')
             if audit.price_evidence.get('source_type') == 'manual_browser':
-                row['best_status'] = 'Ручная проверка Kaspi · Алматы'
+                row['best_status'] = 'Ручная проверка Kaspi · ' + ', '.join(audit.price_evidence.get('cities_checked_names') or ['Алматы'])
                 row['price_evidence_status'] = 'Минимум среди просмотренных предложений; полный охват не подтверждён'
             material = materials.get((audit.offer_id, audit.source_filename, audit.product_id))
             if screenshot_price_applies(material, audit):

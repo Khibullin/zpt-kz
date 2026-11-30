@@ -592,8 +592,14 @@ def detail(request, pk):
         if request.procurement_role not in ('sales', 'admin'):
             return render(request, 'procurement/access_denied.html', status=403)
         from .models import KaspiPriceAudit
-        audit = get_object_or_404(KaspiPriceAudit.objects.filter(
-            offer=offer, source_filename=source).order_by('-observed_at', '-pk'))
+        audit = KaspiPriceAudit.objects.filter(offer=offer, source_filename=source).order_by('-observed_at', '-pk').first()
+        if audit is None:
+            from .manual_monitoring_upload import pending_upload_entry
+            if pending_upload_entry(source, offer):
+                from .eep_comparison import comparison
+                return comparison(request, pk)
+            from django.http import Http404
+            raise Http404('В выбранной загрузке товар не найден.')
         from .upload_buying_visible import audit_display_row
         analysis = audit_display_row(audit, preferences)
     return render(request, 'procurement/detail.html', context(request, offer=offer,
@@ -706,7 +712,11 @@ def upload(request, kaspi_only=False):
                     if (payload.get('supplier') != form.cleaned_data['supplier'].strip()
                             or payload.get('checked_on') != form.cleaned_data['checked_on'].isoformat()):
                         raise ValueError('Поставщик и дата формы должны совпадать с файлом.')
-                    event = import_manual_buying_upload(payload, request.user)
+                    if payload.get('schema_version') == 2:
+                        from .manual_monitoring_upload import import_manual_monitoring_upload
+                        event = import_manual_monitoring_upload(payload, request.user)
+                    else:
+                        event = import_manual_buying_upload(payload, request.user)
                 except (ValueError, KeyError, TypeError, ValidationError) as error:
                     form.add_error(None, '; '.join(error.messages) if isinstance(error, ValidationError) else str(error))
                 else:

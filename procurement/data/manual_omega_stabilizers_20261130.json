@@ -1,0 +1,4146 @@
+{
+  "schema_version": 2,
+  "supplier": "Omega",
+  "label": "Omega — 32 стойки стабилизатора — 30.11.2026",
+  "source": "manual_omega_stabilizers_20261130.json",
+  "checked_on": "2026-11-30",
+  "supplier_pricelist": "Прайс лист Solid Prof Group от 30.11.2026г.xlsx",
+  "supplier_pricelist_sha256": "f408c37e2952c0eb17c69bbbb19df299b61d101c88ae6abcfeb4afc09131f217",
+  "supplier_pricelist_date": "2026-11-30",
+  "rows": [
+    {
+      "offer_id": 18827,
+      "brand": "WXQP",
+      "article": "770321",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1454,
+      "stock": "20>",
+      "source_row": 16862,
+      "application": "Hyundai Elantra HD I30 06",
+      "supplier_oem": "55530-1H100",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "770321",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-wxqp-770321?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "132086274",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770321-132086274/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770321",
+          "brand": "WXQP",
+          "article": "770321",
+          "oem": "55530-2H000",
+          "axis": "зад",
+          "comparable": false,
+          "rejection_reason": "OEM 55530-2H000 не совпадает с OEM поставщика 55530-1H100.",
+          "display_price": 2425,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2425
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2426
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2425
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2426
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "180217474",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770321-180217474/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770321",
+          "brand": "WXQP",
+          "article": "770321",
+          "oem": "55530-1H100",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2839,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2839
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2840
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2839
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2840
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора 770321",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора 770321",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой.",
+        "Исключена карточка 132086274 (2425 ₸): OEM 55530-2H000 не совпадает с OEM поставщика 55530-1H100."
+      ],
+      "status": "observed",
+      "price": 2839,
+      "product_id": "180217474",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770321-180217474/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "WXQP стойка стабилизатора 770321",
+      "card_ids": [
+        "180217474"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "WXQP",
+          "article": "770321",
+          "category": "Стойка стабилизатора",
+          "fitment": "Hyundai Elantra HD I30 06",
+          "oem": "55530-1H100"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 770321",
+          "brand": "WXQP",
+          "article": "770321",
+          "category": "Стабилизатор, крепление",
+          "oem": "55530-1H100",
+          "specs": "Ось установки: зад"
+        }
+      }
+    },
+    {
+      "offer_id": 18836,
+      "brand": "SRR OE",
+      "article": "SL-56140",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2116,
+      "stock": "20>",
+      "source_row": 16871,
+      "application": "Hyundai Sonata YF NF 05-15 Optima K5 K7 10-19 Santa Fe TM 18-20 Sorento XM 09-15 Grandeur 11-16 Tucson JM LM 04-17 Sportage JE SL QL 04-22 Cadenza 10-15 Ceed 12-18",
+      "supplier_oem": "55530-3R000",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56140",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-srr-oe-sl-56140?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора SL-56140",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора SL-56140",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "not_found",
+      "reason": "В просмотренных результатах поиска Алматы и Астаны карточка с точным артикулом не найдена. Это не подтверждает отсутствие товара на Kaspi."
+    },
+    {
+      "offer_id": 18842,
+      "brand": "SRR OE",
+      "article": "SL-56163",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2116,
+      "stock": "20>",
+      "source_row": 16877,
+      "application": "Hyundai Tucson LM ix35 Sportage SL 09-17",
+      "supplier_oem": "55530-2S100",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56163",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-srr-oe-sl-56163?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора SL-56163",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора SL-56163",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "not_found",
+      "reason": "В просмотренных результатах поиска Алматы и Астаны карточка с точным артикулом не найдена. Это не подтверждает отсутствие товара на Kaspi."
+    },
+    {
+      "offer_id": 18846,
+      "brand": "WXQP",
+      "article": "770361",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1587,
+      "stock": 14,
+      "source_row": 16881,
+      "application": "Kia Sportage UM QL Tucson TL TLE 15-21 Optima JF 15",
+      "supplier_oem": "55530-D3000",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "770361",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "14",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-wxqp-770361?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "132086277",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770361-132086277/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770361",
+          "brand": "WXQP",
+          "article": "770361",
+          "oem": "55530-D3000",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2123,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2123
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2124
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2123
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2124
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "179237316",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770361-179237316/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770361",
+          "brand": "WXQP",
+          "article": "770361",
+          "oem": "55530-D3000",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3149,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3149
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3150
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3149
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3150
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора 770361",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора 770361",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2123,
+      "product_id": "132086277",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770361-132086277/?c=750000000",
+      "seller": "Алтын Авто",
+      "card_title": "WXQP стойка стабилизатора 770361",
+      "card_ids": [
+        "132086277",
+        "179237316"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "WXQP",
+          "article": "770361",
+          "category": "Стойка стабилизатора",
+          "fitment": "Kia Sportage UM QL Tucson TL TLE 15-21 Optima JF 15",
+          "oem": "55530-D3000"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 770361",
+          "brand": "WXQP",
+          "article": "770361",
+          "category": "Стабилизатор, крепление",
+          "oem": "55530-D3000",
+          "specs": "Ось установки: зад"
+        }
+      }
+    },
+    {
+      "offer_id": 59532,
+      "brand": "SRR OE",
+      "article": "SL-56008",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2041,
+      "stock": "20>",
+      "source_row": 16977,
+      "application": "Toyota Camry 40 50 Avalon 05-18 Highlander U20 U40 00-15 Venza 09-16 Lexus ES250 ES350 12-18 ES300 01-06 RX300 RX330 03-06 RX350 06-09",
+      "supplier_oem": "48830-06050",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56008",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-srr-oe-sl-56008?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179237647",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56008-179237647/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56008",
+          "brand": "SRR",
+          "article": "SL-56008",
+          "oem": "48830-06050",
+          "axis": "зад",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 3969,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3969
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3970
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3969
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3970
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора SL-56008",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора SL-56008",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 742,
+      "brand": "EEP",
+      "article": "15A120231",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2145,
+      "stock": "20>",
+      "source_row": 16978,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48830-06050/0123-ACV40R",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "EEP",
+      "supplier_article": "15A120231",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-eep-15a120231?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179822514",
+          "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120231-179822514/?c=750000000",
+          "title": "EEP стойка стабилизатора 15A120231",
+          "brand": "EEP",
+          "article": "15A120231",
+          "oem": "48830-06050/0123-ACV40R",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 4159,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4159
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 4160
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4159
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 4160
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "108256376",
+          "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120231-108256376/?c=750000000",
+          "title": "EEP стойка стабилизатора 15A120231",
+          "brand": "EEP",
+          "article": "15A120231",
+          "oem": "48830-06050",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2970,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2970
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2971
+                },
+                {
+                  "seller": "ИП Абуов Е.Д.",
+                  "price": 3499
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2970
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2971
+                },
+                {
+                  "seller": "ИП Абуов Е.Д.",
+                  "price": 3499
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора 15A120231",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора 15A120231",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2970,
+      "product_id": "108256376",
+      "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120231-108256376/?c=750000000",
+      "seller": "Алтын Авто",
+      "card_title": "EEP стойка стабилизатора 15A120231",
+      "card_ids": [
+        "179822514",
+        "108256376"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "EEP",
+          "article": "15A120231",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48830-06050/0123-ACV40R"
+        },
+        "kaspi": {
+          "name": "EEP стойка стабилизатора 15A120231",
+          "brand": "EEP",
+          "article": "15A120231",
+          "category": "Стабилизатор, крепление",
+          "oem": "48830-06050",
+          "specs": "Ось установки: не указана"
+        }
+      }
+    },
+    {
+      "offer_id": 18931,
+      "brand": "WXQP",
+      "article": "54875",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1875,
+      "stock": 7,
+      "source_row": 16980,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48830-06050/48830-06051",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "54875",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "7",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-wxqp-54875?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "107039462",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-54875-107039462/?c=750000000",
+          "title": "WXQP стойка стабилизатора 54875",
+          "brand": "WXQP",
+          "article": "54875",
+          "oem": "48830-06050",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2287,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2287
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2288
+                },
+                {
+                  "seller": "ИП ДИАС",
+                  "price": 2292
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2287
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2288
+                },
+                {
+                  "seller": "ИП ДИАС",
+                  "price": 2292
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "179822488",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-54875-179822488/?c=750000000",
+          "title": "WXQP стойка стабилизатора 54875",
+          "brand": "WXQP",
+          "article": "54875",
+          "oem": "48830-06050/48830-06051",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3669,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3669
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3670
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3669
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3670
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора 54875",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора 54875",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2287,
+      "product_id": "107039462",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-54875-107039462/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "WXQP стойка стабилизатора 54875",
+      "card_ids": [
+        "107039462",
+        "179822488"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "WXQP",
+          "article": "54875",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48830-06050/48830-06051"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 54875",
+          "brand": "WXQP",
+          "article": "54875",
+          "category": "Стабилизатор, крепление",
+          "oem": "48830-06050",
+          "specs": "Ось установки: не указана"
+        }
+      }
+    },
+    {
+      "offer_id": 59533,
+      "brand": "Superzing",
+      "article": "62447",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1394,
+      "stock": "20>",
+      "source_row": 16981,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48830-06050",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "Superzing",
+      "supplier_article": "62447",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-superzing-62447?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "149990658",
+          "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-62447-149990658/?c=750000000",
+          "title": "Superzing стойка стабилизатора 62447",
+          "brand": "Superzing",
+          "article": "62447",
+          "oem": "48830-06070",
+          "axis": "зад",
+          "comparable": false,
+          "rejection_reason": "OEM 48830-06070 не совпадает с OEM поставщика 48830-06050.",
+          "display_price": 1795,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 1795
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 1796
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 1795
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 1796
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "179822535",
+          "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-62447-179822535/?c=750000000",
+          "title": "Superzing стойка стабилизатора 62447",
+          "brand": "Superzing",
+          "article": "62447",
+          "oem": "48830-06050",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2729,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2729
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2730
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2729
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2730
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора 62447",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора 62447",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой.",
+        "Исключена карточка 149990658 (1795 ₸): OEM 48830-06070 не совпадает с OEM поставщика 48830-06050."
+      ],
+      "status": "observed",
+      "price": 2729,
+      "product_id": "179822535",
+      "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-62447-179822535/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "Superzing стойка стабилизатора 62447",
+      "card_ids": [
+        "179822535"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "Superzing",
+          "article": "62447",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48830-06050"
+        },
+        "kaspi": {
+          "name": "Superzing стойка стабилизатора 62447",
+          "brand": "Superzing",
+          "article": "62447",
+          "category": "Стабилизатор, крепление",
+          "oem": "48830-06050",
+          "specs": "Ось установки: зад"
+        }
+      }
+    },
+    {
+      "offer_id": 959,
+      "brand": "FORGA",
+      "article": "F1207024",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1482,
+      "stock": "20>",
+      "source_row": 16982,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48830-06050",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "FORGA",
+      "supplier_article": "F1207024",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-forga-f1207024?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 2,
+      "candidate_cards": [
+        {
+          "id": "115651928",
+          "url": "https://kaspi.kz/shop/p/forga-stoika-stabilizatora-f1207024-115651928/?c=750000000",
+          "title": "FORGA стойка стабилизатора F1207024",
+          "brand": "FORGA",
+          "article": "F1207024",
+          "oem": "48830-06050",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2499,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2499
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2500
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2499
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2500
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора F1207024",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора F1207024",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2499,
+      "product_id": "115651928",
+      "url": "https://kaspi.kz/shop/p/forga-stoika-stabilizatora-f1207024-115651928/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "FORGA стойка стабилизатора F1207024",
+      "card_ids": [
+        "115651928"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "FORGA",
+          "article": "F1207024",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48830-06050"
+        },
+        "kaspi": {
+          "name": "FORGA стойка стабилизатора F1207024",
+          "brand": "FORGA",
+          "article": "F1207024",
+          "category": "Стабилизатор, крепление",
+          "oem": "48830-06050",
+          "specs": "Ось установки: не указана"
+        }
+      }
+    },
+    {
+      "offer_id": 918,
+      "brand": "TMG",
+      "article": "TT0460",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1435,
+      "stock": 3,
+      "source_row": 16983,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48830-06050",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "TMG",
+      "supplier_article": "TT0460",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "3",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-tmg-tt0460?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179821842",
+          "url": "https://kaspi.kz/shop/p/tmg-stoika-stabilizatora-tt0460-179821842/?c=750000000",
+          "title": "TMG стойка стабилизатора TT0460",
+          "brand": "TMG",
+          "article": "TT0460",
+          "oem": "48830-06050",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2809,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2809
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2810
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2809
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2810
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "108256069",
+          "url": "https://kaspi.kz/shop/p/tmg-stoika-stabilizatora-tt0460-108256069/?c=750000000",
+          "title": "TMG стойка стабилизатора TT0460",
+          "brand": "TMG",
+          "article": "TT0460",
+          "oem": "48830-06050",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3364,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3364
+                },
+                {
+                  "seller": "МирАвто",
+                  "price": 4319
+                },
+                {
+                  "seller": "ИП ИБРАГИМОВ А. А.",
+                  "price": 4321
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3364
+                },
+                {
+                  "seller": "МирАвто",
+                  "price": 4319
+                },
+                {
+                  "seller": "ИП ИБРАГИМОВ А. А.",
+                  "price": 4321
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора TT0460",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора TT0460",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2809,
+      "product_id": "179821842",
+      "url": "https://kaspi.kz/shop/p/tmg-stoika-stabilizatora-tt0460-179821842/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "TMG стойка стабилизатора TT0460",
+      "card_ids": [
+        "179821842",
+        "108256069"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "TMG",
+          "article": "TT0460",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48830-06050"
+        },
+        "kaspi": {
+          "name": "TMG стойка стабилизатора TT0460",
+          "brand": "TMG",
+          "article": "TT0460",
+          "category": "Стабилизатор, крепление",
+          "oem": "48830-06050",
+          "specs": "Ось установки: зад"
+        }
+      }
+    },
+    {
+      "offer_id": 18932,
+      "brand": "WXQP",
+      "article": "55993",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2230,
+      "stock": "20>",
+      "source_row": 16984,
+      "application": "Toyota Camry 70 17--",
+      "supplier_oem": "48830-06120",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "55993",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-wxqp-55993?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179821809",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-55993-179821809/?c=750000000",
+          "title": "WXQP стойка стабилизатора 55993",
+          "brand": "WXQP",
+          "article": "55993",
+          "oem": "48830-06120",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 4804,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4804
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5450
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4804
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5450
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "166694480",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-55993-166694480/?c=750000000",
+          "title": "WXQP стойка стабилизатора 55993",
+          "brand": "WXQP",
+          "article": "55993",
+          "oem": "48830-06120",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 4271,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Parts Solutions",
+                  "price": 4271
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 4273
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Parts Solutions",
+                  "price": 4271
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 4273
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора 55993",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора 55993",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 4271,
+      "product_id": "166694480",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-55993-166694480/?c=750000000",
+      "seller": "Parts Solutions",
+      "card_title": "WXQP стойка стабилизатора 55993",
+      "card_ids": [
+        "179821809",
+        "166694480"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "WXQP",
+          "article": "55993",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 70 17--",
+          "oem": "48830-06120"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 55993",
+          "brand": "WXQP",
+          "article": "55993",
+          "category": "Стабилизатор, крепление",
+          "oem": "48830-06120",
+          "specs": "Ось установки: зад"
+        }
+      }
+    },
+    {
+      "offer_id": 18933,
+      "brand": "SRR OE",
+      "article": "SL-56009",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2353,
+      "stock": "20>",
+      "source_row": 16985,
+      "application": "Toyota Camry 70 Avalon 18 Corolla E21 18 Prius 15-22 Yaris 20 C-HR 18 Lexus ES200 ES250 ES300 18",
+      "supplier_oem": "48830-06120",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56009",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-srr-oe-sl-56009?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179237353",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56009-179237353/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56009",
+          "brand": "SRR",
+          "article": "SL-56009",
+          "oem": "48830-06120",
+          "axis": "зад",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 4595,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4595
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5230
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4595
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5230
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора SL-56009",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора SL-56009",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 18954,
+      "brand": "EEP",
+      "article": "15A120244",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1958,
+      "stock": "20>",
+      "source_row": 17010,
+      "application": "Toyota Rav4 05-13",
+      "supplier_oem": "48830-42020/0123-ACA30R",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "EEP",
+      "supplier_article": "15A120244",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-eep-15a120244?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179044585",
+          "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120244-179044585/?c=750000000",
+          "title": "EEP стойка стабилизатора 15A120244",
+          "brand": "EEP",
+          "article": "15A120244",
+          "oem": "48830-42020/0123-ACA30R",
+          "axis": "зад",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3819,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3819
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3820
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3819
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3820
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "115652139",
+          "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120244-115652139/?c=750000000",
+          "title": "EEP стойка стабилизатора 15A120244",
+          "brand": "EEP",
+          "article": "15A120244",
+          "oem": "48830-42020",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2999,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2999
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 3000
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2999
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 3000
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора 15A120244",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора 15A120244",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2999,
+      "product_id": "115652139",
+      "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120244-115652139/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "EEP стойка стабилизатора 15A120244",
+      "card_ids": [
+        "179044585",
+        "115652139"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка заднего стабилизатора",
+          "brand": "EEP",
+          "article": "15A120244",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Rav4 05-13",
+          "oem": "48830-42020/0123-ACA30R"
+        },
+        "kaspi": {
+          "name": "EEP стойка стабилизатора 15A120244",
+          "brand": "EEP",
+          "article": "15A120244",
+          "category": "Стабилизатор, крепление",
+          "oem": "48830-42020",
+          "specs": "Ось установки: не указана"
+        }
+      }
+    },
+    {
+      "offer_id": 18955,
+      "brand": "SRR OE",
+      "article": "SL-56015",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1697,
+      "stock": "20>",
+      "source_row": 17011,
+      "application": "Toyota Rav4 A3 A4 05-18 Lexus NX Changan CS75 CS75 Plus 14-25",
+      "supplier_oem": "48830-42020",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56015",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-srr-oe-sl-56015?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179237576",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56015-179237576/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56015",
+          "brand": "SRR",
+          "article": "SL-56015",
+          "oem": "48830-42020",
+          "axis": "зад",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 3349,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3349
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3350
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3349
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3350
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка заднего стабилизатора SL-56015",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка заднего стабилизатора SL-56015",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 19041,
+      "brand": "SRR OE",
+      "article": "SL-56155",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2351,
+      "stock": "20>",
+      "source_row": 17112,
+      "application": "Hyundai Accent RB Rio UB 10-17 Elantra MD 10-15 Tucson TL TLE 15-20 Ceed 12-18 Soul 14-18",
+      "supplier_oem": "54830-D3000",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56155",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56155?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179237802",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56155-179237802/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56155",
+          "brand": "SRR",
+          "article": "SL-56155",
+          "oem": "54830-D3000",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 4592,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4592
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5220
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4592
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5220
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56155",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56155",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 172,
+      "brand": "WXQP",
+      "article": "762127",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1724,
+      "stock": "20>",
+      "source_row": 17114,
+      "application": "Hyundai Accent/Solaris RB 10-17 Kia Rio UB 11-17",
+      "supplier_oem": "54830-0U000/54830-D7000",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "762127",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-wxqp-762127?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179044657",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-762127-179044657/?c=750000000",
+          "title": "WXQP стойка стабилизатора 762127",
+          "brand": "WXQP",
+          "article": "762127",
+          "oem": "54830-0U000/54830-D7000",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3399,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3399
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3400
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3399
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3400
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "129438738",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-762127-129438738/?c=750000000",
+          "title": "WXQP стойка стабилизатора 762127",
+          "brand": "WXQP",
+          "article": "762127",
+          "oem": "48820-02030",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "OEM 48820-02030 не совпадает с OEM поставщика 54830-0U000/54830-D7000.",
+          "display_price": 3940,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3940
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3940
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 762127",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 762127",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой.",
+        "Исключена карточка 129438738 (3940 ₸): OEM 48820-02030 не совпадает с OEM поставщика 54830-0U000/54830-D7000."
+      ],
+      "status": "observed",
+      "price": 3399,
+      "product_id": "179044657",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-762127-179044657/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "WXQP стойка стабилизатора 762127",
+      "card_ids": [
+        "179044657"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "WXQP",
+          "article": "762127",
+          "category": "Стойка стабилизатора",
+          "fitment": "Hyundai Accent/Solaris RB 10-17 Kia Rio UB 11-17",
+          "oem": "54830-0U000/54830-D7000"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 762127",
+          "brand": "WXQP",
+          "article": "762127",
+          "category": "Стабилизатор, крепление",
+          "oem": "54830-0U000/54830-D7000",
+          "specs": "Ось установки: перед"
+        }
+      }
+    },
+    {
+      "offer_id": 19043,
+      "brand": "SRR OE",
+      "article": "SL-56123",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1819,
+      "stock": 15,
+      "source_row": 17115,
+      "application": "Hyundai Elantra 00-15 i30 07-16 Ceed 06-18 Cerato 04-13 Forte 09-13 Opel Vectra B 95-03 Vita C 00-09 Honda Stepwgn 06-11",
+      "supplier_oem": "51320-S7S-003",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56123",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "15",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56123?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179237485",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56123-179237485/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56123",
+          "brand": "SRR",
+          "article": "SL-56123",
+          "oem": "51320-S7S-003",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 3569,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3569
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3570
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3569
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3570
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56123",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56123",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 2184,
+      "brand": "WXQP",
+      "article": "770319",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1538,
+      "stock": "20>",
+      "source_row": 17116,
+      "application": "Hyundai Elantra AD 15-20",
+      "supplier_oem": "54830-F2000",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "770319",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-wxqp-770319?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "132086261",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770319-132086261/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770319",
+          "brand": "WXQP",
+          "article": "770319",
+          "oem": "54830-F2000",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 1783,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 1783
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 1784
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 1783
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 1784
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "179237085",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770319-179237085/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770319",
+          "brand": "WXQP",
+          "article": "770319",
+          "oem": "54830-F2000",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3059,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3059
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3060
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3059
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3060
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 770319",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 770319",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 1783,
+      "product_id": "132086261",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770319-132086261/?c=750000000",
+      "seller": "Алтын Авто",
+      "card_title": "WXQP стойка стабилизатора 770319",
+      "card_ids": [
+        "132086261",
+        "179237085"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "WXQP",
+          "article": "770319",
+          "category": "Стойка стабилизатора",
+          "fitment": "Hyundai Elantra AD 15-20",
+          "oem": "54830-F2000"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 770319",
+          "brand": "WXQP",
+          "article": "770319",
+          "category": "Стабилизатор, крепление",
+          "oem": "54830-F2000",
+          "specs": "Ось установки: перед"
+        }
+      }
+    },
+    {
+      "offer_id": 19063,
+      "brand": "WXQP",
+      "article": "770329",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1557,
+      "stock": "20>",
+      "source_row": 17136,
+      "application": "Kia Sportage SL Tucson LM ix35 09-17",
+      "supplier_oem": "54830-2S000",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "770329",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-wxqp-770329?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "132224683",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770329-132224683/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770329",
+          "brand": "WXQP",
+          "article": "770329",
+          "oem": "54830-2S000",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2112,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2112
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2113
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2112
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2113
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "179237336",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770329-179237336/?c=750000000",
+          "title": "WXQP стойка стабилизатора 770329",
+          "brand": "WXQP",
+          "article": "770329",
+          "oem": "54830-2S000",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3099,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3099
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3100
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3099
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3100
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 770329",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 770329",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2112,
+      "product_id": "132224683",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-770329-132224683/?c=750000000",
+      "seller": "Алтын Авто",
+      "card_title": "WXQP стойка стабилизатора 770329",
+      "card_ids": [
+        "132224683",
+        "179237336"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "WXQP",
+          "article": "770329",
+          "category": "Стойка стабилизатора",
+          "fitment": "Kia Sportage SL Tucson LM ix35 09-17",
+          "oem": "54830-2S000"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 770329",
+          "brand": "WXQP",
+          "article": "770329",
+          "category": "Стабилизатор, крепление",
+          "oem": "54830-2S000",
+          "specs": "Ось установки: перед"
+        }
+      }
+    },
+    {
+      "offer_id": 59538,
+      "brand": "SRR OE",
+      "article": "SL-56049",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1898,
+      "stock": "20>",
+      "source_row": 17333,
+      "application": "Toyota Alphard H1 Avensis T25 Corolla E12 E14 00-16 Ipsum 01-09 Caldina 02-07 Accent Solaris RB 10-17 i30 11 Elantra 11 Ceed 12 Kia Rio UB 11-17 Soul 13-19 Bayon 19 Geely Emgrand 12-20 Cadillac SRX 09",
+      "supplier_oem": "48820-02030/48820-47010",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56049",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56049?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179237408",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56049-179237408/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56049",
+          "brand": "SRR",
+          "article": "SL-56049",
+          "oem": "48820-02030/48820-47010",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 3709,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3709
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3710
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3709
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3710
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56049",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56049",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 19240,
+      "brand": "SRR OE",
+      "article": "SL-56053",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2281,
+      "stock": "20>",
+      "source_row": 17335,
+      "application": "Toyota Alphard H2 H3 Corolla E15 E18 Previa Estima Emina 06-19 Rav4 A3 A4 Avensis T27 Lexus NX200 NX300 Geely Emgrand X7 Atlas Hyundai Palisade",
+      "supplier_oem": "48820-02080",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56053",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56053?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "141387996",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56053-141387996/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56053",
+          "brand": "SRR",
+          "article": "SL-56053",
+          "oem": "48820-42030",
+          "axis": "",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена. OEM 48820-42030 не совпадает с OEM поставщика 48820-02080.",
+          "display_price": 4523,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4523
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5090
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4523
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5090
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56053",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56053",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 19266,
+      "brand": "Superzing",
+      "article": "63687",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1287,
+      "stock": "20>",
+      "source_row": 17379,
+      "application": "Toyota Camry 30 70 Highlander U20 U40 U50 U70 Venza 09-24 Rav4 18 Alphard H1 Previa Estima Emina 00-06 Lexus ES200 ES250 ES300 18 RX270 10-15 RX300 17-22 330 03-06",
+      "supplier_oem": "48820-28050",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "Superzing",
+      "supplier_article": "63687",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-superzing-63687?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "152305914",
+          "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-63687-152305914/?c=750000000",
+          "title": "Superzing стойка стабилизатора 63687",
+          "brand": "Superzing",
+          "article": "63687",
+          "oem": "48820-28050",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3070,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3070
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3070
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "179044665",
+          "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-63687-179044665/?c=750000000",
+          "title": "Superzing стойка стабилизатора 63687",
+          "brand": "Superzing",
+          "article": "63687",
+          "oem": "48820-28050",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2539,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2539
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2540
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2539
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2540
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 63687",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 63687",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2539,
+      "product_id": "179044665",
+      "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-63687-179044665/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "Superzing стойка стабилизатора 63687",
+      "card_ids": [
+        "152305914",
+        "179044665"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "Superzing",
+          "article": "63687",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 30 70 Highlander U20 U40 U50 U70 Venza 09-24 Rav4 18 Alphard H1 Previa Estima Emina 00-06 Lexus ES200 ES250 ES300 18 RX270 10-15 RX300 17-22 330 03-06",
+          "oem": "48820-28050"
+        },
+        "kaspi": {
+          "name": "Superzing стойка стабилизатора 63687",
+          "brand": "Superzing",
+          "article": "63687",
+          "category": "Стабилизатор, крепление",
+          "oem": "48820-28050",
+          "specs": "Ось установки: перед"
+        }
+      }
+    },
+    {
+      "offer_id": 2532,
+      "brand": "TMG",
+      "article": "735038",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1463,
+      "stock": "20>",
+      "source_row": 17380,
+      "application": "Toyota Camry 30 70 Highlander U20 U40 U50 U70 Venza 09-24 Rav4 18 Alphard H1 Previa Estima Emina 00-06 Lexus ES200 ES250 ES300 18 RX270 10-15 RX300 17-22 330 03-06",
+      "supplier_oem": "48820-28050",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "TMG",
+      "supplier_article": "735038",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-tmg-735038?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179044643",
+          "url": "https://kaspi.kz/shop/p/tmg-stoika-stabilizatora-735038-179044643/?c=750000000",
+          "title": "TMG стойка стабилизатора 735038",
+          "brand": "TMG",
+          "article": "735038",
+          "oem": "48820-28050",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2859,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2859
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2860
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2859
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 2860
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 735038",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 735038",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2859,
+      "product_id": "179044643",
+      "url": "https://kaspi.kz/shop/p/tmg-stoika-stabilizatora-735038-179044643/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "TMG стойка стабилизатора 735038",
+      "card_ids": [
+        "179044643"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "TMG",
+          "article": "735038",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 30 70 Highlander U20 U40 U50 U70 Venza 09-24 Rav4 18 Alphard H1 Previa Estima Emina 00-06 Lexus ES200 ES250 ES300 18 RX270 10-15 RX300 17-22 330 03-06",
+          "oem": "48820-28050"
+        },
+        "kaspi": {
+          "name": "TMG стойка стабилизатора 735038",
+          "brand": "TMG",
+          "article": "735038",
+          "category": "Стабилизатор, крепление",
+          "oem": "48820-28050",
+          "specs": "Ось установки: перед"
+        }
+      }
+    },
+    {
+      "offer_id": 59541,
+      "brand": "SRR OE",
+      "article": "SL-56040",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1998,
+      "stock": "20>",
+      "source_row": 17381,
+      "application": "Toyota Camry 30 70 Highlander U20 U40 U50 U70 Venza 09-24 Rav4 18 Alphard H1 Previa Estima Emina 00-06 Lexus ES200 ES250 ES300 18 RX270 10-15 RX300 17-22 330 03-06",
+      "supplier_oem": "48820-28050",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56040",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56040?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "129438729",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56040-129438729/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56040",
+          "brand": "SRR",
+          "article": "SL-56040",
+          "oem": "48820-28050",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 3899,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3899
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3900
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3899
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3900
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56040",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56040",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 19267,
+      "brand": "SRR OE",
+      "article": "SL-56050",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1998,
+      "stock": 4,
+      "source_row": 17382,
+      "application": "Toyota Camry 30 70 Highlander U20 U40 U50 U70 Venza 09-24 Rav4 18 Alphard H1 Previa Estima Emina 00-06 Lexus ES200 ES250 ES300 18 RX270 10-15 RX300 17-22 330 03-06",
+      "supplier_oem": "48820-0E010",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56050",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "4",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56050?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56050",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56050",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "not_found",
+      "reason": "В просмотренных результатах поиска Алматы и Астаны карточка с точным артикулом не найдена. Это не подтверждает отсутствие товара на Kaspi."
+    },
+    {
+      "offer_id": 171,
+      "brand": "EEP",
+      "article": "15A120204",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2042,
+      "stock": "20>",
+      "source_row": 17383,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48820-06060/0123-ACV40F",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "EEP",
+      "supplier_article": "15A120204",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-eep-15a120204?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179822604",
+          "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120204-179822604/?c=750000000",
+          "title": "EEP стойка стабилизатора 15A120204",
+          "brand": "EEP",
+          "article": "15A120204",
+          "oem": "48820-06060/0123-ACV40F",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3979,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3979
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3980
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3979
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3980
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "106502702",
+          "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120204-106502702/?c=750000000",
+          "title": "EEP стойка стабилизатора 15A120204",
+          "brand": "EEP",
+          "article": "15A120204",
+          "oem": "48820-06060",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2741,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2741
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2742
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2741
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 2742
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 15A120204",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 15A120204",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2741,
+      "product_id": "106502702",
+      "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120204-106502702/?c=750000000",
+      "seller": "Алтын Авто",
+      "card_title": "EEP стойка стабилизатора 15A120204",
+      "card_ids": [
+        "179822604",
+        "106502702"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "EEP",
+          "article": "15A120204",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48820-06060/0123-ACV40F"
+        },
+        "kaspi": {
+          "name": "EEP стойка стабилизатора 15A120204",
+          "brand": "EEP",
+          "article": "15A120204",
+          "category": "Стабилизатор, крепление",
+          "oem": "48820-06060",
+          "specs": "Ось установки: не указана"
+        }
+      }
+    },
+    {
+      "offer_id": 3180,
+      "brand": "WXQP",
+      "article": "51110",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1938,
+      "stock": "20>",
+      "source_row": 17385,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48820-06060",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "51110",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-wxqp-51110?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179822005",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-51110-179822005/?c=750000000",
+          "title": "WXQP стойка стабилизатора 51110",
+          "brand": "WXQP",
+          "article": "51110",
+          "oem": "48820-06060",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3789,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3789
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3790
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3789
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3790
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "106618028",
+          "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-51110-106618028/?c=750000000",
+          "title": "WXQP стойка стабилизатора 51110",
+          "brand": "WXQP",
+          "article": "51110",
+          "oem": "48820-06060",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2457,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2457
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2458
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2457
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2458
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 51110",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 51110",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2457,
+      "product_id": "106618028",
+      "url": "https://kaspi.kz/shop/p/wxqp-stoika-stabilizatora-51110-106618028/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "WXQP стойка стабилизатора 51110",
+      "card_ids": [
+        "179822005",
+        "106618028"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "WXQP",
+          "article": "51110",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48820-06060"
+        },
+        "kaspi": {
+          "name": "WXQP стойка стабилизатора 51110",
+          "brand": "WXQP",
+          "article": "51110",
+          "category": "Стабилизатор, крепление",
+          "oem": "48820-06060",
+          "specs": "Ось установки: не указана"
+        }
+      }
+    },
+    {
+      "offer_id": 19269,
+      "brand": "Superzing",
+      "article": "63623",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1537,
+      "stock": "20>",
+      "source_row": 17386,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48820-06060",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "Superzing",
+      "supplier_article": "63623",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-superzing-63623?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179822688",
+          "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-63623-179822688/?c=750000000",
+          "title": "Superzing стойка стабилизатора 63623",
+          "brand": "Superzing",
+          "article": "63623",
+          "oem": "48820-06060",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 3059,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3059
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3060
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3059
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3060
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 63623",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 63623",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 3059,
+      "product_id": "179822688",
+      "url": "https://kaspi.kz/shop/p/superzing-stoika-stabilizatora-63623-179822688/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "Superzing стойка стабилизатора 63623",
+      "card_ids": [
+        "179822688"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "Superzing",
+          "article": "63623",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48820-06060"
+        },
+        "kaspi": {
+          "name": "Superzing стойка стабилизатора 63623",
+          "brand": "Superzing",
+          "article": "63623",
+          "category": "Стабилизатор, крепление",
+          "oem": "48820-06060",
+          "specs": "Ось установки: перед"
+        }
+      }
+    },
+    {
+      "offer_id": 458,
+      "brand": "FORGA",
+      "article": "F1207029",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1482,
+      "stock": "20>",
+      "source_row": 17387,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48820-06060",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "FORGA",
+      "supplier_article": "F1207029",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-forga-f1207029?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 2,
+      "candidate_cards": [
+        {
+          "id": "115651958",
+          "url": "https://kaspi.kz/shop/p/forga-stoika-stabilizatora-f1207029-115651958/?c=750000000",
+          "title": "FORGA стойка стабилизатора F1207029",
+          "brand": "FORGA",
+          "article": "F1207029",
+          "oem": "48820-06060",
+          "axis": "",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 2499,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2499
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2500
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 2499
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 2500
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора F1207029",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора F1207029",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 2499,
+      "product_id": "115651958",
+      "url": "https://kaspi.kz/shop/p/forga-stoika-stabilizatora-f1207029-115651958/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "FORGA стойка стабилизатора F1207029",
+      "card_ids": [
+        "115651958"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "FORGA",
+          "article": "F1207029",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 40/50 06--",
+          "oem": "48820-06060"
+        },
+        "kaspi": {
+          "name": "FORGA стойка стабилизатора F1207029",
+          "brand": "FORGA",
+          "article": "F1207029",
+          "category": "Стабилизатор, крепление",
+          "oem": "48820-06060",
+          "specs": "Ось установки: не указана"
+        }
+      }
+    },
+    {
+      "offer_id": 59542,
+      "brand": "SRR OE",
+      "article": "SL-56044",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2036,
+      "stock": "20>",
+      "source_row": 17388,
+      "application": "Toyota Camry 40/50 06--",
+      "supplier_oem": "48820-06060",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56044",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56044?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179822464",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56044-179822464/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56044",
+          "brand": "SRR",
+          "article": "SL-56044",
+          "oem": "48820-06060",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 3959,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3959
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3960
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 3959
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 3960
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56044",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56044",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 19271,
+      "brand": "EEP",
+      "article": "15A120325",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2497,
+      "stock": "20>",
+      "source_row": 17390,
+      "application": "Toyota Camry 70 Highlander 19",
+      "supplier_oem": "48820-06100",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "EEP",
+      "supplier_article": "15A120325",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-eep-15a120325?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179822428",
+          "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120325-179822428/?c=750000000",
+          "title": "EEP стойка стабилизатора 15A120325",
+          "brand": "EEP",
+          "article": "15A120325",
+          "oem": "48820-06100",
+          "axis": "перед",
+          "comparable": true,
+          "rejection_reason": "",
+          "display_price": 4738,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4738
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5490
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4738
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5490
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора 15A120325",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора 15A120325",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "observed",
+      "price": 4738,
+      "product_id": "179822428",
+      "url": "https://kaspi.kz/shop/p/eep-stoika-stabilizatora-15a120325-179822428/?c=750000000",
+      "seller": "RIMS",
+      "card_title": "EEP стойка стабилизатора 15A120325",
+      "card_ids": [
+        "179822428"
+      ],
+      "comparison": {
+        "supplier": {
+          "name": "Стойка переднего стабилизатора",
+          "brand": "EEP",
+          "article": "15A120325",
+          "category": "Стойка стабилизатора",
+          "fitment": "Toyota Camry 70 Highlander 19",
+          "oem": "48820-06100"
+        },
+        "kaspi": {
+          "name": "EEP стойка стабилизатора 15A120325",
+          "brand": "EEP",
+          "article": "15A120325",
+          "category": "Стабилизатор, крепление",
+          "oem": "48820-06100",
+          "specs": "Ось установки: перед"
+        }
+      }
+    },
+    {
+      "offer_id": 59548,
+      "brand": "SRR OE",
+      "article": "SL-56048",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2401,
+      "stock": "20>",
+      "source_row": 17446,
+      "application": "Toyota Rav4 Corolla E15 Previa 05",
+      "supplier_oem": "48820-02080",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56048",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-usilennaya-9mm-srr-oe-sl-56048?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [
+        {
+          "id": "179821878",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56048-179821878/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56048",
+          "brand": "SRR",
+          "article": "SL-56048",
+          "oem": "48820-02080",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 4643,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4643
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5310
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "RIMS",
+                  "price": 4643
+                },
+                {
+                  "seller": "Sequoia VERS",
+                  "price": 5310
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "129438580",
+          "url": "https://kaspi.kz/shop/p/srr-stoika-stabilizatora-sl-56048-129438580/?c=750000000",
+          "title": "SRR стойка стабилизатора SL-56048",
+          "brand": "SRR",
+          "article": "SL-56048",
+          "oem": "48820-02080",
+          "axis": "перед",
+          "comparable": false,
+          "rejection_reason": "Бренд SRR отличается от SRR OE; взаимозаменяемость не подтверждена.",
+          "display_price": 3757,
+          "cities": [
+            {
+              "id": "750000000",
+              "name": "Алматы",
+              "offers": [
+                {
+                  "seller": "Parts Solutions",
+                  "price": 3757
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 3759
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 5000
+                }
+              ]
+            },
+            {
+              "id": "710000000",
+              "name": "Астана",
+              "offers": [
+                {
+                  "seller": "Parts Solutions",
+                  "price": 3757
+                },
+                {
+                  "seller": "RIMS",
+                  "price": 3759
+                },
+                {
+                  "seller": "Алтын Авто",
+                  "price": 5000
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cities_checked": [
+        "750000000",
+        "710000000"
+      ],
+      "cities_checked_names": [
+        "Алматы",
+        "Астана"
+      ],
+      "coverage": "viewed_cards_and_sellers_in_two_cities",
+      "searches": [
+        {
+          "city": "Алматы",
+          "query": "Стойка переднего стабилизатора SL-56048",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        },
+        {
+          "city": "Астана",
+          "query": "Стойка переднего стабилизатора SL-56048",
+          "category": "Anti Roll Bars",
+          "examined": 24
+        }
+      ],
+      "monitoring_notes": [
+        "Проверены видимые результаты поиска (до 24 на запрос) и предложения найденных карточек в Алматы и Астане. Полнота поиска по Казахстану не подтверждена. Исполнение, сторона и комплектность требуют проверки перед закупкой."
+      ],
+      "status": "brand_review",
+      "reason": "Найдены карточки SRR, но в прайсе бренд SRR OE. Совпадение бренда и исполнения не подтверждено; цены не используются в расчёте."
+    },
+    {
+      "offer_id": 18828,
+      "brand": "WXQP",
+      "article": "770325",
+      "name": "Стойка заднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1408,
+      "stock": 16,
+      "source_row": 16863,
+      "application": "Hyundai Elantra XD 00",
+      "supplier_oem": "55530-29300",
+      "supplier_title": "Стойка заднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "770325",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "16",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-zadnego-wxqp-770325?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    },
+    {
+      "offer_id": 19252,
+      "brand": "WXQP",
+      "article": "51243",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1750,
+      "stock": "20>",
+      "source_row": 17348,
+      "application": "Toyota Avensis T25 03-08 Corolla 04-08 Alphard 02-08 Prius NHW11/W20 97-09",
+      "supplier_oem": "48820-47010/48820-02030",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "51243",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-wxqp-51243?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    },
+    {
+      "offer_id": 19254,
+      "brand": "SRR OE",
+      "article": "SL-56042",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1855,
+      "stock": "20>",
+      "source_row": 17350,
+      "application": "Toyota Avensis T25 03-08 Corolla 04-08 Alphard 02-08 Prius NHW11/W20 97-09",
+      "supplier_oem": "48820-02030",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "SRR OE",
+      "supplier_article": "SL-56042",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-srr-oe-sl-56042?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    },
+    {
+      "offer_id": 1829,
+      "brand": "EEP",
+      "article": "15A120227",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2207,
+      "stock": "20>",
+      "source_row": 17351,
+      "application": "Toyota Avensis T25 03-08 Corolla 04-08 Prius NHW11/W20 97-09",
+      "supplier_oem": "48820-47010/0123-AVF",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "EEP",
+      "supplier_article": "15A120227",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-eep-15a120227?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    },
+    {
+      "offer_id": 603,
+      "brand": "EEP",
+      "article": "15A120225",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2445,
+      "stock": "20>",
+      "source_row": 17447,
+      "application": "Toyota Rav4 Corolla Previa 05--",
+      "supplier_oem": "48820-02080/48820-42030",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "EEP",
+      "supplier_article": "15A120225",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-usilennaya-9mm-eep-15a120225?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    },
+    {
+      "offer_id": 19313,
+      "brand": "WXQP",
+      "article": "52127",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 2002,
+      "stock": "20>",
+      "source_row": 17448,
+      "application": "Toyota Rav4 Corolla Previa 05--",
+      "supplier_oem": "48820-02080",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "WXQP",
+      "supplier_article": "52127",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-d12mm-wxqp-52127?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    },
+    {
+      "offer_id": 59844,
+      "brand": "TMG",
+      "article": "735028",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1607,
+      "stock": "20>",
+      "source_row": 17449,
+      "application": "Toyota Rav4 Corolla Previa 05--",
+      "supplier_oem": "48820-02080/48820-42030",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "TMG",
+      "supplier_article": "735028",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-usilennaya-tmg-735028?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    },
+    {
+      "offer_id": 59845,
+      "brand": "TMG",
+      "article": "735042",
+      "name": "Стойка переднего стабилизатора",
+      "category": "Стойка стабилизатора",
+      "cost": 1508,
+      "stock": "20>",
+      "source_row": 17450,
+      "application": "Toyota Rav4 Corolla Previa 05--",
+      "supplier_oem": "48820-02080",
+      "supplier_title": "Стойка переднего стабилизатора",
+      "supplier_brand": "TMG",
+      "supplier_article": "735042",
+      "supplier_category": "Стойка стабилизатора",
+      "supplier_stock": "20>",
+      "supplier_pricelist_date": "2026-11-30",
+      "supplier_url": "https://omega-auto-parts.kz/stabilizatory/stojka-stabilizatora-perednego-tmg-735042?utm_source=pricelist&utm_medium=excel&utm_campaign=client_price&utm_content=30112026",
+      "min_order": 1,
+      "candidate_cards": [],
+      "status": "fitment_review",
+      "reason": "Не мониторировалось: требуется уточнить поколение, годы выпуска и применимость к согласованным моделям."
+    }
+  ]
+}

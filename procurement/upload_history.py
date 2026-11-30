@@ -1,7 +1,7 @@
 """Upload filters use recorded intake dates, never a price's last edit time."""
 from zoneinfo import ZoneInfo
 
-from django.db.models import CharField, Value
+from django.db.models import CharField, Value, Q
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, NullIf
 from django.utils import timezone
@@ -22,7 +22,9 @@ def upload_history(supplier=None):
     events = (Activity.objects.filter(action__in=(
         'apify_upload_session', 'manual_buying_upload'))
         .annotate(_source=source)
-        .filter(_source__in=sources.order_by().values('source_filename'))
+        .filter(Q(_source__in=sources.order_by().values('source_filename')) |
+                (Q(action='manual_buying_upload', details__schema_version=2) &
+                 (Q(details__supplier_id=supplier.pk) if supplier else Q())))
         .order_by('-created_at', '-pk'))
     result = []
     for event in events.iterator(chunk_size=100):
@@ -80,7 +82,13 @@ def upload_review(request, supplier=None):
         eligible += not reasons
         if len(rows) < 40:
             rows.append({'audit': audit, 'reason': '; '.join(reasons) or 'Финансовые условия пройдены'})
-    return {'total': total, 'eligible': eligible, 'excluded': total - eligible, 'rows': rows}
+    from .manual_monitoring_upload import pending_upload_entries
+    pending = pending_upload_entries(sources, supplier)
+    fitment = [r for r in pending if r['status'] == 'fitment_review']
+    missing = [r for r in pending if r['status'] != 'fitment_review']
+    total += len(missing)
+    return {'total': total, 'eligible': eligible, 'excluded': total - eligible, 'rows': rows,
+            'unconfirmed': len(missing), 'fitment_review': fitment}
 
 
 def annotate_upload_dates(request, rows):

@@ -55,7 +55,11 @@
 {% if upload_summary != None %}
 <div class="upload-summary" style="margin:12px 0">
 {% for entry in selected_uploads %}<strong>{{ entry.label }}</strong><small> · Загружено {{ entry.uploaded_at|date:'d.m.Y H:i' }}</small><br>{% endfor %}
-<small>В загрузке: {{ upload_summary.total }} · Финансовые условия пройдены: {{ upload_summary.eligible }} · Не прошли: {{ upload_summary.excluded }}. Все товары загрузки доступны для проверки в таблице ниже с учётом фильтров.</small>
+<small>В загрузке: {{ upload_summary.total }} · Финансовые условия пройдены: {{ upload_summary.eligible }} · Остальные: {{ upload_summary.excluded }}{% if upload_summary.unconfirmed %}, из них без подтверждённой цены: {{ upload_summary.unconfirmed }}{% endif %}. Все товары загрузки доступны для проверки в таблице ниже с учётом фильтров.</small>
+{% if upload_summary.fitment_review %}<details style="margin-top:8px"><summary>Применимость на уточнении: {{ upload_summary.fitment_review|length }} · отдельно от мониторинга</summary>
+<div class="tablewrap"><table><thead><tr><th>Товар</th><th>Закупка, ₸</th><th>Применимость из прайса</th><th>Статус</th></tr></thead><tbody>
+{% for entry in upload_summary.fitment_review %}<tr><td><a href="{% url 'procurement:comparison' entry.offer_id %}?apify_source={{ entry.audit_file|urlencode }}">{{ entry.brand }} · {{ entry.article }}</a></td><td>{{ entry.cost }}</td><td>{{ entry.application }}</td><td>{{ entry.reason }}</td></tr>{% endfor %}
+</tbody></table></div></details>{% endif %}
 </div>
 {% endif %}
 {% else %}
@@ -121,6 +125,7 @@
     <a class="buying-title eep-comparison-link" href="{% url 'procurement:comparison' row.offer.pk %}?next={{ request.get_full_path|urlencode }}{% if row.audit_file %}&amp;apify_source={{ row.audit_file|urlencode }}{% elif request.GET.apify_source %}&amp;apify_source={{ request.GET.apify_source|urlencode }}{% endif %}">{% if row.offer.pk == 8114 %}Диск тормозной передний{% else %}{{ row.offer.name }}{% endif %}</a>
     <span class="buying-code">{{ row.offer.brand }} · {{ row.offer.article }}</span>
     {% if row.financial_eligible == False %}<small class="preliminary-status">Для проверки · {{ row.financial_status }}</small>{% endif %}
+    {% if row.monitoring_note %}<small class="preliminary-status">{{ row.monitoring_note }}</small>{% endif %}
     {% if row.uploaded_at %}<small>Загружено {{ row.uploaded_at|date:'d.m.Y' }}</small>{% endif %}
     <span class="buying-card-title" title="{{ row.applicability_full }}">{{ row.applicability_short }}</span>
     <a class="eep-comparison-link buying-more" href="{% url 'procurement:comparison' row.offer.pk %}?next={{ request.get_full_path|urlencode }}{% if row.audit_file %}&amp;apify_source={{ row.audit_file|urlencode }}{% elif request.GET.apify_source %}&amp;apify_source={{ request.GET.apify_source|urlencode }}{% endif %}">Подробнее</a>
@@ -156,7 +161,7 @@
 <td>{{ row.offer.supplier.name }}</td>
 <td class="money">{% if mode == 'best' %}{{ row.display_cost|floatformat:0 }}{% else %}{{ row.offer.cost|floatformat:0 }}{% endif %}{% if row.historical and not row.omega_review %}<small>Цена прежнего расчёта</small>{% endif %}</td>
 {% if mode == 'no_sellers' %}<td>{% if row.kaspi_presence == 'no_card' %}Карточка не найдена после проверки{% else %}Карточка есть — продавцов нет{% endif %}<small>Алматы · {{ row.kaspi_checked_on|date:'d.m.Y' }}</small></td><td>Цена продажи не задана</td><td>Прибыль не рассчитана</td>{% else %}
-<td class="money">{% if row.audit_file %}<strong>{{ row.kaspi_price|floatformat:0 }} ₸</strong>{% if mode == "best" %}{% if row.previous_kaspi_price != None %}<small>Было: {{ row.previous_kaspi_price|floatformat:0 }} ₸</small>{% endif %}{% else %}<small>Новая минимальная цена из предложений продавцов</small><small>Ранее: {{ row.previous_kaspi_price|floatformat:0 }} ₸</small>{% endif %}{% else %}{{ row.kaspi_price|floatformat:0|default:'Нет данных' }}{% endif %}{% if mode == 'kaspi_prices' %}<small class="preliminary-status">Сохранённая цена</small>{% elif mode == 'stale_prices' %}<small class="preliminary-status">Старая цена · {{ row.offer.kaspi_price_checked_on|date:'d.m.Y'|default:'без даты' }}</small>{% endif %}</td>
+<td class="money">{% if row.monitoring_pending %}Не подтверждена{% elif row.audit_file %}<strong>{{ row.kaspi_price|floatformat:0 }} ₸</strong>{% if mode == "best" %}{% if row.previous_kaspi_price != None %}<small>Было: {{ row.previous_kaspi_price|floatformat:0 }} ₸</small>{% endif %}{% else %}<small>Новая минимальная цена из предложений продавцов</small><small>Ранее: {{ row.previous_kaspi_price|floatformat:0 }} ₸</small>{% endif %}{% else %}{{ row.kaspi_price|floatformat:0|default:'Нет данных' }}{% endif %}{% if mode == 'kaspi_prices' %}<small class="preliminary-status">Сохранённая цена</small>{% elif mode == 'stale_prices' %}<small class="preliminary-status">Старая цена · {{ row.offer.kaspi_price_checked_on|date:'d.m.Y'|default:'без даты' }}</small>{% endif %}</td>
 {% if mode == 'kaspi_prices' %}<td>{% if row.offer.match_verified %}Совпадение подтверждено{% else %}Не подтверждено{% endif %}</td><td>{{ row.offer.kaspi_price_checked_on|date:'d.m.Y'|default:'Нет даты' }}</td>{% else %}<td class="money">
 {% if mode != 'difference' %}<span class="delta" {% if row.markup != None and row.markup < 0 %}style="color:#a32b20"{% endif %}>{{ row.markup|floatformat:2|default:'—' }}%</span>{% else %}
 <span class="delta">{{ row.difference|floatformat:2|default:'Нет данных' }}</span>

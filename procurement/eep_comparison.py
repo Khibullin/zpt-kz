@@ -149,13 +149,15 @@ def _comparison_impl(request, pk):
     upload_entry = next((entry for entry in upload_history(offer.supplier)
                          if entry['source'] == source_file), None) if source_file else None
     upload_review = upload_entry is not None
+    from .manual_monitoring_upload import pending_upload_entry
+    pending = pending_upload_entry(source_file, offer) if upload_review else None
     # Both unverified export review flows are staff-only, even when an offer
     # also has an older buying-register entry. Do not disclose review evidence
     # through the generic workspace user's comparison detail URL.
     if (srr_snapshot or apify_second_review or apify_crossquery_review or upload_review) and request.procurement_role not in ('sales', 'admin'):
         return render(request, 'procurement/access_denied.html', status=403)
     if review_only and not (apify_second_review or srr_snapshot or apify_crossquery_review or
-                            (upload_review and KaspiPriceAudit.objects.filter(offer=offer, source_filename=source_file).exists())):
+                            (upload_review and (pending or KaspiPriceAudit.objects.filter(offer=offer, source_filename=source_file).exists()))):
         from django.http import Http404
         raise Http404('Товар не прошёл проверку или отсутствует в закупочном реестре.')
     audits = KaspiPriceAudit.objects.filter(offer=offer)
@@ -177,7 +179,7 @@ def _comparison_impl(request, pk):
                   "" if source_file else record.product_id)
     candidate = (KaspiBuyingCandidate.objects.filter(product_id=product_id).first()
                  if product_id else None)
-    source = offer.characteristics if isinstance(offer.characteristics, dict) else {}
+    source = {} if pending else offer.characteristics if isinstance(offer.characteristics, dict) else {}
     # These are source-labelled observation objects, not cross-shop merged fields.
     firsthand = source.get("firsthand_omega_20261117") or {}
     if not isinstance(firsthand, dict) or str(firsthand.get("kaspi_product_id", "")) != product_id:
@@ -198,6 +200,10 @@ def _comparison_impl(request, pk):
         "oem": _first(source, "oem", "oem_numbers", "oe_numbers", "original_numbers"),
         "analogs": _first(source, "analogues", "analogs", "cross_references", "replacements"),
     }
+    if pending:
+        supplier_data.update(name=pending.get('name', offer.name), brand=pending['brand'],
+            article=pending['article'], category=pending.get('category', offer.category),
+            fitment=pending.get('application', ''), oem=pending.get('supplier_oem', ''))
     if audit and audit.price_evidence.get('selection_request_id'):
         for field, evidence in (('name', 'supplier_title'), ('brand', 'supplier_brand'),
                                 ('article', 'supplier_article'), ('category', 'supplier_category')):
@@ -305,6 +311,8 @@ def _comparison_impl(request, pk):
     # Comparing date to datetime raises TypeError and broke every detail page.
     from .request_snapshot_import import supplier_snapshot_date
     omega_checked_at = supplier_snapshot_date(audit, offer.supplier_checked_on)
+    if pending:
+        omega_checked_at = date.fromisoformat(pending['supplier_pricelist_date']) if pending.get('supplier_pricelist_date') else None
     kaspi_checked_at = (audit.observed_at if audit else
                         date(2026, 11, 21) if srr_snapshot else None)
     omega_price_stale = is_price_stale(omega_checked_at)
@@ -312,7 +320,10 @@ def _comparison_impl(request, pk):
     from .comparison_screenshot_ai import screenshot_price_applies
     return render(request, "procurement/eep_comparison.html",
                   context(request, offer=offer, rows=rows, comparison_upload=upload_entry,
-                          upload_application=(audit.price_evidence.get('application', '') if audit else ''),
+                          pending_review=pending,
+                          monitoring_notes=(audit.price_evidence.get('monitoring_notes', []) if audit else []),
+                          monitoring_cards=(audit.price_evidence.get('candidate_cards', []) if audit else []),
+                          upload_application=(audit.price_evidence.get('application', '') if audit else pending.get('application', '') if pending else ''),
                           supplier_photo=supplier_photos[0] if supplier_photos else "",
                           supplier_gallery=supplier_photos[1:],
                           kaspi_photo=kaspi_photos[0] if kaspi_photos else "",
@@ -320,7 +331,7 @@ def _comparison_impl(request, pk):
                           omega_url=offer.supplier_url or offer.supplier.website,
                           kaspi_url=kaspi_url, list_url=target, selected_product_id=product_id,
                           comparison_source=source_file or (audit.source_filename if audit else ""),
-                          omega_price=(audit.cost_snapshot if audit else offer.cost), omega_checked_at=omega_checked_at,
+                          omega_price=(audit.cost_snapshot if audit else pending['cost'] if pending else offer.cost), omega_checked_at=omega_checked_at,
                           omega_price_stale=omega_price_stale,
                           screenshot_price_applied=screenshot_price_applies(material, audit),
                           kaspi_price=(audit.min_price if audit else
