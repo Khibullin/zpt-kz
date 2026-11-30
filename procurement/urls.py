@@ -19,8 +19,12 @@ from .kaspi_card_views import purchased_products as kaspi_products, card_pricing
 from .kaspi_catalog_api import shared_image
 from .kaspi_price_feed import price_feed
 
+from .monitoring_checkpoint import monitoring_checkpoint, monitoring_checkpoint_success
+
 app_name = 'procurement'
 urlpatterns = [
+    path('upload/manual-checkpoint/', monitoring_checkpoint, name='monitoring_checkpoint'),
+    path('upload/manual-checkpoint/saved/<int:saved>/', monitoring_checkpoint_success, name='monitoring_checkpoint_success'),
     path('supplier-prices/', supplier_price_comparison, name='supplier_price_comparison'),
     path('selection-rules/', selection_rule_views.selection_rules, name='selection_rules'),
     path('selection-rules/rules/', selection_rule_views.omega_selection_rules_help, name='omega_selection_rules_help'),
