@@ -179,7 +179,8 @@ def _comparison_impl(request, pk):
                   "" if source_file else record.product_id)
     candidate = (KaspiBuyingCandidate.objects.filter(product_id=product_id).first()
                  if product_id else None)
-    source = {} if pending else offer.characteristics if isinstance(offer.characteristics, dict) else {}
+    scoped_manual = bool(audit and 'candidate_cards' in (audit.price_evidence or {}))
+    source = {} if pending or scoped_manual else offer.characteristics if isinstance(offer.characteristics, dict) else {}
     # These are source-labelled observation objects, not cross-shop merged fields.
     firsthand = source.get("firsthand_omega_20261117") or {}
     if not isinstance(firsthand, dict) or str(firsthand.get("kaspi_product_id", "")) != product_id:
@@ -200,6 +201,9 @@ def _comparison_impl(request, pk):
         "oem": _first(source, "oem", "oem_numbers", "oe_numbers", "original_numbers"),
         "analogs": _first(source, "analogues", "analogs", "cross_references", "replacements"),
     }
+    if pending or scoped_manual:
+        for field in ('description', 'specs', 'fitment', 'package', 'oem', 'analogs'):
+            supplier_data[field] = ''
     if pending:
         supplier_data.update(name=pending.get('name', offer.name), brand=pending['brand'],
             article=pending['article'], category=pending.get('category', offer.category),
@@ -328,7 +332,7 @@ def _comparison_impl(request, pk):
                           supplier_gallery=supplier_photos[1:],
                           kaspi_photo=kaspi_photos[0] if kaspi_photos else "",
                           kaspi_gallery=kaspi_photos[1:],
-                          omega_url=offer.supplier_url or offer.supplier.website,
+                          omega_url=(pending.get('supplier_url') if pending else None) or offer.supplier_url or offer.supplier.website,
                           kaspi_url=kaspi_url, list_url=target, selected_product_id=product_id,
                           comparison_source=source_file or (audit.source_filename if audit else ""),
                           omega_price=(audit.cost_snapshot if audit else pending['cost'] if pending else offer.cost), omega_checked_at=omega_checked_at,

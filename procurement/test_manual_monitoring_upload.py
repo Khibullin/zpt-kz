@@ -19,7 +19,7 @@ class ManualMonitoringTests(TestCase):
         self.payload = json.loads((Path(__file__).parent/'data/manual_omega_stabilizers_20261130.json').read_text())
         for row in self.payload['rows']:
             Offer.objects.create(pk=row['offer_id'], supplier=self.supplier, brand=row['brand'],
-                article=row['article'], name=row['name'], cost=9999, stock='99')
+                article=row['article'], name=row['name'], description='OLD DESCRIPTION', applicability='OLD FITMENT', cost=9999, stock='99')
 
     def test_actual_batch_preserves_prices_and_shows_all_outcomes_with_exact_links(self):
         event = import_manual_monitoring_upload(self.payload, self.user)
@@ -35,11 +35,14 @@ class ManualMonitoringTests(TestCase):
         self.assertEqual(response.context['upload_summary']['total'],32)
         self.assertEqual(response.context['upload_summary']['eligible'],3)
         self.assertContains(response,'Не подтверждена',count=13)
+        self.assertNotContains(response,'OLD FITMENT')
         self.assertContains(response,'>Просмотр</button>',count=32)
         self.assertEqual(len(response.context['upload_summary']['fitment_review']),8)
         for row in self.payload['rows']:
             response = self.client.get(reverse('procurement:comparison',args=[row['offer_id']]), {'apify_source':self.payload['source']})
             self.assertEqual(response.status_code,200, row['article'])
+            self.assertNotContains(response,'OLD DESCRIPTION')
+            self.assertNotContains(response,'OLD FITMENT')
             if row['status']!='observed':
                 self.assertIsNone(response.context['kaspi_price'])
                 self.assertContains(response,row['reason'])

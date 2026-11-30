@@ -96,6 +96,8 @@ def populate_compact_applicability(rows):
             kaspi = _text(saved.get('fitment')) or _text(saved.get('applicability'))
         row['applicability_short'], row['applicability_full'], row['applicability_conflict'] = compact_summary(models, supplier, kaspi)
 
-        if not row['applicability_full'] and row.get('upload_application'):
+        if row.get('source_fitment_only') or (not row['applicability_full'] and row.get('upload_application')):
             row['applicability_full'] = _text(row['upload_application'])
             row['applicability_short'] = 'Применимость по загрузке: ' + row['applicability_full']
+            if row.get('source_fitment_only'):
+                row['applicability_conflict'] = False

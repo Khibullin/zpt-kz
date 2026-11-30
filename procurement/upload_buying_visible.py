@@ -38,6 +38,7 @@ def audit_display_row(audit, preferences):
         'review_identity_status': audit.identity_status, 'purchase_ready': False,
         'financial_eligible': not reasons, 'financial_status': '; '.join(reasons),
         'qualified': False, 'reasons': reasons,
+        'source_fitment_only': 'candidate_cards' in (audit.price_evidence or {}),
         'monitoring_note': '; '.join((audit.price_evidence or {}).get('monitoring_notes', [])),
         'best_status': 'Ручная проверка Kaspi · ' + cities if manual else 'Проверка загруженных цен Kaspi',
         'price_evidence_status': ('Минимум среди просмотренных предложений; полный охват не подтверждён'
@@ -179,7 +180,7 @@ def pending_display_rows(request, preferences, filters, entries, history, stock,
         row = evaluate(offer, preferences)
         row.update(offer=offer, display_cost=cost, kaspi_price=None, profit=None, markup=None,
             difference=None, commission_amount=None, kaspi_after_commission=None, qualified=False,
-            financial_eligible=False, financial_status=line['reason'], monitoring_pending=True,
+            source_fitment_only=True, financial_eligible=False, financial_status=line['reason'], monitoring_pending=True,
             candidate=None, audit_file=line['audit_file'], uploaded_at=line['uploaded_at'],
             display_photo_url=offer.photo_url, purchase_ready=False,
             upload_application=line.get('application', ''), purchase_history=bought, own_stock=balance,
