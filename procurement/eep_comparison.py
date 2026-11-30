@@ -322,10 +322,13 @@ def _comparison_impl(request, pk):
     omega_price_stale = is_price_stale(omega_checked_at)
     kaspi_price_stale = is_price_stale(kaspi_checked_at)
     from .comparison_screenshot_ai import screenshot_price_applies
+    notes = (audit.price_evidence or {}).get('monitoring_notes') or [] if audit else []
+    if isinstance(notes, str):
+        notes = [notes]
     return render(request, "procurement/eep_comparison.html",
                   context(request, offer=offer, rows=rows, comparison_upload=upload_entry,
                           pending_review=pending,
-                          monitoring_notes=(audit.price_evidence.get('monitoring_notes', []) if audit else []),
+                          monitoring_notes=notes,
                           monitoring_cards=(audit.price_evidence.get('candidate_cards', []) if audit else []),
                           upload_application=(audit.price_evidence.get('application', '') if audit else pending.get('application', '') if pending else ''),
                           supplier_photo=supplier_photos[0] if supplier_photos else "",
