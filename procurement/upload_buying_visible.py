@@ -22,6 +22,9 @@ def audit_display_row(audit, preferences):
     reasons = financial_reasons(audit)
     manual = (audit.price_evidence or {}).get('source_type') == 'manual_browser'
     cities = ', '.join((audit.price_evidence or {}).get('cities_checked_names') or ['Алматы'])
+    notes = (audit.price_evidence or {}).get('monitoring_notes') or []
+    if isinstance(notes, str):
+        notes = [notes]
     row.update({
         'offer': offer, 'display_cost': audit.cost_snapshot,
         'kaspi_price': audit.min_price, 'profit': audit.profit, 'markup': audit.roi,
@@ -39,7 +42,7 @@ def audit_display_row(audit, preferences):
         'financial_eligible': not reasons, 'financial_status': '; '.join(reasons),
         'qualified': False, 'reasons': reasons,
         'source_fitment_only': 'candidate_cards' in (audit.price_evidence or {}),
-        'monitoring_note': '; '.join((audit.price_evidence or {}).get('monitoring_notes', [])),
+        'monitoring_note': '; '.join(notes),
         'best_status': 'Ручная проверка Kaspi · ' + cities if manual else 'Проверка загруженных цен Kaspi',
         'price_evidence_status': ('Минимум среди просмотренных предложений; полный охват не подтверждён'
                                   if manual else 'Цена из загрузки · исполнение требует проверки'),
