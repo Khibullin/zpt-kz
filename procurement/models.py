@@ -124,7 +124,7 @@ class WholesaleSelectionRule(models.Model):
     """Shared, explicitly saved preselection settings; never edits supplier source data."""
     singleton_key = models.PositiveSmallIntegerField(default=1, unique=True)
     supplier = models.ForeignKey('Supplier', null=True, blank=True, on_delete=models.SET_NULL)
-    min_cost = models.DecimalField(max_digits=14, decimal_places=2, default=2000)
+    min_cost = models.DecimalField(max_digits=14, decimal_places=2, default=1000)
     max_vehicle_age = models.PositiveSmallIntegerField(default=20)
     category_groups = models.JSONField(default=list, blank=True)
     in_stock_only = models.BooleanField(default=True)

@@ -22,4 +22,4 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: python manage.py check --settings=backend.settings_ui_ci
-      - run: python manage.py test procurement.test_upload_history --settings=backend.settings_ui_ci --noinput
+      - run: python manage.py test procurement.test_upload_history procurement.test_minimum_purchase_cost --settings=backend.settings_ui_ci --noinput

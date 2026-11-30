@@ -259,7 +259,7 @@ def filtered_rows(request, preferences, filters, paginate=False):
                 observed_match = bool(firsthand and firsthand.get('identity_status') in ('candidate', 'conflict'))
                 omega_margin_ok = bool(
                     (offer.match_verified or observed_match)
-                    and bool(offer.kaspi_url) and offer.cost >= Decimal('2000')
+                    and bool(offer.kaspi_url) and offer.cost >= Decimal('1000')
                     and row['stock_status'] == 'in_stock'
                     and row['profit'] is not None
                     and row['profit'] >= offer.cost * Decimal('0.50')

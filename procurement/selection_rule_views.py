@@ -340,7 +340,7 @@ def selection_rules(request):
             result = preview_request(
                 batch_id=int(request.POST.get('price_batch_id', '0')),
                 categories=request.POST.getlist('omega_category'),
-                minimum=request.POST.get('omega_min_cost', '2000'),
+                minimum=request.POST.get('omega_min_cost', '1000'),
                 max_vehicle_age=request.POST.get('omega_max_vehicle_age', '20'),
                 in_stock_only=(request.POST.get('omega_in_stock_only') == 'on' if request.POST.get('omega_stock_submitted') else True),
                 exclude_springs=(request.POST.get('omega_exclude_springs') == 'on'),
@@ -359,7 +359,7 @@ def selection_rules(request):
             saved = save_request(
                 batch_id=int(request.POST.get('price_batch_id', '0')),
                 categories=request.POST.getlist('omega_category'),
-                minimum=request.POST.get('omega_min_cost', '2000'),
+                minimum=request.POST.get('omega_min_cost', '1000'),
                 max_vehicle_age=request.POST.get('omega_max_vehicle_age', '20'),
                 in_stock_only=(request.POST.get('omega_in_stock_only') == 'on' if request.POST.get('omega_stock_submitted') else True),
                 exclude_springs=(request.POST.get('omega_exclude_springs') == 'on'),
@@ -391,7 +391,7 @@ def selection_rules(request):
         form = SelectionRuleForm(request.POST)
         if request.POST.get('action') == 'reset':
             rule.supplier = omega
-            rule.min_cost = Decimal('2000')
+            rule.min_cost = Decimal('1000')
             rule.max_vehicle_age = 20
             rule.category_groups = []
             rule.in_stock_only = True

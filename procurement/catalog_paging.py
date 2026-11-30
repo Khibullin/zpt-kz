@@ -9,8 +9,8 @@ from .models import KaspiSellerSnapshot, KaspiCardSearch
 from .omega_policy import POSITIVE_STOCK_PATTERN
 
 # Unified buying policy (19 November 2026).
-MIN_CONSUMABLE_COST = Decimal('2000')  # Inclusive, consumables only.
-MIN_PROFITABLE_COST = Decimal('2000')  # Inclusive for every category.
+MIN_CONSUMABLE_COST = Decimal('1000')  # Inclusive, consumables only.
+MIN_PROFITABLE_COST = Decimal('1000')  # Inclusive for every category.
 MIN_PROFITABLE_ROI = Decimal('50')     # Net ROI after commission and expenses.
 CONSUMABLE_TERMS = (
     'расходник', 'фильтр', 'масло моторное', 'масло трансмиссионное',
@@ -75,7 +75,7 @@ def best_candidates_query(query, preferences, today):
 
 
 def cumulative_profitable_query(query, preferences, today=None):
-    """All categories including springs: cost >= 2000, net ROI >= 50%."""
+    """All categories including springs: cost >= 1000, net ROI >= 50%."""
     if preferences.commission is None or preferences.expenses is None:
         return query.none()
     profit = ExpressionWrapper(

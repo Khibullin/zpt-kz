@@ -134,7 +134,7 @@ def pick_rows(batch, categories, minimum, max_age, in_stock_only=True, exclude_s
     return selected, unknown
 
 
-def price_categories(batch, minimum=Decimal('2000')):
+def price_categories(batch, minimum=Decimal('1000')):
     """Category counts from original staged lines, never inferred from name."""
     key = 'omega:staged-categories:v2:%s:%s:%s' % (batch.pk, batch.sha256, minimum)
     cached = cache.get(key)

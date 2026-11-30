@@ -130,7 +130,7 @@
     <div class="step-policy-content">
       <ol>
         <li><strong>Поставщик — {{ selected_supplier.name }}. История прайсов и запросов ведётся отдельно.</strong></li>
-        <li><strong>Закупочная цена — по выбранному порогу в блоке №1; по умолчанию от 2 000 ₸. Для отдельного запроса можно выбрать от 1 000 ₸.</strong></li>
+        <li><strong>Закупочная цена — по выбранному порогу в блоке №1; по умолчанию от 1 000 ₸ за продаваемую единицу. Порог можно изменить для отдельного запроса.</strong></li>
         <li><strong>Наличие — только товары с положительным остатком.</strong></li>
         <li><strong>Категории — все товары выбранных категорий или групп.</strong> Если в прайсе нет категории, она предварительно определяется по названию. Неопознанные товары остаются в «Без категории»; применимость этим не подтверждается.</li>
         <li><strong>Исключить пружины — отдельная галочка, по умолчанию выключена.</strong></li>
@@ -165,7 +165,7 @@
     <input type="hidden" name="price_batch_id" value="{{ omega_price_batch.pk }}">
     <input type="hidden" name="omega_stock_submitted" value="1">
     <div class="omega-condition-row">
-      <div class="rule-field"><label for="omega-min-cost">Закупочная цена от, ₸</label><input id="omega-min-cost" type="number" name="omega_min_cost" value="2000" min="0" max="999999999999" step="0.01" required></div>
+      <div class="rule-field"><label for="omega-min-cost">Закупочная цена от, ₸</label><input id="omega-min-cost" type="number" name="omega_min_cost" value="1000" min="0" max="999999999999" step="0.01" required></div>
       <div class="rule-field"><label for="omega-max-age">Возраст автомобиля, до лет</label><input id="omega-max-age" type="number" name="omega_max_vehicle_age" value="20" min="0" max="100" step="1" required></div>
       <label class="omega-stock-option"><input type="checkbox" name="omega_in_stock_only" checked> Только товары в наличии</label>
       <label class="omega-stock-option"><input type="checkbox" name="omega_exclude_springs"> Исключить пружины</label>
@@ -216,7 +216,7 @@
         </details>
       {% endfor %}
     </div>
-    <p class="muted omega-category-legend">Жёлтые строки — категории, уже выбранные в прежних запросах (№1, №2 и т. д.). Числа справа: всего / в наличии / от 2 000 ₸. Галочка группы выбирает все категории группы.</p>
+    <p class="muted omega-category-legend">Жёлтые строки — категории, уже выбранные в прежних запросах (№1, №2 и т. д.). Числа справа: всего / в наличии / от 1 000 ₸. Галочка группы выбирает все категории группы.</p>
     <div class="omega-pick-result" id="omega-live-result" aria-live="polite" hidden>
       <span>Выбрано категорий: <strong id="omega-selected-count">0</strong></span>
       <span>Подходящих товаров: <strong id="omega-result-products">0</strong></span>

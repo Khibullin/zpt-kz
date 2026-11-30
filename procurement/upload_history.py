@@ -96,7 +96,7 @@ def financial_reasons(audit):
     from .analysis import stock_status
     reasons = []
     if audit.cost_snapshot < MIN_PROFITABLE_COST:
-        reasons.append('Закупка ниже 2 000 ₸')
+        reasons.append('Закупка ниже 1 000 ₸')
     if audit.profit < 1000:
         reasons.append('Прибыль ниже 1 000 ₸')
     if audit.roi < MIN_PROFITABLE_ROI:
