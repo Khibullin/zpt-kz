@@ -446,19 +446,34 @@ def review_kaspi_identity(request, pk):
         return JsonResponse({'error': 'Неизвестный статус соответствия.'}, status=400)
     # The explicit manager decision is authoritative for this source/card.
     # Financial/availability checks belong to procurement, not identity review.
-    before = audit.identity_status
-    if before != status:
-        audit.identity_status = status
-        audit.save(update_fields=['identity_status'])
-        material = BuyingComparisonMaterial.objects.filter(offer=offer,
+    with transaction.atomic():
+        audit = KaspiPriceAudit.objects.select_for_update().get(pk=audit.pk)
+        before = audit.identity_status
+        material = BuyingComparisonMaterial.objects.select_for_update().filter(offer=offer,
             source_filename=source, kaspi_product_id=product).first()
-        if material and isinstance(material.kaspi_data, dict):
+        if status == 'verified':
+            if material is None:
+                material = BuyingComparisonMaterial.objects.create(offer=offer,
+                    source_filename=source, kaspi_product_id=product, kaspi_url=audit.card_url)
+            data = material.kaspi_data if isinstance(material.kaspi_data, dict) else {}
+            if not manual_confirmation_applies(material, audit):
+                material.kaspi_data = {**data, 'manual_identity_decision': 'verified',
+                    'manual_confirmed_at': timezone.now().isoformat(),
+                    'manual_confirmed_by': request.user.pk,
+                    'manual_confirmed_article': offer.article,
+                    'manual_confirmed_brand': offer.brand}
+                material.kaspi_status = 'manual_verified'
+                material.save(update_fields=['kaspi_data', 'kaspi_status', 'checked_at'])
+        elif material and isinstance(material.kaspi_data, dict):
             material.kaspi_data = {**material.kaspi_data, 'manual_identity_decision': status}
             material.save(update_fields=['kaspi_data'])
-        Activity.objects.create(
-            user=request.user, action='kaspi_identity_review',
-            details={'offer': offer.pk, 'source': source, 'product_id': product,
-                     'previous_status': before, 'status': status})
+        if before != status:
+            audit.identity_status = status
+            audit.save(update_fields=['identity_status'])
+            Activity.objects.create(
+                user=request.user, action='kaspi_identity_review',
+                details={'offer': offer.pk, 'source': source, 'product_id': product,
+                         'previous_status': before, 'status': status})
     messages.success(request, {
         'verified': 'Совпадение подтверждено. Финансовые условия перед закупкой проверяются повторно.',
         'needs_review': 'Карточка оставлена на проверку.',
