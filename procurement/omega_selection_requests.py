@@ -9,6 +9,7 @@ from datetime import date
 import re
 
 from .suppliers import ACTIVE_SUPPLIER_NAMES
+from .vehicle_priorities import VEHICLE_PRIORITY_POLICY, prioritize_rows
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -110,7 +111,8 @@ def row_reuse_key(row):
             str(_cost(row).normalize()), str(row.get('_pack_size') or 1))
 
 
-def pick_rows(batch, categories, minimum, max_age, in_stock_only=True, exclude_springs=False, excluded_keys=()):
+def pick_rows(batch, categories, minimum, max_age, in_stock_only=True, exclude_springs=False, excluded_keys=(),
+              vehicle_priority_policy=VEHICLE_PRIORITY_POLICY):
     keys = {category_key(v) for v in categories}
     selected, unknown = [], 0
     excluded_keys = set(tuple(key) for key in excluded_keys)
@@ -131,7 +133,7 @@ def pick_rows(batch, categories, minimum, max_age, in_stock_only=True, exclude_s
         if status == 'unknown':
             unknown += 1
         selected.append(row)
-    return selected, unknown
+    return prioritize_rows(selected, vehicle_priority_policy), unknown
 
 
 def price_categories(batch, minimum=Decimal('1000')):
@@ -205,7 +207,8 @@ def request_rows(saved):
     keys = set(details['category_keys'])
     return pick_rows(batch, keys, minimum, int(details.get('max_vehicle_age', 20)),
                      bool(details.get('in_stock_only', True)),
-                     bool(details.get('exclude_springs', False)), details.get('fresh_checked_keys', []))[0]
+                     bool(details.get('exclude_springs', False)), details.get('fresh_checked_keys', []),
+                     vehicle_priority_policy=details.get('vehicle_priority_policy'))[0]
 
 
 def request_queries(saved):
@@ -280,6 +283,8 @@ def save_request(*, batch_id, categories, minimum, user,
         'supplier_id': batch.supplier_id, 'supplier_name': batch.supplier.name,
         'search_policy': SEARCH_POLICY, 'processing_policy': 'request_snapshot_v1',
         'fresh_checked_keys': sorted(excluded_keys),
+        'vehicle_priority_policy': VEHICLE_PRIORITY_POLICY,
+        'priority_products': sum(row['vehicle_priority'] for row in filtered),
         'number': number, 'title': f'Запрос №{number}',
         'price_batch_id': batch.pk, 'price_sha256': batch.sha256,
         'filename': batch.filename, 'checked_on': batch.checked_on.isoformat(),
@@ -316,7 +321,9 @@ def preview_request(*, batch_id, categories, minimum, max_vehicle_age, in_stock_
     return {'categories': len(keys), 'products': len(selected),
             'queries': len(queries),
             'batches': (len(queries) + JSON_BATCH_SIZE - 1) // JSON_BATCH_SIZE,
-            'unknown_age': unknown_age}
+            'unknown_age': unknown_age,
+            'priority_products': sum(row['vehicle_priority'] for row in selected),
+            'vehicle_review_products': sum(not row['vehicle_priority'] for row in selected)}
 
 
 

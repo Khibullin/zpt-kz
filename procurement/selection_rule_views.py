@@ -22,6 +22,7 @@ from django.urls import reverse
 
 from .models import Offer, Supplier, WholesaleSelectionRule, PriceUpdate, VehicleFitment
 from .omega_policy import POSITIVE_STOCK_PATTERN
+from .vehicle_priorities import priority_model_groups
 from .views import access, context
 
 GROUPS = (
@@ -489,6 +490,7 @@ def selection_rules(request):
                           price_form=price_form, **price_history_context(request, omega),
                           year_unknown=unknown_years, before_years=before_years,
                           group_choices=GROUPS,
+                          vehicle_priority_groups=priority_model_groups(),
                           selected_supplier=omega,
                           omega_price_batch=omega_price_batch,
                           omega_categories=omega_categories,
