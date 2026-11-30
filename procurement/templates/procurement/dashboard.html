@@ -125,7 +125,6 @@
     <a class="buying-title eep-comparison-link" href="{% url 'procurement:comparison' row.offer.pk %}?next={{ request.get_full_path|urlencode }}{% if row.audit_file %}&amp;apify_source={{ row.audit_file|urlencode }}{% elif request.GET.apify_source %}&amp;apify_source={{ request.GET.apify_source|urlencode }}{% endif %}">{% if row.offer.pk == 8114 %}Диск тормозной передний{% else %}{{ row.offer.name }}{% endif %}</a>
     <span class="buying-code">{{ row.offer.brand }} · {{ row.offer.article }}</span>
     {% if row.financial_eligible == False %}<small class="preliminary-status">Для проверки · {{ row.financial_status }}</small>{% endif %}
-    {% if row.monitoring_note %}<small class="preliminary-status">{{ row.monitoring_note }}</small>{% endif %}
     {% if row.uploaded_at %}<small>Загружено {{ row.uploaded_at|date:'d.m.Y' }}</small>{% endif %}
     <span class="buying-card-title" title="{{ row.applicability_full }}">{{ row.applicability_short }}</span>
     <a class="eep-comparison-link buying-more" href="{% url 'procurement:comparison' row.offer.pk %}?next={{ request.get_full_path|urlencode }}{% if row.audit_file %}&amp;apify_source={{ row.audit_file|urlencode }}{% elif request.GET.apify_source %}&amp;apify_source={{ request.GET.apify_source|urlencode }}{% endif %}">Подробнее</a>
