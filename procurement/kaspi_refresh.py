@@ -83,9 +83,13 @@ def refresh_task(task_id, reader=read_complete_sellers):
         return False
     original = (offer.kaspi_url, offer.name, offer.brand, offer.article)
     try:
-        saved = KaspiSellerSnapshot.objects.filter(source_url=offer.kaspi_url, complete=True,
-            checked_on=timezone.localdate(), city='750000000', offer__match_verified=True,
-            offer__brand=offer.brand, offer__article=offer.article, offer__name=offer.name).first()
+        # A task attached to a new supplier price batch must read Kaspi again,
+        # even if another offer has an identical snapshot from earlier today.
+        saved = None
+        if not task.batch_id:
+            saved = KaspiSellerSnapshot.objects.filter(source_url=offer.kaspi_url, complete=True,
+                checked_on=timezone.localdate(), city='750000000', offer__match_verified=True,
+                offer__brand=offer.brand, offer__article=offer.article, offer__name=offer.name).first()
         sellers = saved.sellers if saved else reader(offer.kaspi_url)
     except (ValueError, requests.RequestException):
         KaspiReviewTask.objects.filter(pk=task.pk, status='checking', updated_at=claimed).update(status='blocked', reason='Источник Kaspi недоступен или не подтвердил полноту. Требуется повторная проверка.')

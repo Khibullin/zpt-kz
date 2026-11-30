@@ -54,8 +54,8 @@ def publication_candidates(user):
     result = []
     for offer in query.select_related('supplier', 'kaspi_sellers').prefetch_related('fitments').order_by('cost', 'pk'):
         evaluation = evaluate(offer, preferences)
-        # These are the same demand conditions as the final profitable selection.
-        if not evaluation['confirmed_sales'] or evaluation['stock_status'] != 'in_stock':
+        # Demand is assessed by the manager; preserve stock and financial checks.
+        if evaluation['stock_status'] != 'in_stock':
             continue
         policy = {'pricing_policy': POLICY, 'expenses': str(max(Decimal(250), preferences.expenses))}
         price, reason = retail_price(offer, max(1, offer.min_order), policy)
@@ -71,7 +71,7 @@ def publish_candidate(offer_id, user):
     offer = Offer.objects.select_for_update().select_related('supplier', 'kaspi_sellers').get(pk=offer_id)
     preferences = Preferences.objects.get(user=user)
     evaluation = evaluate(offer, preferences)
-    if not evaluation['confirmed_sales'] or evaluation['profit'] is None or evaluation['profit'] < max(Decimal(1000), preferences.best_min_profit):
+    if evaluation['profit'] is None or evaluation['profit'] < max(Decimal(1000), preferences.best_min_profit):
         return 'skipped'
     policy = {'pricing_policy': POLICY, 'expenses': str(max(Decimal(250), preferences.expenses))}
     _, reason = retail_price(offer, max(1, offer.min_order), policy)

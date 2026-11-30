@@ -80,28 +80,9 @@ def _is_spring(row):
 
 
 def fresh_checked_keys(batch):
-    """Skip only already audited, verified, unchanged variants, for seven days."""
-    if batch.supplier.name == 'Omega':
-        return set()  # Preserve the existing Omega request protocol.
-    from datetime import timedelta
-    from django.utils import timezone
-    from django.db.models import F
-    from .models import KaspiPriceAudit
-    now = timezone.now()
-    audits = KaspiPriceAudit.objects.filter(
-        offer__supplier=batch.supplier, offer__match_verified=True,
-        observed_at__gte=now-timedelta(days=7), observed_at__lte=now,
-        card_url=F('offer__kaspi_url'), cost_snapshot=F('offer__cost'),
-    ).select_related('offer').only('card_url', 'cost_snapshot',
-        'offer__brand', 'offer__article', 'offer__name', 'offer__characteristics')
-    if batch.supplier.name == 'Phaeton DC':
-        from .minimum_price_policy import reviewed_minimum_query
-        from django.db.models import OuterRef, Subquery
-        latest = KaspiPriceAudit.objects.filter(offer_id=OuterRef('offer_id')).order_by('-observed_at', '-pk')
-        audits = audits.filter(reviewed_minimum_query(), pk=Subquery(latest.values('pk')[:1]))
-    return {row_reuse_key(dict(brand=a.offer.brand, article=a.offer.article,
-        name=a.offer.name, cost=str(a.cost_snapshot),
-        _pack_size=a.offer.characteristics.get('supplier_pack_size', 1))) for a in audits}
+    """A new pricelist always requires new Kaspi monitoring, for every supplier."""
+    return set()
+
 
 
 def row_reuse_key(row):
@@ -283,6 +264,7 @@ def save_request(*, batch_id, categories, minimum, user,
         'supplier_id': batch.supplier_id, 'supplier_name': batch.supplier.name,
         'search_policy': SEARCH_POLICY, 'processing_policy': 'request_snapshot_v1',
         'fresh_checked_keys': sorted(excluded_keys),
+        'monitoring_policy': 'every_new_pricelist_v1',
         'vehicle_priority_policy': VEHICLE_PRIORITY_POLICY,
         'priority_products': sum(row['vehicle_priority'] for row in filtered),
         'number': number, 'title': f'Запрос №{number}',
