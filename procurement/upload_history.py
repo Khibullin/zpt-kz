@@ -1,9 +1,9 @@
 """Upload filters use recorded intake dates, never a price's last edit time."""
 from zoneinfo import ZoneInfo
 
-from django.db.models import CharField, Value, Q
+from django.db.models import Case, When, F, JSONField, CharField, Value, Q
 from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Coalesce, NullIf
+from django.db.models.functions import Coalesce, NullIf, JSONObject
 from django.utils import timezone
 
 from .catalog_paging import MIN_PROFITABLE_COST, MIN_PROFITABLE_ROI
@@ -25,12 +25,21 @@ def upload_history(supplier=None):
         .filter(Q(_source__in=sources.order_by().values('source_filename')) |
                 (Q(action='manual_buying_upload', details__schema_version=2) &
                  (Q(details__supplier_id=supplier.pk) if supplier else Q())))
+        .annotate(_history_details=Case(
+            When(action='apify_upload_session', then=F('details')),
+            default=JSONObject(label=F('details__label'), filename=F('details__filename')),
+            output_field=JSONField(),
+        ))
+        .defer('details')
         .order_by('-created_at', '-pk'))
     result = []
     for event in events.iterator(chunk_size=100):
-        d = event.details or {}
+        # Manual uploads retain the complete supplier/monitoring payload in
+        # details. The dropdown needs only label and filename, not every row.
+        d = event._history_details or {}
         if event.action == 'apify_upload_session':
             from .apify_profitable_publish import complete_session
+            event.details = d  # Small session metadata, in memory only.
             if not complete_session(event):
                 continue
         result.append({
