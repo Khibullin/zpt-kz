@@ -47,20 +47,23 @@ def floor_records(batch):
     return result
 
 
-def price_floor(record, manual, user=None):
+_UNLOADED = object()
+
+
+def price_floor(record, manual, user=None, *, preferences=_UNLOADED):
     """Use an explicit operator MIN, protected by known cost. Never invent fees."""
     floor = Decimal(str(manual or 0))
     product = record.listing.product if record.listing_id else None
     cost = Decimal(str(product.cost_price or 0)) if product else Decimal(0)
     if record.listing_id:
-        from .models import KaspiRepricerRule
-        rule = KaspiRepricerRule.objects.filter(listing_id=record.listing_id).first()
+        rule = getattr(record.listing, 'repricer_rule', None)
         if rule and rule.is_enabled:
             floor = max(floor, rule.min_price)
     # Configured financial preferences may establish a cost-based break-even.
     if cost > 0 and user is not None:
         from procurement.models import Preferences
-        prefs = Preferences.objects.filter(user=user).first()
+        prefs = (Preferences.objects.filter(user=user).first()
+                 if preferences is _UNLOADED else preferences)
         if prefs and prefs.commission is not None and prefs.expenses is not None and Decimal(0) <= prefs.commission < Decimal(100):
             floor = max(floor, (cost + max(Decimal(0), prefs.expenses)) / (1 - prefs.commission / 100))
     return int(max(floor, cost).to_integral_value(rounding=ROUND_CEILING)) if floor > 0 else None
