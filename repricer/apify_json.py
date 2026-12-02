@@ -8,7 +8,7 @@ import re
 from urllib.parse import urlsplit
 
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import repricer_access
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
@@ -150,7 +150,7 @@ def _download(data, filename):
     return response
 
 
-@staff_member_required
+@repricer_access
 def repricer_rules(request):
     rules = saved_rules()
     batch = _latest_active_batch()
@@ -219,7 +219,7 @@ def repricer_rules(request):
     return response
 
 
-@staff_member_required
+@repricer_access
 @require_GET
 def repricer_apify_export(request):
     batch = _latest_active_batch()

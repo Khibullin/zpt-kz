@@ -28,11 +28,11 @@ class KaspiRepricerDashboardTests(TestCase):
             min_price=Decimal("10000"),
         )
 
-    def test_anonymous_user_is_redirected_to_admin_login(self):
+    def test_anonymous_user_is_redirected_to_office_login(self):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/admin/login/", response["Location"])
+        self.assertIn("/office/login/", response["Location"])
 
     @override_settings(
         KASPI_OWN_MERCHANT_IDS="",

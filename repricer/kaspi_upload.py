@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from django.contrib import messages
 from django.db import transaction
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import repricer_access
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
@@ -77,7 +77,7 @@ MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 ALLOWED_SUFFIXES = {".xlsx", ".csv"}
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def upload_kaspi_assortment(request):
     upload = request.FILES.get("kaspi_file")

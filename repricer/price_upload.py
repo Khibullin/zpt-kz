@@ -7,7 +7,7 @@ from zipfile import BadZipFile, ZipFile
 from xml.etree.ElementTree import ParseError
 from openpyxl.utils.exceptions import InvalidFileException
 
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import repricer_access
 from django.core import signing
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
@@ -204,7 +204,7 @@ def _restore_source(request, batch):
         'filename': upload.name, 'sha256': digest, 'content': data})
 
 
-@staff_member_required
+@repricer_access
 @require_http_methods(['GET', 'POST'])
 def prepare_kaspi_prices(request):
     # Old bookmarks lead back to the same block, never a second preparation page.

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import repricer_access
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -46,7 +46,7 @@ def _response(run, *, current=None):
     })
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def manual_start(request):
     selection = request.POST.get("city_id", "750000000")
@@ -86,7 +86,7 @@ def manual_start(request):
     return _response(run)
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def manual_pause(request, run_id):
     with transaction.atomic():
@@ -100,7 +100,7 @@ def manual_pause(request, run_id):
     return _response(run)
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def manual_resume(request, run_id):
     with transaction.atomic():
@@ -115,7 +115,7 @@ def manual_resume(request, run_id):
     return _response(run)
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def manual_step(request, run_id):
     # Row lock serializes concurrent browser requests; one Kaspi call per step.
