@@ -29,7 +29,14 @@ def price_plan(batch, user=None):
     from .market_policy import is_fresh, floor_records, price_floor
     from .apify_json import saved_rules
     from .models import KaspiActiveCityCheck
-    records = list(KaspiActiveExportRow.objects.filter(batch=batch).select_related('listing__product').prefetch_related('verified_competitor_offers')) if batch else []
+    records = list(KaspiActiveExportRow.objects.filter(batch=batch).select_related(
+        'listing__product', 'listing__repricer_rule'
+    ).prefetch_related('verified_competitor_offers')) if batch else []
+    from procurement.models import Preferences
+    preferences = (Preferences.objects.filter(user=user).first()
+                   if user is not None and any(
+                       r.listing_id and r.listing.product.cost_price
+                       for r in records) else None)
     cities = set(saved_rules().cities)
     floors = floor_records(batch) if batch else {}
     checks = {(c.active_row_id, c.city): c.checked_at for c in KaspiActiveCityCheck.objects.filter(active_row__batch=batch)} if batch else {}
@@ -39,7 +46,8 @@ def price_plan(batch, user=None):
         offers = [offer for offer in record.verified_competitor_offers.all() if offer.city in cities and is_fresh(offer.checked_at)]
         best = min(offers, key=lambda offer: offer.price) if offers else None
         minimum = best.price if best else None
-        floor = price_floor(record, floors.get(str(record.pk)), user)
+        floor = price_floor(record, floors.get(str(record.pk)), user,
+                            preferences=preferences)
         reason = ''
         if not record.master_sku or counts[record.master_sku] != 1:
             reason = 'Пустой или повторяющийся SKU в ACTIVE'
