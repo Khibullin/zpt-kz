@@ -219,16 +219,15 @@ def _active_assortment(request, batch, *, paginate=True):
             "delta": record.price - best if not apify_stale and record.price is not None and best is not None else None,
             "above_competitor": bool(not apify_stale and record.price is not None and best is not None and record.price > best),
         })
-    total = KaspiActiveExportRow.objects.filter(batch=batch).count()
-    matched = KaspiActiveExportRow.objects.filter(batch=batch, listing__isnull=False).count()
-    apify_found = len(fresh_minima)
-    found = (
-        apify_found if has_apify_scan else
-        KaspiActiveExportRow.objects.filter(batch=batch, listing_id__in=valid_offers).count()
+    batch_counts = KaspiActiveExportRow.objects.filter(batch=batch).aggregate(
+        total=Count('pk'),
+        matched=Count('pk', filter=Q(listing__isnull=False)),
+        drafted=Count('pk', filter=Q(listing__manual_price_draft__isnull=False)),
+        found=Count('pk', filter=Q(listing_id__in=valid_offers)),
     )
-    drafted = KaspiActiveExportRow.objects.filter(
-        batch=batch, listing__manual_price_draft__isnull=False
-    ).count()
+    total, matched, drafted = (batch_counts[key] for key in ('total', 'matched', 'drafted'))
+    apify_found = len(fresh_minima)
+    found = apify_found if has_apify_scan else batch_counts['found']
     start_page = max(1, min(page.number - 2, page.paginator.num_pages - 4))
     end_page = min(page.paginator.num_pages, start_page + 4)
     return {
@@ -277,26 +276,39 @@ def _filter_legacy_rows(request, listings_qs, all_states):
 
 @staff_member_required
 def repricer_dashboard(request):
-    listings_qs, search, supplier = _filtered_listings(request)
-    # The KPI values represent all active listings, regardless of page/filter.
-    total = ProductKaspiListing.objects.filter(is_active=True).count()
-    all_ids = list(ProductKaspiListing.objects.filter(is_active=True).values_list("id", flat=True))
-    all_states = competitor_states_for_listings(all_ids)
-    found = sum(1 for st in all_states.values() if st.competitor_count > 0)
-    drafted = KaspiManualPriceDraft.objects.filter(listing__is_active=True).count()
-    listings_qs, city, status = _filter_legacy_rows(request, listings_qs, all_states)
+    active_batch = _latest_active_batch()
+    active_context = _active_assortment(request, active_batch) if active_batch else {}
+    if active_batch:
+        # ACTIVE supplies the entire visible table and KPIs. Do not build a
+        # second legacy table only to overwrite it in the render context.
+        display_context = active_context
+    else:
+        listings_qs, search, supplier = _filtered_listings(request)
+        # The KPI values represent all active listings, regardless of page/filter.
+        total = ProductKaspiListing.objects.filter(is_active=True).count()
+        all_ids = list(ProductKaspiListing.objects.filter(is_active=True).values_list("id", flat=True))
+        all_states = competitor_states_for_listings(all_ids)
+        found = sum(1 for st in all_states.values() if st.competitor_count > 0)
+        drafted = KaspiManualPriceDraft.objects.filter(listing__is_active=True).count()
+        listings_qs, city, status = _filter_legacy_rows(request, listings_qs, all_states)
 
-    pagesize = 20
-    paginator = Paginator(listings_qs, pagesize)
-    page = paginator.get_page(request.GET.get("page"))
-    current = list(page.object_list.prefetch_related("manual_price_draft"))
-    start_page = max(1, min(page.number - 2, paginator.num_pages - 4))
-    end_page = min(paginator.num_pages, start_page + 4)
-    page_numbers = list(range(start_page, end_page + 1))
-    monitored = [
-        _row(l, _listing_state(l, all_states), CITY_BY_ID.get(city, ""))
-        for l in current
-    ]
+        pagesize = 20
+        paginator = Paginator(listings_qs, pagesize)
+        page = paginator.get_page(request.GET.get("page"))
+        current = list(page.object_list.prefetch_related("manual_price_draft"))
+        start_page = max(1, min(page.number - 2, paginator.num_pages - 4))
+        end_page = min(paginator.num_pages, start_page + 4)
+        page_numbers = list(range(start_page, end_page + 1))
+        monitored = [
+            _row(l, _listing_state(l, all_states), CITY_BY_ID.get(city, ""))
+            for l in current
+        ]
+        display_context = {
+            "monitored": monitored, "page": page, "page_numbers": page_numbers,
+            "search": search, "supplier": supplier, "status": status,
+            "selected_city": city,
+            "summary": {"total": total, "found": found, "missing": total-found, "drafted": drafted},
+        }
 
     public_snapshots = KaspiCompetitorOfferSnapshot.objects.filter(source__in=PUBLIC_SOURCES)
     latest_public_snapshot = public_snapshots.order_by("-captured_at").first()
@@ -314,8 +326,6 @@ def repricer_dashboard(request):
          "last_collected": city_stats.get(code, {}).get("last_collected")}
         for code, name in KASPI_KZ_CITIES
     ]
-    active_batch = _latest_active_batch()
-    active_context = _active_assortment(request, active_batch) if active_batch else {}
     from .apify_json import saved_rules
     from procurement.apify_cities import APIFY_CITIES, CITY_NAMES_RU
     rules = saved_rules()
@@ -355,10 +365,9 @@ def repricer_dashboard(request):
     response = render(request, "repricer/dashboard.html", {
         "apify_enabled": settings.APIFY_ENABLED,
         "kaspi_price_panel": price_panel(request, active_batch),
-        "monitored": monitored, "page": page, "page_numbers": page_numbers, "search": search, "supplier": supplier,
-        "status": status, "selected_city": city, "cities": KASPI_KZ_CITIES,
+        **display_context,
+        "cities": KASPI_KZ_CITIES,
         "suppliers": ProductKaspiListing._meta.get_field("product").related_model.SUPPLIER_CHOICES,
-        "summary": {"total": total, "found": found, "missing": total-found, "drafted": drafted},
         "last_collection": latest_public_snapshot,
         "latest_public_snapshot": latest_public_snapshot,
         "fresh_minutes": fresh_minutes,
