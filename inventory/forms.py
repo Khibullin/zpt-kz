@@ -98,7 +98,7 @@ class MoneyTransferForm(forms.Form):
 
 class OpeningForm(forms.Form):
     from .models import ImportBatch
-    batch = forms.ModelChoiceField(label='Файл остатков', queryset=ImportBatch.objects.filter(kind__in=['pp1','stock']).order_by('-as_of','-pk'))
+    batch = forms.ModelChoiceField(label='Файл остатков', queryset=ImportBatch.objects.defer('original_data').filter(kind__in=['pp1','stock']).order_by('-as_of','-pk'))
     date = forms.DateField(label='Дата начального остатка', initial=date.today, widget=forms.DateInput(attrs={'type':'date'}))
     checked = forms.BooleanField(label='Создать только черновики; количества и себестоимость проверю перед проведением')
 

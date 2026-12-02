@@ -14,16 +14,16 @@ def candidate_articles(sku, name, articles):
     return sorted(a for a in articles if normalized(a) in keys)
 
 def reconciliation_rows():
-    pp1=ImportBatch.objects.filter(kind='pp1').order_by('-as_of','-pk').first()
-    pp2=ImportBatch.objects.filter(kind='stock').order_by('-as_of','-pk').first()
-    rapida=ImportBatch.objects.filter(kind='pp2').order_by('-as_of','-pk').first()
+    pp1=ImportBatch.objects.defer('original_data').filter(kind='pp1').order_by('-as_of','-pk').first()
+    pp2=ImportBatch.objects.defer('original_data').filter(kind='stock').order_by('-as_of','-pk').first()
+    rapida=ImportBatch.objects.defer('original_data').filter(kind='pp2').order_by('-as_of','-pk').first()
     articles=sorted(set(Item.objects.exclude(article='').values_list('article',flat=True)) | (set(StockSnapshot.objects.filter(batch=pp1).values_list('sku',flat=True)) if pp1 else set()))
     mapped={(a.source,a.code):a for a in ItemAlias.objects.select_related('item')}
     refs=defaultdict(list)
-    for r in RapidaReference.objects.select_related('batch').order_by('-batch__as_of','-batch_id','pk'):
+    for r in RapidaReference.objects.select_related('batch').defer('batch__original_data').order_by('-batch__as_of','-batch_id','pk'):
         refs[normalized(r.article)].append(r)
     result=[]
-    for snapshot in StockSnapshot.objects.filter(batch_id__in=[b.pk for b in [pp1,pp2,rapida] if b]).order_by('warehouse','sku'):
+    for snapshot in StockSnapshot.objects.filter(batch_id__in=[b.pk for b in [pp1,pp2,rapida] if b]).select_related('batch').defer('batch__original_data').order_by('warehouse','sku'):
         source='pp1' if snapshot.warehouse=='PP1' else 'rapida' if snapshot.batch.kind=='pp2' else 'kaspi'
         candidates=[snapshot.sku] if source=='pp1' else candidate_articles(snapshot.sku,snapshot.name,articles)
         result.append({'snapshot':snapshot,'source':source,'candidates':candidates,'alias':mapped.get((source,snapshot.sku)), 'references':refs.get(normalized(candidates[0]),[]) if len(candidates)==1 else []})
@@ -37,7 +37,7 @@ def reconciliation_rows():
 @transaction.atomic
 def confirm_mapping(snapshot_id, item, multiplier, user, unit=None):
     snapshot=StockSnapshot.objects.select_for_update().get(pk=snapshot_id)
-    latest=ImportBatch.objects.filter(kind=snapshot.batch.kind).order_by('-as_of','-pk').first()
+    latest=ImportBatch.objects.defer('original_data').filter(kind=snapshot.batch.kind).order_by('-as_of','-pk').first()
     if not latest or latest.pk!=snapshot.batch_id:raise ValidationError('Снимок устарел. Обновите страницу.')
     if multiplier<1:raise ValidationError('Количество единиц в упаковке должно быть больше нуля')
     if snapshot.warehouse=='PP1' and multiplier!=1:raise ValidationError('Для PP1 единицы исходного файла сохраняются: множитель 1')
@@ -61,7 +61,7 @@ def confirm_mapping(snapshot_id, item, multiplier, user, unit=None):
 @transaction.atomic
 def prepare_items(user):
     """Prepare draft cards without asserting package size or changing stock."""
-    batch=ImportBatch.objects.filter(kind='pp1').order_by('-as_of','-pk').first()
+    batch=ImportBatch.objects.defer('original_data').filter(kind='pp1').order_by('-as_of','-pk').first()
     if not batch:raise ValidationError('Сначала загрузите снимок PP1')
     ImportBatch.objects.select_for_update().get(pk=batch.pk)
     rows=reconciliation_rows()

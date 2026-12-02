@@ -176,7 +176,7 @@ def purchases(request):
     china_source_hash='e03cf42556bc1d5ba57c9756bde19c44c664d96830bc4de465f2c2af24f1a325'
     from .models import ImportBatch, StockSnapshot
     china_entries=[e for e in entries if e['kind']=='order' and china_source_hash in (e['order'].comment or '')]
-    snapshot_batches={kind:ImportBatch.objects.filter(kind=kind).order_by('-as_of','-pk').first() for kind in ('pp1','pp2')} if china_entries else {}
+    snapshot_batches={kind:ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first() for kind in ('pp1','pp2')} if china_entries else {}
     if china_entries:
         snap_ids=[b.pk for b in snapshot_batches.values() if b]
         snapshot_rows=StockSnapshot.objects.filter(batch_id__in=snap_ids).values('batch__kind','sku','quantity')
@@ -263,8 +263,8 @@ def purchase_register_detail(request, pk):
     china_stock=None
     if china_unconfirmed:
         from .models import ImportBatch, StockSnapshot
-        pp1_batch=ImportBatch.objects.filter(kind='pp1').order_by('-as_of','-pk').first()
-        pp2_batch=ImportBatch.objects.filter(kind='pp2').order_by('-as_of','-pk').first()
+        pp1_batch=ImportBatch.objects.defer('original_data').filter(kind='pp1').order_by('-as_of','-pk').first()
+        pp2_batch=ImportBatch.objects.defer('original_data').filter(kind='pp2').order_by('-as_of','-pk').first()
         batch_ids=[b.pk for b in (pp1_batch,pp2_batch) if b]
         rows=StockSnapshot.objects.filter(batch_id__in=batch_ids).values('batch__kind','sku','quantity')
         snapshot={(r['batch__kind'],r['sku'].strip().upper()):r['quantity'] for r in rows}

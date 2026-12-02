@@ -51,6 +51,7 @@ class KaspiRepricerDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Контроль цен Kaspi")
         self.assertContains(response, "AIR-TEST-001")
-        self.assertContains(response, "Открыть Apify")
+        self.assertContains(response, "Apify отключён")
+        self.assertNotContains(response, "Открыть Apify")
         self.assertTrue({'noindex', 'nofollow'}.issubset(
             set(response['X-Robots-Tag'].split(', '))))

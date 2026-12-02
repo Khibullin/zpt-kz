@@ -320,18 +320,27 @@ def repricer_dashboard(request):
     from procurement.apify_cities import APIFY_CITIES, CITY_NAMES_RU
     rules = saved_rules()
     scan_rows = KaspiActiveExportRow.objects.filter(batch=active_batch) if active_batch else KaspiActiveExportRow.objects.none()
-    scan_count = scan_rows.filter(competitor_min_price__isnull=False).count()
-    scan_processed = scan_rows.filter(competitor_scan_status__in=["MATCHED", "NO_OFFERS"]).count()
+    scan_summary = scan_rows.aggregate(
+        found=Count('pk', filter=Q(competitor_min_price__isnull=False)),
+        processed=Count('pk', filter=Q(competitor_scan_status__in=['MATCHED', 'NO_OFFERS'])),
+        only_own=Count('pk', filter=Q(competitor_scan_note='Только предложения нашего продавца AG Parts')),
+        unconfirmed=Count('pk', filter=Q(competitor_scan_status='NOT_CONFIRMED')),
+        review=Count('pk', filter=Q(candidate_price__isnull=False)),
+        our_prices=Count('pk', filter=Q(price__isnull=False)),
+        last=Max('competitor_checked_at'),
+    )
+    scan_count = scan_summary['found']
+    scan_processed = scan_summary['processed']
     from .apify_json import export_units, remaining_input_and_mapping, input_and_mapping
-    input_rows = export_units(active_batch) if active_batch else []
-    scan_remaining = len(remaining_input_and_mapping(input_rows, rules.cities, rules.cards_per_product)[1]) if active_batch else 0
-    input_mapping = input_and_mapping(input_rows, rules.cities, rules.cards_per_product)[1]
+    input_rows = export_units(active_batch) if active_batch and settings.APIFY_ENABLED else []
+    scan_remaining = len(remaining_input_and_mapping(input_rows, rules.cities, rules.cards_per_product)[1]) if input_rows else 0
+    input_mapping = input_and_mapping(input_rows, rules.cities, rules.cards_per_product)[1] if input_rows else []
     input_missing = [row for row in input_mapping if not row['verified_url'] and not row['searches']]
-    scan_only_own = scan_rows.filter(competitor_scan_note="Только предложения нашего продавца AG Parts").count()
-    scan_unconfirmed = scan_rows.filter(competitor_scan_status="NOT_CONFIRMED").count()
-    scan_review = scan_rows.filter(candidate_price__isnull=False).count()
-    scan_our_prices = scan_rows.filter(price__isnull=False).count()
-    scan_date = scan_rows.aggregate(last=Max("competitor_checked_at"))["last"]
+    scan_only_own = scan_summary['only_own']
+    scan_unconfirmed = scan_summary['unconfirmed']
+    scan_review = scan_summary['review']
+    scan_our_prices = scan_summary['our_prices']
+    scan_date = scan_summary['last']
     scan_reasons = list(
         scan_rows.exclude(competitor_scan_note="")
         .values("competitor_scan_note")
@@ -344,6 +353,7 @@ def repricer_dashboard(request):
             checked=Count('active_row_id', distinct=True), last=Max('checked_at'))}
     from .price_upload import price_panel
     response = render(request, "repricer/dashboard.html", {
+        "apify_enabled": settings.APIFY_ENABLED,
         "kaspi_price_panel": price_panel(request, active_batch),
         "monitored": monitored, "page": page, "page_numbers": page_numbers, "search": search, "supplier": supplier,
         "status": status, "selected_city": city, "cities": KASPI_KZ_CITIES,

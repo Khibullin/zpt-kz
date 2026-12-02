@@ -3,7 +3,7 @@ from datetime import timedelta
 from urllib.parse import unquote
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -112,6 +112,7 @@ class RepricerApifyRulesTests(TestCase):
         self.assertIn("F081109111HD", unquote(" ".join(payload["startUrls"])))
         self.assertTrue(mapping[0]["requires_result_verification"])
 
+    @override_settings(APIFY_ENABLED=True)
     def test_one_click_generation_saves_checked_cities(self):
         self.client.force_login(self.staff)
         response = self.client.post(reverse("repricer:rules"), {
