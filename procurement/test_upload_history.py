@@ -38,6 +38,34 @@ class UploadHistoryTests(TestCase):
             payload['source'] = source
         return import_manual_buying_upload(payload, self.user)
 
+    def test_history_reads_metadata_without_large_manual_payload(self):
+        from .upload_history import upload_history
+        event = self.import_event()
+        details = {**event.details, 'raw_payload': 'preserve-original-' * 100000}
+        Activity.objects.filter(pk=event.pk).update(details=details)
+        # Only the metadata annotation should be hydrated from PostgreSQL.
+        with patch.object(Activity, 'from_db', wraps=Activity.from_db) as hydrate:
+            entries = upload_history(self.supplier)
+        self.assertEqual(entries[0]['id'], event.pk)
+        self.assertEqual(entries[0]['label'], self.payload['label'])
+        for call in hydrate.call_args_list:
+            self.assertNotIn('details', call.args[1])
+        event.refresh_from_db()
+        self.assertEqual(event.details, details)
+
+    def test_history_preserves_session_completion_with_legacy_missing_field(self):
+        from .upload_history import upload_history
+        event = self.import_event()
+        source = KaspiPriceAudit.objects.get().source_filename
+        complete = Activity.objects.create(action='apify_upload_session', details={
+            'filename': source, 'total_batches': 2, 'next_batch': 2})
+        incomplete = Activity.objects.create(action='apify_upload_session', details={
+            'filename': source, 'total_batches': 2, 'next_batch': 2, 'next_upload_batch': None})
+        ids = [entry['id'] for entry in upload_history(self.supplier)]
+        self.assertIn(complete.pk, ids)
+        self.assertIn(event.pk, ids)
+        self.assertNotIn(incomplete.pk, ids)
+
     def test_idempotent_import_preserves_supplier_and_records_nonqualifying_price(self):
         event = self.import_event()
         self.assertEqual(self.import_event().pk, event.pk)
