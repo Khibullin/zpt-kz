@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlparse
 
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import repricer_access
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
@@ -476,7 +476,7 @@ def import_apify_result(data, batch, *, filename, merge_mode=True, cities=None, 
     return summary
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def repricer_output_upload(request):
     batch = _latest_active_batch()
@@ -523,7 +523,7 @@ def repricer_output_upload(request):
     return redirect("repricer:dashboard")
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def repricer_clear_output(request):
     batch = _latest_active_batch()
@@ -560,7 +560,7 @@ def repricer_clear_output(request):
 
 
 
-@staff_member_required
+@repricer_access
 @require_GET
 def repricer_output_diagnostics(request):
     """Excel-compatible CSV report of all ACTIVE SKUs and exact absence causes."""

@@ -3,7 +3,7 @@ import json
 
 from django.contrib import messages
 from django.conf import settings
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import repricer_access
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,7 +20,7 @@ from .models import KaspiApifyRun, KaspiRepricerSearchSettings
 from .views import _latest_active_batch
 
 
-@staff_member_required
+@repricer_access
 def api_runs(request):
     history, error = {}, ''
     if request.GET.get('refresh') == '1':
@@ -57,7 +57,7 @@ def _metadata(run, info):
     run.actual_charge_usd = info.get('usageTotalUsd')
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def api_attach(request):
     batch = _latest_active_batch()
@@ -101,7 +101,7 @@ def api_attach(request):
     return redirect('repricer:apify_api')
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def api_start(request):
     if not settings.APIFY_ENABLED:
@@ -152,7 +152,7 @@ def api_start(request):
     return redirect('repricer:apify_api')
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def api_step(request, pk):
     try:

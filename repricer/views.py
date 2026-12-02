@@ -7,7 +7,7 @@ from io import BytesIO
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import repricer_access
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Q
 from django.http import HttpResponse
@@ -274,7 +274,7 @@ def _filter_legacy_rows(request, listings_qs, all_states):
     return listings_qs, city, status
 
 
-@staff_member_required
+@repricer_access
 def repricer_dashboard(request):
     active_batch = _latest_active_batch()
     active_context = _active_assortment(request, active_batch) if active_batch else {}
@@ -411,7 +411,7 @@ def repricer_dashboard(request):
     return response
 
 
-@staff_member_required
+@repricer_access
 def repricer_product(request, listing_id):
     listing = get_object_or_404(
         ProductKaspiListing.objects.select_related(
@@ -450,7 +450,7 @@ def repricer_product(request, listing_id):
     return response
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def repricer_save_price(request, listing_id):
     listing = get_object_or_404(ProductKaspiListing, pk=listing_id, is_active=True)
@@ -469,7 +469,7 @@ def repricer_save_price(request, listing_id):
     return redirect("repricer:product", listing_id=listing.pk)
 
 
-@staff_member_required
+@repricer_access
 @require_POST
 def repricer_save_prices(request):
     """Save only explicitly changed row prices; never alter the Kaspi listing."""
@@ -509,7 +509,7 @@ def repricer_save_prices(request):
     return redirect("repricer:dashboard")
 
 
-@staff_member_required
+@repricer_access
 def repricer_export(request):
     batch = _latest_active_batch()
     wb = Workbook()
