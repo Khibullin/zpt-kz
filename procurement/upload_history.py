@@ -1,9 +1,9 @@
 """Upload filters use recorded intake dates, never a price's last edit time."""
 from zoneinfo import ZoneInfo
 
-from django.db.models import Case, When, F, JSONField, CharField, Value, Q
+from django.db.models import F, JSONField, CharField, Value, Q, Exists, OuterRef
 from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Coalesce, NullIf, JSONObject
+from django.db.models.functions import Coalesce, NullIf
 from django.utils import timezone
 
 from .catalog_paging import MIN_PROFITABLE_COST, MIN_PROFITABLE_ROI
@@ -16,20 +16,18 @@ def upload_history(supplier=None):
     sources = KaspiPriceAudit.objects.all()
     if supplier:
         sources = sources.filter(offer__supplier=supplier)
+    # Existing uploads are backfilled once by migration. The fallback only
+    # serves legacy/bulk-created records without derived metadata.
+    metadata = Coalesce(F('history_metadata'), F('details'), output_field=JSONField())
     source = Coalesce(
-        NullIf(KeyTextTransform('audit_source', 'details'), Value('')),
-        KeyTextTransform('filename', 'details'), output_field=CharField())
+        NullIf(KeyTextTransform('audit_source', '_history_details'), Value('')),
+        KeyTextTransform('filename', '_history_details'), output_field=CharField())
     events = (Activity.objects.filter(action__in=(
         'apify_upload_session', 'manual_buying_upload'))
-        .annotate(_source=source)
-        .filter(Q(_source__in=sources.order_by().values('source_filename')) |
-                (Q(action='manual_buying_upload', details__schema_version=2) &
-                 (Q(details__supplier_id=supplier.pk) if supplier else Q())))
-        .annotate(_history_details=Case(
-            When(action='apify_upload_session', then=F('details')),
-            default=JSONObject(label=F('details__label'), filename=F('details__filename')),
-            output_field=JSONField(),
-        ))
+        .annotate(_history_details=metadata, _source=source)
+        .filter(Exists(sources.filter(source_filename=OuterRef('_source'))) |
+                (Q(action='manual_buying_upload', _history_details__schema_version=2) &
+                 (Q(_history_details__supplier_id=supplier.pk) if supplier else Q())))
         .defer('details')
         .order_by('-created_at', '-pk'))
     result = []

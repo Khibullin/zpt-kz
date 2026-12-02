@@ -184,7 +184,8 @@ class KaspiPriceAudit(models.Model):
         constraints = [models.UniqueConstraint(
             fields=['offer', 'source_filename'], name='proc_kaspi_audit_offer_file')]
         indexes = [models.Index(fields=['offer', '-observed_at'],
-                                name='proc_audit_offer_latest')]
+                                name='proc_audit_offer_latest'),
+                   models.Index(fields=['source_filename'], name='proc_audit_source_file')]
 
 
 class PermanentBuyingItem(models.Model):
@@ -265,11 +266,32 @@ class Draft(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class ActivityQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        if isinstance(kwargs.get('details'), dict):
+            from .activity_metadata import history_metadata
+            kwargs['history_metadata'] = history_metadata(kwargs['details'])
+        return super().update(**kwargs)
+
+
 class Activity(models.Model):
+    objects = ActivityQuerySet.as_manager()
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     action = models.CharField(max_length=80)
     details = models.JSONField(default=dict)
+    history_metadata = models.JSONField(null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['action', '-created_at', '-id'], name='proc_activity_history_idx')]
+
+    def save(self, *args, **kwargs):
+        if 'details' in self.__dict__:
+            from .activity_metadata import history_metadata
+            self.history_metadata = history_metadata(self.details)
+            if kwargs.get('update_fields') is not None and 'details' in kwargs['update_fields']:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'history_metadata'}
+        return super().save(*args, **kwargs)
 
 
 class Favorite(models.Model):
