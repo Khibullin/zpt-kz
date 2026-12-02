@@ -13,6 +13,7 @@ from decimal import Decimal
 from .suppliers import ACTIVE_SUPPLIER_NAMES
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.cache import cache, caches
 from django.contrib import messages
@@ -483,7 +484,8 @@ def selection_rules(request):
         1, (int(just_saved_request.details.get('query_count', 0)) + selected_batch_size - 1) // selected_batch_size + 1
     ) if just_saved_request else ()
     return render(request, 'procurement/selection_rules.html',
-                  context(request, apify_session=apify_session, form=form, rule=rule, matched=exported_total,
+                  context(request, apify_enabled=settings.APIFY_ENABLED,
+                          apify_session=apify_session, form=form, rule=rule, matched=exported_total,
                           price_form=price_form, **price_history_context(request, omega),
                           year_unknown=unknown_years, before_years=before_years,
                           group_choices=GROUPS,

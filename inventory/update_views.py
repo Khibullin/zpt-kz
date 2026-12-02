@@ -81,7 +81,7 @@ def file_review(kind,raw):
         known=set(KaspiOperation.objects.filter(fingerprint__in=[r['fingerprint'] for r in rows]).values_list('fingerprint',flat=True))
         out.update(new=sum(r['fingerprint'] not in known for r in rows),unchanged=sum(r['fingerprint'] in known for r in rows),changed=0,removed=0,conflicts=[])
         return out
-    latest=ImportBatch.objects.filter(kind=kind).order_by('-as_of','-pk').first()
+    latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first()
     old={s.sku:s for s in StockSnapshot.objects.filter(batch=latest)} if latest else {}
     out.update(new=sum(r['sku'] not in old for r in rows),unchanged=0,changed=0,removed=len(set(old)-{r['sku'] for r in rows}),conflicts=[])
     for r in rows:
@@ -178,13 +178,13 @@ def updates(request):
         for f in preview.files.all():
             review={'kind':f.kind,'label':LABELS[f.kind]} if preview.committed_at else file_review(f.kind,bytes(f.data))
             review.update(filename=f.filename,as_of=f.as_of,result=f.result)
-            latest=ImportBatch.objects.filter(kind=f.kind).order_by('-as_of','-pk').first()
+            latest=ImportBatch.objects.defer('original_data').filter(kind=f.kind).order_by('-as_of','-pk').first()
             review['older']=bool(latest and latest.as_of>f.as_of)
-            if preview.committed_at:review['metrics']=batch_metrics(f.kind,ImportBatch.objects.filter(kind=f.kind,digest=__import__('hashlib').sha256(bytes(f.data)).hexdigest()).first()) if f.data else batch_metrics(f.kind,latest)
+            if preview.committed_at:review['metrics']=batch_metrics(f.kind,ImportBatch.objects.defer('original_data').filter(kind=f.kind,digest=__import__('hashlib').sha256(bytes(f.data)).hexdigest()).first()) if f.data else batch_metrics(f.kind,latest)
             reviews.append(review)
     blocks=[]
     for kind,label,hint in SOURCES:
-        latest=ImportBatch.objects.filter(kind=kind).defer('original_data').order_by('-pk').first()
+        latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-pk').first()
         count=(KaspiOperation.objects.filter(batch=latest).count() if kind=='sales' else StockSnapshot.objects.filter(batch=latest).count()) if latest else 0
         blocks.append({'kind':kind,'label':label,'hint':hint,'file':form[kind+'_file'],'date':form[kind+'_date'],'latest':latest,'count':count,'focus':request.GET.get('section')==kind,'metrics':batch_metrics(kind,latest)})
     from .check_workspace import analyze

@@ -16,7 +16,7 @@ class ApifyError(ValueError):
 
 
 def configured():
-    return bool(getattr(settings, 'APIFY_API_TOKEN', '').strip())
+    return bool(settings.APIFY_ENABLED and getattr(settings, 'APIFY_API_TOKEN', '').strip())
 
 
 def identifier(value):
@@ -27,6 +27,8 @@ def identifier(value):
 
 
 def request(method, path, *, params=None, payload=None):
+    if not settings.APIFY_ENABLED:
+        raise ApifyError('Apify отключён. Используйте ручной мониторинг Kaspi.')
     token = getattr(settings, 'APIFY_API_TOKEN', '').strip()
     if not token:
         raise ApifyError('Не настроен ключ подключения Apify на сервере.')

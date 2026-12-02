@@ -388,7 +388,7 @@ def overview(request):
         warehouses.append({'code': code, 'label': label, 'groups': dict(groups), 'ledger_count': sum(getattr(i, field + '_posted', False) for i in items), 'snapshot_count': sum(not getattr(i, field + '_posted', False) and getattr(i, field) is not None for i in items)})
     return render(request, 'inventory/overview.html', {'warehouses': warehouses, 'item_count': len(items), 'receipts': [describe(b) for b in receipts], 'receipt_count': GoodsDocument.objects.filter(kind='receipt').count(), 'draft_count': StockDocument.objects.filter(status='draft').count(),
         'transit_count': GoodsDocument.objects.filter(kind='transfer', lines__status__in=['sent', 'partial']).distinct().count(), 'pending_units': Item.objects.filter(unit='pending').count(),
-        'unlinked_sales': KaspiOperation.objects.filter(reconciliation__isnull=True).count(), 'orders': orders[:8], 'batches': ImportBatch.objects.order_by('-pk')[:5]})
+        'unlinked_sales': KaspiOperation.objects.filter(reconciliation__isnull=True).count(), 'orders': orders[:8], 'batches': ImportBatch.objects.defer('original_data').order_by('-pk')[:5]})
 
 
 class BalanceDateForm(forms.Form):

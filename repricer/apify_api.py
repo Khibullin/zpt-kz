@@ -2,6 +2,7 @@
 import json
 
 from django.contrib import messages
+from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.db import transaction
 from django.http import JsonResponse
@@ -103,6 +104,9 @@ def api_attach(request):
 @staff_member_required
 @require_POST
 def api_start(request):
+    if not settings.APIFY_ENABLED:
+        messages.error(request, 'Apify отключён. Используйте ручной мониторинг Kaspi.')
+        return redirect('repricer:dashboard')
     batch = _latest_active_batch()
     if not batch:
         messages.error(request, 'Сначала загрузите ACTIVE.xlsx.')

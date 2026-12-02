@@ -1,5 +1,5 @@
 {% extends 'inventory/base.html' %}
-{% block content %}
+{% block content %}{% if not connected %}<p role="status">Apify отключён. Используйте ручной мониторинг Kaspi.</p>{% endif %}
 <style>
 .apify-console{max-width:1150px;margin:20px auto;padding:0 18px;color:#142e4d;font:14px Arial,sans-serif}.apify-console section{background:#fff;border:1px solid #dbe4ee;border-radius:12px;padding:20px;margin:16px 0}.apify-console h1{font-size:26px}.apify-console h2{font-size:19px}.apify-console form{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}.apify-console input,.apify-console select,.apify-console button{padding:9px;border:1px solid #cad7e2;border-radius:6px;font:inherit}.apify-console button{background:#087e88;color:white;cursor:pointer}.apify-console button:disabled{opacity:.5;cursor:default}.apify-console a{color:#087e88}.apify-console table{border-collapse:collapse;width:100%}.apify-console td,.apify-console th{text-align:left;padding:9px;border-bottom:1px solid #e1e8ef}.apify-console .tablewrap{overflow:auto}.apify-console p{line-height:1.5}.apify-console .notice{padding:12px;background:#fff8e8;border-radius:6px}
 </style>

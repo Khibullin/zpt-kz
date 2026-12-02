@@ -181,7 +181,7 @@
   {% if messages %}{% for message in messages %}<div class="pc-toast" role="status">{{ message }}</div>{% endfor %}{% endif %}
   <div class="pc-pipeline">
     <section class="pc-pipeline-card pc-pipeline-input">
-      <header class="pc-pipeline-header"><span class="pc-step-number">1</span><div><h2>Подготовка задания Apify (Input JSON)</h2><p>ACTIVE.xlsx → полный или дополнительный поиск → JSON Apify</p></div></header>
+      <header class="pc-pipeline-header"><span class="pc-step-number">1</span><div><h2>Ассортимент и мониторинг Kaspi</h2><p>ACTIVE.xlsx → ручная проверка → расчёт цен</p></div></header>
       <div class="pc-pipeline-body">
         <div class="pc-quick-settings">
           <form method="post" action="{% url 'repricer:rules' %}" class="pc-rule-form" id="repricer-rules-form">
@@ -191,7 +191,7 @@
               {% for city in apify_cities %}<label><input type="checkbox" name="cities" value="{{ city.code }}" {% if city.checked %}checked{% endif %}>{{ city.name }}</label>{% endfor %}
             </div>
             <div class="pc-rule-bottom">
-              <div><span class="pc-field-label">Карточек на запрос</span>
+              {% if apify_enabled %}<div><span class="pc-field-label">Карточек на запрос</span>
                 <div class="pc-radio-line">
                   <label><input type="radio" name="cards_per_product" value="1" {% if apify_cards == "1" %}checked{% endif %}>1</label>
                   <label><input type="radio" name="cards_per_product" value="2" {% if apify_cards == "2" %}checked{% endif %}>2</label>
@@ -202,7 +202,7 @@
 
                 </div>
               </div>
-              <button class="pc-button" type="submit">Сохранить выбор</button>
+              {% else %}<input type="hidden" name="cards_per_product" value="{{ apify_cards }}">{% endif %}<button class="pc-button" type="submit">Сохранить выбор</button>
             </div>
           </form>
         </div>
@@ -214,7 +214,7 @@
             <button type="submit" class="pc-button">Загрузить ACTIVE</button>
           </form>
         </details>
-        <div class="pc-panel-actions">
+        {% if apify_enabled %}<div class="pc-panel-actions">
           <button class="pc-button pc-button-primary" type="submit" form="repricer-rules-form" name="action" value="generate">Полный мониторинг — JSON для {{ apify_input_ready }} товаров</button>
           {% if active_batch and apify_scan_remaining %}
           <button class="pc-button pc-button-followup" type="submit" form="repricer-rules-form" name="action" value="generate_remaining">Обновить неподтверждённые и устаревшие — {{ apify_scan_remaining }} товаров</button>
@@ -223,17 +223,18 @@
           <a class="pc-text-link" href="https://apify.com/firsthand/kaspi-api" target="_blank" rel="noopener noreferrer">Открыть Apify</a>
           <a class="pc-button" href="{% url 'repricer:apify_api' %}">Прогоны Apify и получение результатов</a>
         </div>
+        {% else %}<p class="pc-file-hint">Мониторинг выполняется вручную в Kaspi. Apify отключён.</p>{% endif %}
         {% if apify_input_missing %}<p class="pc-file-hint">Не включены в INPUT: {% for row in apify_input_missing %}SKU {{ row.sku }}{% if not forloop.last %}, {% endif %}{% endfor %}. Нужны название детали и полный артикул либо проверенная карточка Kaspi.</p>{% endif %}
 
       </div>
     </section>
     <section class="pc-pipeline-card pc-pipeline-output" id="kaspi-output">
-      <header class="pc-pipeline-header"><span class="pc-step-number">2</span><div><h2>Обработка результатов Apify (Output JSON)</h2><p>Загрузите Dataset JSON и проведите сравнение цен</p></div></header>
+      <header class="pc-pipeline-header"><span class="pc-step-number">2</span><div><h2>Результаты мониторинга</h2><p>Загрузите сохранённые результаты проверки цен</p></div></header>
       <div class="pc-pipeline-body">
-        <div class="pc-field-label">Output JSON с предложениями продавцов</div>
+        <div class="pc-field-label">JSON с предложениями продавцов</div>
         <form method="post" enctype="multipart/form-data" action="{% url 'repricer:apify_output' %}" class="pc-output-form">
           {% csrf_token %}
-          <label>Дата и время проверки Apify <input type="datetime-local" name="observed_at" aria-label="Дата и время проверки Apify"></label>
+          <label>Дата и время проверки <input type="datetime-local" name="observed_at" aria-label="Дата и время проверки"></label>
           <input name="apify_output" type="file" accept=".json,application/json" aria-label="Выберите Output JSON" required>
           <label class="pc-merge-label"><input name="merge" type="checkbox" value="1" checked> Дополнить уже найденные цены, не удалять их</label>
           <button class="pc-button pc-button-primary" type="submit">Обработать / Провести мониторинг</button>
@@ -364,7 +365,7 @@
   <div class="pc-info">Основной ассортимент определяется последним успешно загруженным ACTIVE.xlsx. Подтверждённые цены конкурентов участвуют в Excel для Kaspi и без внутренней связи с каталогом ZPT. Ссылки «Открыть» ведут в отдельную карточку.</div>
   <details class="pc-tech">
     <summary>Техническая история проверок</summary>
-    <p>Старый прямой источник Kaspi возвращал HTTP 405. Рабочий сценарий теперь: ACTIVE.xlsx → Apify Input JSON → загрузка Output JSON.</p>
+    <p>Рабочий сценарий: ACTIVE.xlsx → ручной мониторинг Kaspi → проверка результатов и выгрузка Excel.</p>
     <p>Исторических предложений: {{ public_snapshot_count }}. Свежих за {{ fresh_minutes }} минут: {{ fresh_snapshot_count }}. Городов с данными: {{ covered_city_count }} из {{ city_total }}.</p>
   </details>
 <script>

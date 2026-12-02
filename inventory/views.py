@@ -38,9 +38,9 @@ def dashboard(request, section='overview'):
         return items(request)
     form = Filters(request.GET)
     stocks = StockSnapshot.objects.none()
-    pp1 = ImportBatch.objects.filter(kind='pp1').order_by('-as_of','-pk').first()
-    latest = ImportBatch.objects.filter(kind='stock').order_by('-as_of','-pk').first()
-    pp2=ImportBatch.objects.filter(kind='pp2').order_by('-as_of','-pk').first()
+    pp1 = ImportBatch.objects.defer('original_data').filter(kind='pp1').order_by('-as_of','-pk').first()
+    latest = ImportBatch.objects.defer('original_data').filter(kind='stock').order_by('-as_of','-pk').first()
+    pp2=ImportBatch.objects.defer('original_data').filter(kind='pp2').order_by('-as_of','-pk').first()
     stocks=StockSnapshot.objects.filter(batch_id__in=[b.pk for b in [latest,pp1,pp2] if b])
     ops = KaspiOperation.objects.select_related('reconciliation__document__bundle').all()
     valid = form.is_valid()
@@ -64,7 +64,7 @@ def dashboard(request, section='overview'):
     else:
         stocks, ops = stocks.none(), ops.none()
     stock_sort = form.cleaned_data.get('sort') if valid else ''
-    stocks = stocks.select_related('batch').order_by(stock_sort if stock_sort in ['name','quantity','-quantity'] else 'sku','pk')
+    stocks = stocks.select_related('batch').defer('batch__original_data').order_by(stock_sort if stock_sort in ['name','quantity','-quantity'] else 'sku','pk')
     ops = ops.order_by(stock_sort if stock_sort in ['revenue','-revenue'] else '-occurred_on','pk')
     totals = ops.aggregate(**{k:Sum(k) for k in ['revenue','commission','pay_fee','delivery','product_bonus','review_bonus','other_fees']})
     has_ops = ops.exists()
@@ -122,7 +122,7 @@ def dashboard(request, section='overview'):
         if state=='zero':overview_items=[i for i in overview_items if getattr(i,field)==0]
         if state=='unknown':overview_items=[i for i in overview_items if getattr(i,field) is None]
     elif section == 'overview':overview_items=[]
-    response = render(request,'inventory/dashboard.html',dict(summary=stock_summary(overview_items),item_count=len(overview_items),cash_accounts=cash_accounts,receipt_debt=receipt_debt,section=section,form=form,latest=latest,pp1=pp1,page=page,query=query.urlencode(),totals=totals,fees=fees,net=net,has_ops=has_ops,stock_count=stocks.count(),batches=ImportBatch.objects.order_by('-pk')[:8]))
+    response = render(request,'inventory/dashboard.html',dict(summary=stock_summary(overview_items),item_count=len(overview_items),cash_accounts=cash_accounts,receipt_debt=receipt_debt,section=section,form=form,latest=latest,pp1=pp1,page=page,query=query.urlencode(),totals=totals,fees=fees,net=net,has_ops=has_ops,stock_count=stocks.count(),batches=ImportBatch.objects.defer('original_data').order_by('-pk')[:8]))
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 

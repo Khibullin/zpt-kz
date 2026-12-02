@@ -118,7 +118,7 @@
 
 @media(max-width:600px){.step-heading.policy-heading .step-heading-main{flex-basis:auto}.step-policy-content{padding:12px}}
 </style>
-<div class="rule-header"><h1>Подготовка товаров к закупке</h1><p>Прайс {{ selected_supplier.name }} → выбор товара → запросы → Apify → проверка выгодности</p></div>
+<div class="rule-header"><h1>Подготовка товаров к закупке</h1><p>Прайс {{ selected_supplier.name }} → выбор товара → ручной мониторинг Kaspi → проверка выгодности</p></div>
 <section class="rule-card step-card omega-first-step" aria-labelledby="omega-pick-title">
   <div class="step-heading omega-pick-head policy-heading">
     <div class="step-heading-main"><span class="step-number">1</span>
@@ -246,7 +246,7 @@
     <div class="omega-saved-next" id="omega-pick-saved">
       <strong>{{ just_saved_request.details.title }} сохранён.</strong>
       <span>{{ just_saved_request.details.total }} товаров · {{ just_saved_request.details.query_count }} поисковых запросов.</span>
-      <a class="button primary" href="#apify-step-title">Перейти к формированию JSON для Apify</a>
+      <a class="button primary" href="#apify-step-title">Перейти к подготовке мониторинга</a>
     </div>
   {% endif %}
   <div class="omega-history-pair">
@@ -564,7 +564,7 @@ document.addEventListener('DOMContentLoaded',function(){
 @media(max-width:600px){.apify-city-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <section class="rule-card step-card" aria-labelledby="apify-step-title">
-  <div class="step-heading policy-heading"><div class="step-heading-main"><span class="step-number">2</span><div><h2 id="apify-step-title">Подготовка для Apify</h2><p class="muted">Поиск запчастей внутри категорий магазина Kaspi.kz.</p></div></div>
+  <div class="step-heading policy-heading"><div class="step-heading-main"><span class="step-number">2</span><div><h2 id="apify-step-title">Подготовка мониторинга</h2><p class="muted">Поиск запчастей внутри категорий магазина Kaspi.kz.</p></div></div>
   <details class="step-policy" id="rules-apify">
     <summary>Правила</summary>
     <div class="step-policy-content"><ol>
@@ -580,10 +580,11 @@ document.addEventListener('DOMContentLoaded',function(){
       <li><strong>Количество файлов</strong> — зависит от числа запросов и размера партии, а не от городов.</li>
       <li><strong>Повторы запросов</strong> — исключаются.</li>
       <li><strong>Отзывы</strong> — не загружаются.</li>
-      <li><strong>Запуск</strong> — вручную в Apify, с лимитом до $10.</li>
+      <li><strong>Мониторинг</strong> — вручную в Kaspi. Apify отключён.</li>
     </ol></div>
   </details>
   </div>
+  {% if not apify_enabled %}<p class="muted">Мониторинг выполняется вручную в Kaspi. Apify отключён; сохранённые запросы и история доступны ниже.</p><details><summary>Архив подготовки JSON</summary>{% endif %}
   <div class="apify-export-controls" id="apify-export-controls">
     <fieldset><legend><strong>Города поиска</strong></legend>
       <div class="apify-city-grid">
@@ -636,11 +637,12 @@ document.addEventListener('DOMContentLoaded',function(){
     {% endif %}
   </div>
   {% load static %}<script src="{% static 'procurement/js/apify_exports.js' %}?v=20261128-category-v6" defer></script>
+  {% if not apify_enabled %}</details>{% endif %}
 </section>
 
 <section class="rule-card step-card" aria-labelledby="buying-step-title">
   <div class="step-heading policy-heading">
-    <div class="step-heading-main"><span class="step-number">3</span><div><h2 id="buying-step-title">Выгодные к закупке</h2><p class="muted">Загрузите JSON Apify. Программа сравнит цены всех подходящих карточек и продавцов по полному бренду и артикулу. Новые расчёты сохраняются отдельно от прежних; покупка требует проверки исполнения. Старые товары не удаляются.</p></div></div>
+    <div class="step-heading-main"><span class="step-number">3</span><div><h2 id="buying-step-title">Выгодные к закупке</h2><p class="muted">Загрузите сохранённый JSON мониторинга. Программа сравнит цены всех подходящих карточек и продавцов по полному бренду и артикулу. Новые расчёты сохраняются отдельно от прежних; покупка требует проверки исполнения. Старые товары не удаляются.</p></div></div>
   
   <details class="step-policy" id="rules-buying">
     <summary>Правила</summary>
@@ -668,7 +670,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <form method="post" enctype="multipart/form-data" class="buying-upload" id="apify-source-upload">
     {% csrf_token %}
     <input type="hidden" name="action" value="import_apify">
-    <label>Файл результатов Apify (JSON)
+    <label>Файл результатов мониторинга (JSON)
       <input type="file" name="apify_json" accept=".json,application/json" required>
     </label>
     <button type="submit" class="primary" id="apify-source-button">↑ Загрузить результаты</button>
@@ -737,7 +739,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </details>
   </div>
   {% else %}
-    <p class="muted">Загрузите один полный JSON Apify. Разделять файл вручную не нужно: система обработает все строки внутренними партиями по 500 и выберет минимум по всему файлу.</p>
+    <p class="muted">Загрузите один полный JSON результатов мониторинга. Разделять файл вручную не нужно: система обработает все строки внутренними партиями по 500 и выберет минимум по всему файлу.</p>
   {% endif %}
 </section>
 

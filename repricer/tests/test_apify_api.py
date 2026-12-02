@@ -11,7 +11,7 @@ from repricer.models import KaspiApifyRun, KaspiActiveCityCheck, KaspiActiveComp
 from . import test_apify_output as fixtures
 
 
-@override_settings(APIFY_API_TOKEN='test-secret-not-a-real-key')
+@override_settings(APIFY_ENABLED=True, APIFY_API_TOKEN='test-secret-not-a-real-key')
 class ApifyApiTests(TestCase):
     setUp = fixtures.ApifyOutputTests.setUp
 
@@ -166,7 +166,7 @@ class ApifyApiTests(TestCase):
 
 
 class ApifyClientTests(SimpleTestCase):
-    @override_settings(APIFY_API_TOKEN='private-token')
+    @override_settings(APIFY_ENABLED=True, APIFY_API_TOKEN='private-token')
     @patch('repricer.apify_client.requests.request')
     def test_cap_and_authorization_header_without_secret_in_url(self, send):
         response = MagicMock(status_code=201)

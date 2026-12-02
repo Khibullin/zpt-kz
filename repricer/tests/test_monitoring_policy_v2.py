@@ -146,6 +146,7 @@ class MonitoringPolicyFlowTests(TestCase):
         plan = price_plan(self.batch,self.staff)
         self.assertIn('городов',next(x for x in plan if x['id']==self.active.pk)['reason'])
 
+    @override_settings(APIFY_ENABLED=True)
     def test_dashboard_counts_current_input_and_selected_cities(self):
         self.ready()
         page=self.client.get(reverse('repricer:dashboard'))
