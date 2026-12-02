@@ -56,7 +56,9 @@ def analyze(chosen):
     # Confirmed source aliases take precedence. Exact unique article or code is provisional.
     aliases={(a.source,a.code.strip()):(a.item_id,a.multiplier) for a in ItemAlias.objects.all()}
     articles=defaultdict(set)
+    item_articles={}
     for item_id,code,article in Item.objects.values_list('id','code','article'):
+        item_articles[item_id]=article or ''
         if article:articles[article.strip()].add(item_id)
         if code:articles[code.strip()].add(item_id)
     def index(rows,source):
@@ -70,7 +72,7 @@ def analyze(chosen):
                 key=('item',next(iter(articles[code])));factor=1;method='Точный артикул (предварительно)'
             else:
                 key=('code',code);factor=1;method='Код из файла'
-            result[key].append({'code':code,'name':r.name or '', 'qty':r.quantity*factor if r.quantity is not None else None,'method':method})
+            result[key].append({'code':code,'name':r.name or '', 'brand':r.brand or '', 'qty':r.quantity*factor if r.quantity is not None else None,'method':method})
         return result
     left=index(rapida['rows'],'rapida')
     right=index(kaspi['rows'],'kaspi')
@@ -79,7 +81,7 @@ def analyze(chosen):
         la=a[0] if len(a)==1 else None;lb=b[0] if len(b)==1 else None
         if la is None or lb is None:
             reason=('Несколько строк по коду' if len(a)>1 or len(b)>1 else
-                    'Нет на Rapida' if not a else 'Нет на Kaspi')
+                    'Нет в файле Rapida' if not a else 'Нет в файле Kaspi')
             result['unmatched']+=1
         elif la['qty'] is None or lb['qty'] is None:
             reason='Нет количества';result['unmatched']+=1
@@ -91,7 +93,16 @@ def analyze(chosen):
             reason='Совпадает';result['matched']+=1
         if len(a)==1 and len(b)==1 and (la['method']!='Подтверждённый код' or lb['method']!='Подтверждённый код'):
             reason+=' · связь предварительная'
+        provisional=bool(la and lb and (la['method']!='Подтверждённый код' or lb['method']!='Подтверждённый код'))
+        status=('review' if len(a)>1 or len(b)>1 else 'missing_rapida' if not a else
+                'missing_kaspi' if not b else 'review' if la['qty'] is None or lb['qty'] is None else
+                'different' if la['qty']!=lb['qty'] else 'matched')
         result['comparisons'].append({
+            'article':item_articles.get(key[1],'') if key[0]=='item' else '',
+            'status':status,'needs_review':status=='review' or provisional,
+            'rapida_code':', '.join(r['code'] for r in a),
+            'kaspi_code':', '.join(r['code'] for r in b),
+            'brand':' / '.join(dict.fromkeys(r['brand'] for r in a+b if r['brand'])),
             'code':(la or lb or a[0] if a else b[0])['code'],
             'rapida_name':la['name'] if la else (a[0]['name'] if a else ''),
             'kaspi_name':lb['name'] if lb else (b[0]['name'] if b else ''),

@@ -195,11 +195,24 @@ def updates(request):
     from django.core.paginator import Paginator
     chosen=request.GET.getlist('source')
     if not chosen:chosen=['pp2','stock']
-    analysis=analyze(chosen) if request.GET.get('analyze')=='1' else None
-    result_page=Paginator(analysis['comparisons'],60).get_page(request.GET.get('page')) if analysis else None
+    analysis=analyze(chosen) if request.GET.get('analyze')=='1' or request.GET.get('export')=='xlsx' else None
+    from .reconciliation_report import selection, export_xlsx
+    selected,filters=selection(analysis['comparisons'] if analysis else [],request.GET)
+    if request.GET.get('export')=='xlsx':return export_xlsx(selected,analysis,filters)
+    result_page=Paginator(selected,60).get_page(request.GET.get('page')) if analysis else None
+    params=request.GET.copy()
+    for key in ('page','export'):params.pop(key,None)
+    params['analyze']='1'
+    params['q']=filters['q'];params['sort']=filters['sort'];params['status']=filters['status']
+    for option in filters['status_options']:
+        link=params.copy();link['status']=option['value']
+        option['url']='?'+link.urlencode()+'#stock-results'
+    reset=params.copy()
+    for key in ('q','sort','status'):reset.pop(key,None)
+    filters.update(querystring=params.urlencode(),reset_url='?'+reset.urlencode()+'#stock-results',count=len(selected))
     return render(request,'inventory/updates.html',{'form':form,'blocks':blocks,'preview':preview,
         'reviews':reviews,'expired':expired,'analysis':analysis,'result_page':result_page,
-        'selected_sources':chosen,'sales_mode':sales_mode})
+        'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters})
 
 
 @never_cache
