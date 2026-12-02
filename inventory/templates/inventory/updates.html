@@ -5,7 +5,7 @@
 .check-metrics>div{border-radius:7px;padding:10px;background:#eef5f8}.check-metrics small{display:block;color:#52657a}.check-metrics strong{display:block;font-size:20px;overflow-wrap:anywhere}
 .check-layout input[type=file]{width:100%;font-size:13px}.check-layout input[type=date]{width:100%}
 .check-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 22px}
-.check-select{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.check-actions a[aria-current="page"]{background:#167f89;color:#fff}.check-select{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
 .check-select label{border:1px solid #bdd5de;border-radius:8px;padding:12px 20px;background:#fff;cursor:pointer}
 .check-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .check-summary .card{min-width:0;padding:12px;margin:0}.check-summary strong{display:block;font-size:23px}
@@ -69,15 +69,29 @@
 </section>
 {% endif %}
 {% if analysis.sales_note %}<p class="notice">{{ analysis.sales_note }}</p>{% endif %}
-{% if result_page %}
-<section class="panel tablewrap check-results"><h3>Расхождения по артикулам и названиям</h3>
-<table><tr><th>Код</th><th>Наименование Rapida</th><th>Наименование Kaspi</th><th>Rapida, шт.</th><th>Kaspi, шт.</th><th>Разница</th><th>Причина</th></tr>
-{% for row in result_page %}<tr><td>{{ row.code }}</td><td>{{ row.rapida_name }}</td><td>{{ row.kaspi_name }}</td><td>{{ row.rapida|default_if_none:'—' }}</td><td>{{ row.kaspi|default_if_none:'—' }}</td><td>{{ row.difference|default_if_none:'—' }}</td><td>{{ row.reason }}</td></tr>
-{% empty %}<tr><td colspan="7">Нет сравниваемых позиций по выбранным источникам.</td></tr>{% endfor %}
-</table>
-<p>Страница {{ result_page.number }} из {{ result_page.paginator.num_pages }}. {% if result_page.has_previous %}<a href="?analyze=1{% for kind in selected_sources %}&amp;source={{ kind }}{% endfor %}&amp;page={{ result_page.previous_page_number }}">← Назад</a>{% endif %} {% if result_page.has_next %}<a href="?analyze=1{% for kind in selected_sources %}&amp;source={{ kind }}{% endfor %}&amp;page={{ result_page.next_page_number }}">Далее →</a>{% endif %}</p>
+<section class="panel" id="stock-results">
+<h3>Результаты сверки остатков</h3>
+<p class="check-small">Нет строки в файле — не подтверждение нулевого остатка. Предварительные связи доступны в фильтре «Требуют сопоставления».</p>
+<nav class="check-actions" aria-label="Фильтры сверки">
+{% for option in result_filters.status_options %}<a class="button secondary" href="{{ option.url }}" {% if result_filters.status == option.value %}aria-current="page"{% endif %}>{{ option.label }} · {{ option.count }}</a>{% endfor %}
+</nav>
+<form method="get" action="{% url 'inventory:updates' %}#stock-results" class="check-actions">
+<input type="hidden" name="analyze" value="1">
+{% for kind in selected_sources %}<input type="hidden" name="source" value="{{ kind }}">{% endfor %}
+{% if sales_mode %}<input type="hidden" name="section" value="sales">{% endif %}
+<label>Поиск по артикулу, SKU, бренду, названию <input type="search" name="q" value="{{ result_filters.q }}"></label>
+<label>Фильтр <select name="status">{% for option in result_filters.status_options %}<option value="{{ option.value }}" {% if result_filters.status == option.value %}selected{% endif %}>{{ option.label }} ({{ option.count }})</option>{% endfor %}</select></label>
+<label>Сортировка <select name="sort">{% for value,label in result_filters.sort_options %}<option value="{{ value }}" {% if result_filters.sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<button type="submit">Применить</button><button type="submit" name="export" value="xlsx">Скачать Excel</button><a href="{{ result_filters.reset_url }}">Сбросить фильтры</a>
+</form>
+<p>Найдено позиций: <strong>{{ result_filters.count }}</strong>. Excel содержит всю выборку, включая следующие страницы.</p>
+<div class="tablewrap check-results">
+<table><tr><th>Код Rapida</th><th>SKU Kaspi</th><th>Наименование Rapida</th><th>Наименование Kaspi</th><th>Бренд</th><th>Rapida, шт.</th><th>Kaspi, шт.</th><th>Разница</th><th>Причина</th></tr>
+{% for row in result_page %}<tr><td>{{ row.rapida_code|default:'—' }}</td><td>{{ row.kaspi_code|default:'—' }}</td><td>{{ row.rapida_name }}</td><td>{{ row.kaspi_name }}</td><td>{{ row.brand }}</td><td>{{ row.rapida|default_if_none:'—' }}</td><td>{{ row.kaspi|default_if_none:'—' }}</td><td>{{ row.difference|default_if_none:'—' }}</td><td>{{ row.reason }}</td></tr>
+{% empty %}<tr><td colspan="9">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}
+</table></div>
+<p>Страница {{ result_page.number }} из {{ result_page.paginator.num_pages }}. {% if result_page.has_previous %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.previous_page_number }}#stock-results">← Назад</a>{% endif %} {% if result_page.has_next %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.next_page_number }}#stock-results">Далее →</a>{% endif %}</p>
 </section>
-{% endif %}
 {% endif %}
 <details class="panel"><summary>Управление исходными файлами</summary><p>Удаление оригинала не удаляет импортированные данные и складские документы.</p>
 {% for b in blocks %}{% if b.kind != 'pp1' and b.latest %}
