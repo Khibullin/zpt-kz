@@ -168,8 +168,8 @@ class PriceControlCenterTests(TestCase):
         self.assertIsNone(sheet["F2"].value)
         self.assertFalse(KaspiManualPriceDraft.objects.exists())
 
-    def test_xlsx_requires_staff(self):
+    def test_xlsx_requires_authorized_user(self):
         self.assertEqual(self.client.get(reverse("repricer:export")).status_code, 302)
         self.client.force_login(User.objects.create_user("ordinary"))
-        self.assertEqual(self.client.get(reverse("repricer:export")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("repricer:export")).status_code, 403)
 

@@ -134,9 +134,9 @@ class KaspiPriceUploadTests(TestCase):
         response = self.client.get(reverse('repricer:dashboard') + '?page=2&city=Almaty')
         self.assertEqual(len(response.context['kaspi_price_panel']['plan']), 27)
 
-    def test_staff_only_and_csrf(self):
+    def test_authorized_user_only_and_csrf(self):
         self.client.force_login(User.objects.create_user('ordinary'))
-        self.assertEqual(self.client.get(reverse('repricer:prepare_prices')).status_code, 302)
+        self.assertEqual(self.client.get(reverse('repricer:prepare_prices')).status_code, 403)
         self.client.force_login(self.staff)
         from django.test import Client
         client = Client(enforce_csrf_checks=True)
