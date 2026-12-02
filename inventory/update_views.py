@@ -5,7 +5,7 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Sum, Min, Max, Count
+from django.db.models import Sum, Min, Max, Count, F, DecimalField, ExpressionWrapper
 from django.http import Http404
 from django.shortcuts import render,redirect,get_object_or_404
 from django.urls import reverse
@@ -67,10 +67,12 @@ def batch_metrics(kind,batch):
         return {**a,'assortment':qs.exclude(product='').values('product').distinct().count(),
                 'quantity':None,'orders':qs.values('order_id').distinct().count()}
     qs=StockSnapshot.objects.filter(batch=batch)
-    stats=qs.aggregate(assortment=Count('sku',distinct=True),quantity=Sum('quantity'))
-    if qs.filter(quantity__isnull=True).exists():stats['quantity']=None
-    priced=qs.exclude(quantity__isnull=True).exclude(price__isnull=True).values_list('quantity','price')
-    stats['total_amount']=sum((Decimal(q)*p for q,p in priced),Decimal('0')) if not qs.filter(price__isnull=True).exists() else None
+    amount=ExpressionWrapper(F('quantity')*F('price'),output_field=DecimalField())
+    stats=qs.aggregate(assortment=Count('sku',distinct=True),total_quantity=Sum('quantity'),
+                       rows=Count('pk'),known_quantity=Count('quantity'),
+                       known_amount=Count(amount),total_amount=Sum(amount))
+    stats['quantity']=stats.pop('total_quantity') if stats['known_quantity']==stats['rows'] else None
+    if stats['known_amount']!=stats['rows']:stats['total_amount']=None
     return stats
 
 
@@ -182,9 +184,11 @@ def updates(request):
             review['older']=bool(latest and latest.as_of>f.as_of)
             if preview.committed_at:review['metrics']=batch_metrics(f.kind,ImportBatch.objects.defer('original_data').filter(kind=f.kind,digest=__import__('hashlib').sha256(bytes(f.data)).hexdigest()).first()) if f.data else batch_metrics(f.kind,latest)
             reviews.append(review)
+    sales_mode=request.GET.get('section')=='sales' or 'sales' in request.GET.getlist('source') or bool(request.FILES.get('sales_file'))
     blocks=[]
     for kind,label,hint in SOURCES:
-        latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-pk').first()
+        if kind=='pp1' or (kind=='sales' and not sales_mode):continue
+        latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first()
         count=(KaspiOperation.objects.filter(batch=latest).count() if kind=='sales' else StockSnapshot.objects.filter(batch=latest).count()) if latest else 0
         blocks.append({'kind':kind,'label':label,'hint':hint,'file':form[kind+'_file'],'date':form[kind+'_date'],'latest':latest,'count':count,'focus':request.GET.get('section')==kind,'metrics':batch_metrics(kind,latest)})
     from .check_workspace import analyze
@@ -195,7 +199,7 @@ def updates(request):
     result_page=Paginator(analysis['comparisons'],60).get_page(request.GET.get('page')) if analysis else None
     return render(request,'inventory/updates.html',{'form':form,'blocks':blocks,'preview':preview,
         'reviews':reviews,'expired':expired,'analysis':analysis,'result_page':result_page,
-        'selected_sources':chosen})
+        'selected_sources':chosen,'sales_mode':sales_mode})
 
 
 @never_cache

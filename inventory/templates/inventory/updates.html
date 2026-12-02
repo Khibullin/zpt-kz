@@ -1,6 +1,6 @@
 {% extends 'inventory/base.html' %}{% load humanize %}{% block content %}
 <style>
-.check-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.check-layout .card{min-width:0;margin-bottom:0;padding:16px;overflow-wrap:anywhere}
+.check-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.check-layout .card{min-width:0;margin-bottom:0;padding:16px;overflow-wrap:anywhere}
 .check-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .check-metrics>div{border-radius:7px;padding:10px;background:#eef5f8}.check-metrics small{display:block;color:#52657a}.check-metrics strong{display:block;font-size:20px;overflow-wrap:anywhere}
 .check-layout input[type=file]{width:100%;font-size:13px}.check-layout input[type=date]{width:100%}
@@ -12,8 +12,9 @@
 .check-small{font-size:13px;color:#5d6e80}.check-results td{max-width:280px;overflow-wrap:anywhere}
 @media(max-width:1100px){.check-layout{grid-template-columns:1fr}.check-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<h1>Сверка остатков и продаж</h1>
-<p>Три источника: Rapida PP2, остатки Kaspi PP2 и отчёт операций продаж. Файлы загружаются отдельно от складских проводок.</p>
+<h1>Сверка остатков</h1>
+<p>Сравнение остатков складов Rapida PP2 и Kaspi PP2: товары, количество и расхождения. Для сверки используйте файлы на одну дату.</p>
+<p><a href="{% url 'inventory:updates' %}{% if not sales_mode %}?section=sales{% endif %}">{% if sales_mode %}Вернуться к сверке двух складов{% else %}Дополнительно: отчёт продаж Kaspi{% endif %}</a></p>
 <h2>1. Источники данных</h2>
 <form method="post" enctype="multipart/form-data" action="{% url 'inventory:updates' %}">
 {% csrf_token %}{{ form.non_field_errors }}
@@ -42,11 +43,11 @@
 <section class="panel">
 <form method="get" action="{% url 'inventory:updates' %}">
 <input type="hidden" name="analyze" value="1">
-<p>Выберите любой один, два или три источника:</p>
+<p>Источники для сверки остатков:</p>
 <div class="check-select">
 <label><input type="checkbox" name="source" value="pp2" {% if 'pp2' in selected_sources %}checked{% endif %}> Rapida PP2</label>
 <label><input type="checkbox" name="source" value="stock" {% if 'stock' in selected_sources %}checked{% endif %}> Kaspi PP2</label>
-<label><input type="checkbox" name="source" value="sales" {% if 'sales' in selected_sources %}checked{% endif %}> Продажи Kaspi</label>
+{% if sales_mode %}<input type="hidden" name="section" value="sales"><label><input type="checkbox" name="source" value="sales" {% if 'sales' in selected_sources %}checked{% endif %}> Продажи Kaspi (справочно)</label>{% endif %}
 </div>
 <div class="check-actions"><button type="submit">Провести сверку</button><span class="check-small">Алгоритм: проверка ассортимента и количества; сравнение Rapida ↔ Kaspi при выборе обоих источников.</span></div>
 </form>

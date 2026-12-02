@@ -36,7 +36,7 @@ class BalanceUpdateTests(TestCase):
     def test_upload_dates_are_valid_html_dates(self):
         r=self.client.get(reverse('inventory:updates'))
         self.assertEqual(r.status_code,200)
-        self.assertContains(r,'value="'+timezone.localdate().isoformat()+'"',count=4)
+        self.assertContains(r,'value="'+timezone.localdate().isoformat()+'"',count=2)
 
     def test_original_supplier_does_not_inherit_other_supplier_warehouse(self):
         self.item.source_supplier='ТОО Азия Грейт';self.item.save()
