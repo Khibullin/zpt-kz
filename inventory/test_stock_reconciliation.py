@@ -6,270 +6,239 @@ from django.test.utils import CaptureQueriesContext
 from django.db import connection
 from django.urls import reverse
 from .models import ImportBatch, StockSnapshot, StockEntry
-from .update_view…6787 tokens truncated…432 Kaspi','Выгрузка Kaspi: SKU, model, brand, price, PP1, PP2. Используется количество из PP2.'),
-         ('sales','Финансовый отчёт Kaspi','Исходный отчёт Kaspi с датой операции, номером заказа, продажами и комиссиями.')]
-LABELS={kind:label for kind,label,_ in SOURCES}
+from .update_views import batch_metrics
+from .check_workspace import analyze
+from .models import Item, ItemAlias
 
 
-class UpdateForm(forms.Form):
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        for kind,label,_ in SOURCES:
-            self.fields[kind+'_file']=forms.FileField(label='Файл XLSX',required=False,widget=forms.ClearableFileInput(attrs={'accept':'.xlsx'}))
-            self.fields[kind+'_date']=forms.DateField(label='Дата данных в файле',required=False,initial=timezone.localdate,widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
-    def clean(self):
-        data=super().clean();chosen=False
-        for kind,_,_ in SOURCES:
-            file=data.get(kind+'_file')
-            if file:
-                chosen=True
-                if not data.get(kind+'_date'):self.add_error(kind+'_date','Укажите дату исходных данных.')
-                if file.size>10*1024*1024:self.add_error(kind+'_file','Максимальный размер файла — 10 МБ.')
-        if not chosen:raise ValidationError('Выберите хотя бы один файл.')
-        return data
+class StockReconciliationTests(TestCase):
+    def setUp(self):
+        self.user=get_user_model().objects.create_superuser(username='stock-check',password='test')
+        self.client.force_login(self.user)
+
+    def batch(self,kind,as_of=date(2026,12,2),digest=None):
+        return ImportBatch.objects.create(kind=kind,as_of=as_of,digest=digest or kind,
+            filename=kind+'.xlsx',created_by=self.user,original_data=b'private original')
+
+    def row(self,batch,code,qty,price=None):
+        return StockSnapshot.objects.create(batch=batch,warehouse='PP2',sku=code,name=code,quantity=qty,price=price)
+
+    def test_default_page_only_reads_stock_sources_and_not_originals(self):
+        rapida=self.batch('pp2');kaspi=self.batch('stock');self.batch('sales')
+        self.row(rapida,'A',3);self.row(kaspi,'A',2)
+        with CaptureQueriesContext(connection) as queries:
+            response=self.client.get(reverse('inventory:updates'))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'<h1>Сверка остатков</h1>',html=True)
+        self.assertContains(response,'>Сверка остатков</a>')
+        self.assertContains(response,'id_sales_file')
+        sql=' '.join(q['sql'] for q in queries)
+        self.assertNotIn('"original_data"',sql)
+        self.assertEqual(response.context['selected_sources'],['pp2','stock','sales'])
+
+    def test_stock_comparison_preserves_unknowns_and_does_not_post_stock(self):
+        rapida=self.batch('pp2');kaspi=self.batch('stock')
+        for batch,code,qty in [(rapida,'same',2),(kaspi,'same',2),
+                               (rapida,'delta',5),(kaspi,'delta',3),
+                               (rapida,'unknown',None),(kaspi,'unknown',4),
+                               (kaspi,'kaspi-only',1)]:self.row(batch,code,qty)
+        response=self.client.get(reverse('inventory:updates'),{'analyze':'1'})
+        self.assertEqual(response.status_code,200)
+        result=response.context['analysis']
+        rows={r['code']:r for r in result['comparisons']}
+        self.assertEqual(result['quantity_mismatch'],1)
+        self.assertEqual(rows['delta']['difference'],2)
+        self.assertIsNone(rows['unknown']['difference'])
+        self.assertIsNone(rows['kaspi-only']['rapida'])
+        self.assertEqual(StockEntry.objects.count(),0)
+
+    def test_display_and_analysis_select_same_latest_source_date(self):
+        latest=self.batch('pp2');self.row(latest,'A',5)
+        self.batch('pp2',date(2026,11,1),'older-uploaded-later')
+        response=self.client.get(reverse('inventory:updates'),{'analyze':'1'})
+        block=next(b for b in response.context['blocks'] if b['kind']=='pp2')
+        self.assertEqual(block['latest'],latest)
+        self.assertEqual(response.context['analysis']['sources']['pp2']['batch'],latest)
+
+    def test_metrics_aggregate_once_and_keep_incomplete_amount_unknown(self):
+        batch=self.batch('stock')
+        self.row(batch,'A',3,Decimal('10.50'))
+        with self.assertNumQueries(1):stats=batch_metrics('stock',batch)
+        self.assertEqual(stats['total_amount'],Decimal('31.50'))
+        self.row(batch,'B',None,Decimal('20'))
+        stats=batch_metrics('stock',batch)
+        self.assertIsNone(stats['quantity']);self.assertIsNone(stats['total_amount'])
+
+    def test_sales_upload_remains_available_separately(self):
+        response=self.client.get(reverse('inventory:updates'),{'section':'sales'})
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'id_sales_file')
 
 
-class BaselineForm(forms.Form):
-    as_of=forms.DateField(label='Дата точки',initial=timezone.localdate,widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
-    rapida=forms.ModelChoiceField(label='Rapida',queryset=ImportBatch.objects.none())
-    kaspi=forms.ModelChoiceField(label='ACTIVE Kaspi',queryset=ImportBatch.objects.none())
-    sales=forms.ModelChoiceField(label='Отчёт продаж',queryset=ImportBatch.objects.none())
-    kaspi_confirmed=forms.BooleanField(label='Этот ACTIVE скачан из Kaspi после обновления остатков',required=False)
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        for field,kind in [('rapida','pp2'),('kaspi','stock'),('sales','sales')]:
-            qs=ImportBatch.objects.filter(kind=kind).defer('original_data').order_by('-as_of','-pk')
-            self.fields[field].queryset=qs
-            self.fields[field].initial=qs.values_list('pk',flat=True).first()
+class ArticleReconciliationTests(TestCase):
+    batch = StockReconciliationTests.batch
+    row = StockReconciliationTests.row
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(username='article-check', password='test')
+        self.client.force_login(self.user)
+        self.rapida = self.batch('pp2')
+        self.kaspi = self.batch('stock')
+
+    def listing(self, sku, name, qty):
+        row = self.row(self.kaspi, sku, qty)
+        row.name = name
+        row.save()
+        return row
+
+    def test_article_in_title_matches_different_sku_and_exports_same_pair(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        self.row(self.rapida, 'S3010140903', 6)
+        self.listing('643307545', 'Воздушный фильтр S3010140903', 6)
+        with CaptureQueriesContext(connection) as queries:
+            result = analyze(['pp2', 'stock'])
+        self.assertFalse(any(q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE')) for q in queries))
+        self.assertNotIn('"original_data"', ' '.join(q['sql'] for q in queries))
+        self.assertEqual(len(result['comparisons']), 1)
+        row = result['comparisons'][0]
+        self.assertEqual((row['rapida_code'], row['kaspi_code']), ('S3010140903', '643307545'))
+        self.assertEqual((row['rapida'], row['kaspi'], row['difference']), (6, 6, 0))
+        self.assertEqual(row['status'], 'matched')
+        self.assertTrue(row['needs_review'])
+        response = self.client.get(reverse('inventory:updates'), {'analyze': '1', 'status': 'matched', 'export': 'xlsx'})
+        values = list(load_workbook(BytesIO(response.content)).active.values)
+        self.assertEqual(values[-1][:2], ('S3010140903', '643307545'))
+        self.assertEqual(values[-1][5:8], (6, 6, 0))
+        self.assertEqual(ItemAlias.objects.count(), 0)
+        self.assertEqual(StockEntry.objects.count(), 0)
+
+    def test_case_and_formatting_match_without_matching_partial_article_or_alphabet(self):
+        self.row(self.rapida, 'SA2E-8121211E-E1', 59)
+        self.listing('correct', 'Фильтр sa2e8121211ee1', 58)
+        self.listing('longer', 'Фильтр SA2E-8121211E-E10', 59)
+        self.listing('suffix', 'Фильтр SA2E-8121211E-E1-SET', 59)
+        self.listing('cyrillic', 'Фильтр SА2E-8121211E-E1', 59)  # Cyrillic А
+        rows = {r['code']: r for r in analyze(['pp2', 'stock'])['comparisons']}
+        self.assertEqual(rows['SA2E-8121211E-E1']['kaspi_code'], 'correct')
+        self.assertEqual(rows['SA2E-8121211E-E1']['difference'], 1)
+        for key in ('longer', 'suffix', 'cyrillic'):
+            self.assertEqual(rows[key]['status'], 'missing_rapida')
+
+    def test_two_listings_including_exact_sku_are_reviewed_without_summing(self):
+        self.row(self.rapida, 'EM2E-8121211E', 46)
+        self.listing('EM2E8121211E', 'Салонный воздушный фильтр BYD', 24)
+        self.listing('482719437', 'Салонный фильтр EM2E-8121211E', 22)
+        result = analyze(['pp2', 'stock'])
+        self.assertEqual(len(result['comparisons']), 1)
+        row = result['comparisons'][0]
+        self.assertEqual(row['status'], 'review')
+        self.assertIn('482719437', row['kaspi_code'])
+        self.assertIn('EM2E8121211E', row['kaspi_code'])
+        self.assertIsNone(row['kaspi'])
+        self.assertIsNone(row['difference'])
+        self.assertEqual(result['quantity_mismatch'], 0)
+
+    def test_two_possible_articles_do_not_choose_first_or_report_missing(self):
+        self.row(self.rapida, 'ABC12345', 2)
+        self.row(self.rapida, 'DEF12345', 3)
+        self.listing('unknown', 'Фильтр ABC12345 / DEF12345', 5)
+        rows = analyze(['pp2', 'stock'])['comparisons']
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(r['status'] == 'review' for r in rows))
+        self.assertTrue(all(r['difference'] is None for r in rows))
+
+    def test_period_and_slash_are_part_of_article(self):
+        self.row(self.rapida, 'AB12.345', 2)
+        self.row(self.rapida, 'CD12/345', 3)
+        self.listing('dot', 'Фильтр AB12345', 2)
+        self.listing('slash', 'Фильтр CD12345', 3)
+        rows = analyze(['pp2', 'stock'])['comparisons']
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(sum(r['status'] == 'missing_kaspi' for r in rows), 2)
+
+    def test_confirmed_alias_and_packaging_multiplier_take_precedence(self):
+        item = Item.objects.create(code='MASTER', article='OTHER12345', name='Confirmed')
+        self.row(self.rapida, 'R12345', 2)
+        self.listing('K12345', 'Фильтр ABC12345', 4)
+        self.row(self.rapida, 'ABC12345', 8)
+        for source, code, factor in [('rapida', 'R12345', 2), ('kaspi', 'K12345', 1)]:
+            ItemAlias.objects.create(source=source, code=code, item=item, multiplier=factor, confirmed_by=self.user)
+        rows = {r['code']: r for r in analyze(['pp2', 'stock'])['comparisons']}
+        self.assertEqual(rows['R12345']['difference'], 0)
+        self.assertFalse(rows['R12345']['needs_review'])
+        self.assertEqual(rows['ABC12345']['status'], 'missing_kaspi')
+        self.assertEqual(ItemAlias.objects.count(), 2)
 
 
-def review_metrics(kind, rows):
-    if kind == 'sales':
-        dates=[r['occurred_on'] for r in rows if r.get('occurred_on')]
-        revenue=[r['revenue'] for r in rows if r.get('revenue') is not None]
-        return {'assortment':len({r['product'] for r in rows if r.get('product')}),
-                'quantity':None,'total_amount':sum(revenue,Decimal('0')) if revenue else None,
-                'period_start':min(dates) if dates else None,
-                'period_end':max(dates) if dates else None,
-                'orders':len({r['order_id'] for r in rows if r.get('order_id')})}
-    quantities=[r['quantity'] for r in rows if r.get('quantity') is not None]
-    complete_qty=len(quantities)==len(rows)
-    valued=[Decimal(str(r['price']))*r['quantity'] for r in rows
-            if r.get('price') is not None and r.get('quantity') is not None]
-    return {'assortment':len({r['sku'] for r in rows}),
-            'quantity':sum(quantities) if complete_qty else None,
-            'total_amount':sum(valued,Decimal('0')) if len(valued)==len(rows) else None}
+class UploadHistoryTests(TestCase):
+    batch = StockReconciliationTests.batch
+    row = StockReconciliationTests.row
 
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(username='history-check', password='test')
+        self.client.force_login(self.user)
 
-def batch_metrics(kind,batch):
-    if not batch:return {}
-    if kind=='sales':
-        qs=KaspiOperation.objects.filter(batch=batch)
-        a=qs.aggregate(total_amount=Sum('revenue'),period_start=Min('occurred_on'),period_end=Max('occurred_on'))
-        return {**a,'assortment':qs.exclude(product='').values('product').distinct().count(),
-                'quantity':None,'orders':qs.values('order_id').distinct().count()}
-    qs=StockSnapshot.objects.filter(batch=batch)
-    amount=ExpressionWrapper(F('quantity')*F('price'),output_field=DecimalField())
-    stats=qs.aggregate(assortment=Count('sku',distinct=True),total_quantity=Sum('quantity'),
-                       rows=Count('pk'),known_quantity=Count('quantity'),
-                       known_amount=Count(amount),total_amount=Sum(amount))
-    stats['quantity']=stats.pop('total_quantity') if stats['known_quantity']==stats['rows'] else None
-    if stats['known_amount']!=stats['rows']:stats['total_amount']=None
-    return stats
+    def test_visible_history_keeps_all_imports_and_marks_current_by_data_date(self):
+        current = self.batch('pp2', date(2026, 12, 3), 'current')
+        older = self.batch('pp2', date(2026, 11, 30), 'older-uploaded-later')
+        kaspi = self.batch('stock')
+        sales=self.batch('sales')
+        self.row(current, 'new', 2)
+        self.row(older, 'old', 5)
+        self.row(kaspi, 'new', 2)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse('inventory:updates'))
+        self.assertContains(response, 'История загрузок')
+        self.assertContains(response, 'id="upload-history"')
+        self.assertNotIn('<details', response.content.decode().split('id="upload-history"', 1)[1].split('</section>', 1)[0])
+        history = list(response.context['history_page'])
+        self.assertEqual([b['pk'] for b in history], [sales.pk, kaspi.pk, older.pk, current.pk])
+        self.assertEqual([b['rows'] for b in history], [0, 1, 1, 1])
+        self.assertEqual([b['current'] for b in history], [True, True, False, True])
+        self.assertNotIn('"original_data"', ' '.join(q['sql'] for q in queries))
+        self.assertContains(response, reverse('inventory:batch_file', args=[older.pk]))
 
+    def test_history_pages_keep_result_filters_and_do_not_load_archives(self):
+        for n in range(7):
+            self.batch('pp2', digest=f'history-{n}')
+        params = {'analyze': '1', 'status': 'missing_kaspi', 'q': 'test', 'sort': '-rapida', 'history_page': '2'}
+        response = self.client.get(reverse('inventory:updates'), params)
+        page = response.context['history_page']
+        self.assertEqual(page.paginator.count, 7)
+        self.assertEqual(len(page), 2)
+        qs = response.context['history_querystring']
+        for value in ('analyze=1', 'status=missing_kaspi', 'q=test', 'sort=-rapida'):
+            self.assertIn(value, qs)
+        self.assertNotIn('history_page', qs)
+        response = self.client.get(reverse('inventory:updates'), {'history_page': 'bad'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['history_page'].number, 1)
 
-def file_review(kind,raw):
-    rows=parse_file(raw,kind)
-    out={'kind':kind,'label':LABELS[kind],'count':len(rows),'rows':rows[:8], 'metrics':review_metrics(kind,rows)}
-    if kind=='sales':
-        known=set(KaspiOperation.objects.filter(fingerprint__in=[r['fingerprint'] for r in rows]).values_list('fingerprint',flat=True))
-        out.update(new=sum(r['fingerprint'] not in known for r in rows),unchanged=sum(r['fingerprint'] in known for r in rows),changed=0,removed=0,conflicts=[])
-        return out
-    latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first()
-    old={s.sku:s for s in StockSnapshot.objects.filter(batch=latest)} if latest else {}
-    out.update(new=sum(r['sku'] not in old for r in rows),unchanged=0,changed=0,removed=len(set(old)-{r['sku'] for r in rows}),conflicts=[])
-    for r in rows:
-        prior=old.get(r['sku'])
-        if prior:
-            same=(prior.quantity,prior.name,prior.brand,prior.price)==(r['quantity'],r['name'],r['brand'],r['price'])
-            out['unchanged' if same else 'changed']+=1
-    if kind in ['pp1','pp2']:
-        warehouse='PP1' if kind=='pp1' else 'PP2'
-        aliases={a.code:a for a in ItemAlias.objects.filter(source='pp1' if kind=='pp1' else 'rapida')}
-        articles={}
-        for item in Item.objects.all():articles.setdefault(item.article,[]).append(item.pk)
-        balances={r['document__item_id']:r['total'] for r in StockEntry.objects.filter(warehouse=warehouse).values('document__item_id').annotate(total=Sum('quantity'))}
-        conflicts=[];unmapped=0
-        for r in rows:
-            alias=aliases.get(r['sku']);ids=[alias.item_id] if alias else articles.get(r['sku'],[])
-            if len(ids)!=1:unmapped+=1;continue
-            qty=r['quantity']*(alias.multiplier if alias else 1) if r['quantity'] is not None else None
-            if ids[0] in balances and qty!=balances[ids[0]]:conflicts.append({'sku':r['sku'],'file':qty,'ledger':balances[ids[0]]})
-        out.update(conflicts=conflicts[:20],conflict_count=len(conflicts),unmapped=unmapped)
-    return out
+    def test_upload_is_immediately_visible_and_repeat_reports_existing_file(self):
+        from io import BytesIO
+        from openpyxl import Workbook
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        book = Workbook()
+        book.active.append(['Продукт', 'Кол-во'])
+        book.active.append(['S3010140903', 6])
+        raw = BytesIO()
+        book.save(raw)
+        url = reverse('inventory:updates')
+        for attempt in range(2):
+            response = self.client.post(url, {'action': 'quick', 'pp2_date': '2026-12-03',
+                'pp2_file': SimpleUploadedFile('rapida_today.xlsx', raw.getvalue())}, follow=True)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'rapida_today.xlsx')
+            self.assertEqual(response.context['history_page'].paginator.count, 1)
+            self.assertEqual(response.context['history_page'][0]['rows'], 1)
+            self.assertContains(response, 'уже загружен, без дублей' if attempt else 'сохранено 1 строк')
+        self.assertEqual(StockSnapshot.objects.count(), 1)
+        self.assertEqual(StockEntry.objects.count(), 0)
 
-
-def parse_error(exc):
-    return isinstance(exc,(ValueError,ArithmeticError,KeyError,IndexError)) or exc.__class__.__module__.startswith(('zipfile','openpyxl','xml'))
-
-
-@never_cache
-@accounting_access
-@require_http_methods(['GET','POST'])
-def updates(request):
-    from procurement.staff_access import allowed
-    can_sales=allowed(request.user,'money')
-    can_set_baseline=can_sales and allowed(request.user,'reconciliation','change')
-    baseline_post=request.method=='POST' and request.POST.get('action')=='baseline'
-    form=UpdateForm(None if baseline_post else request.POST or None,request.FILES or None)
-    baseline_form=BaselineForm(request.POST if baseline_post else None) if can_sales else None
-    if baseline_post:
-        if not can_set_baseline:
-            from django.http import HttpResponseForbidden
-            return HttpResponseForbidden('Нет права фиксировать контрольную точку.')
-        if baseline_form.is_valid():
-            try:
-                point=create_baseline(user=request.user,**baseline_form.cleaned_data)
-            except ValueError as exc:baseline_form.add_error(None,str(exc))
-            else:
-                messages.success(request,f'Контрольная точка №{point.pk} на {point.as_of:%d.%m.%Y} сохранена. Складские остатки не изменены.')
-                return redirect(reverse('inventory:updates')+'?analyze=1')
-    preview=None;reviews=[];expired=False
-    token=request.POST.get('preview_id') or request.GET.get('preview')
-    if token:
-        try:preview=get_object_or_404(ImportPreview,user=request.user,pk=token)
-        except (ValueError,ValidationError):raise Http404
-        expired=preview.created_at<timezone.now()-timedelta(hours=1) and not preview.committed_at
-    if request.method=='POST' and request.POST.get('action')=='confirm' and preview and not expired:
-        with transaction.atomic():
-            preview=ImportPreview.objects.select_for_update().get(pk=preview.pk,user=request.user)
-            if not preview.committed_at:
-                files=list(preview.files.all())
-                # Validate the entire selection again before any imports are committed.
-                for f in files:parse_file(bytes(f.data),f.kind)
-                for f in files:
-                    batch,count=import_file(bytes(f.data),f.kind,f.filename,f.as_of,request.user)
-                    f.result=f'Загрузка №{batch.pk}: новых строк {count}.' if count else f'Файл уже загружен. Новых строк нет (загрузка №{batch.pk}).'
-                    f.data=b'';f.save(update_fields=['result','data'])
-                preview.committed_at=timezone.now();preview.save(update_fields=['committed_at'])
-                messages.success(request,'Выбранные файлы загружены. Складские движения и банковские выплаты автоматически не создавались.')
-            else:messages.info(request,'Эта загрузка уже сохранена. Повторных строк не добавлено.')
-        return redirect(reverse('inventory:updates')+'?preview='+str(preview.pk))
-    # One click: validate all chosen files before committing any source.
-    if request.method=='POST' and request.POST.get('action')=='quick' and form.is_valid():
-        selected=[]
-        for kind,_,_ in SOURCES:
-            uploaded=form.cleaned_data.get(kind+'_file')
-            if uploaded is None:continue
-            raw=uploaded.read()
-            try:
-                parse_file(raw,kind)
-            except Exception as exc:
-                if not parse_error(exc):raise
-                form.add_error(kind+'_file',f'Файл не принят: {exc}')
-                continue
-            selected.append((kind,uploaded.name,form.cleaned_data[kind+'_date'],raw))
-        if not form.errors and selected:
-            with transaction.atomic():
-                totals=[]
-                for kind,name,as_of,raw in selected:
-                    batch,count=import_file(raw,kind,name,as_of,request.user)
-                    result=f'сохранено {count} строк' if count else 'уже загружен, без дублей'
-                    totals.append(f'{LABELS[kind]} — {batch.filename} (№{batch.pk}): {result}')
-            messages.success(request,'Проверено и сохранено. '+', '.join(totals)+'. Повторные файлы не дублируются.')
-            return redirect('inventory:updates')
-    if request.method=='POST' and request.POST.get('action')=='preview' and form.is_valid():
-        selected=[]
-        for kind,_,_ in SOURCES:
-            uploaded=form.cleaned_data.get(kind+'_file')
-            if not uploaded:continue
-            raw=uploaded.read()
-            try:review=file_review(kind,raw)
-            except Exception as exc:
-                if not parse_error(exc):raise
-                form.add_error(kind+'_file',f'Файл не принят: {exc}');continue
-            selected.append((kind,uploaded.name,form.cleaned_data[kind+'_date'],raw))
-        if not form.errors:
-            with transaction.atomic():
-                ImportPreview.objects.filter(created_at__lt=timezone.now()-timedelta(days=1)).delete()
-                preview=ImportPreview.objects.create(user=request.user)
-                for kind,name,as_of,raw in selected:PreviewFile.objects.create(preview=preview,kind=kind,filename=name[:255],as_of=as_of,data=raw)
-            return redirect(reverse('inventory:updates')+'?preview='+str(preview.pk))
-    if preview and not expired:
-        for f in preview.files.all():
-            review={'kind':f.kind,'label':LABELS[f.kind]} if preview.committed_at else file_review(f.kind,bytes(f.data))
-            review.update(filename=f.filename,as_of=f.as_of,result=f.result)
-            latest=ImportBatch.objects.defer('original_data').filter(kind=f.kind).order_by('-as_of','-pk').first()
-            review['older']=bool(latest and latest.as_of>f.as_of)
-            if preview.committed_at:review['metrics']=batch_metrics(f.kind,ImportBatch.objects.defer('original_data').filter(kind=f.kind,digest=__import__('hashlib').sha256(bytes(f.data)).hexdigest()).first()) if f.data else batch_metrics(f.kind,latest)
-            reviews.append(review)
-    sales_mode=can_sales
-    blocks=[]
-    for kind,label,hint in SOURCES:
-        if kind=='pp1' or (kind=='sales' and not sales_mode):continue
-        latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first()
-        count=(KaspiOperation.objects.filter(batch=latest).count() if kind=='sales' else StockSnapshot.objects.filter(batch=latest).count()) if latest else 0
-        if latest and latest.source_rows is not None:count=latest.source_rows
-        blocks.append({'kind':kind,'label':label,'hint':hint,'file':form[kind+'_file'],'date':form[kind+'_date'],'latest':latest,'count':count,'focus':request.GET.get('section')==kind,'metrics':batch_metrics(kind,latest)})
-    from .check_workspace import analyze
-    from django.core.paginator import Paginator
-    chosen=request.GET.getlist('source')
-    if not chosen:chosen=['pp2','stock']+(['sales'] if can_sales else [])
-    if not can_sales:chosen=[k for k in chosen if k!='sales']
-    analysis=analyze(chosen) if request.GET.get('analyze')=='1' or request.GET.get('export')=='xlsx' else None
-    baseline=current_baseline() if can_sales else None
-    if analysis and baseline and 'sales' in chosen:add_rollforward(analysis,baseline)
-    from .reconciliation_report import selection, export_xlsx
-    selected,filters=selection(analysis['comparisons'] if analysis else [],request.GET)
-    if request.GET.get('export')=='xlsx':return export_xlsx(selected,analysis,filters)
-    result_page=Paginator(selected,60).get_page(request.GET.get('page')) if analysis else None
-    params=request.GET.copy()
-    for key in ('page','export'):params.pop(key,None)
-    params['analyze']='1'
-    params['q']=filters['q'];params['sort']=filters['sort'];params['status']=filters['status']
-    for option in filters['status_options']:
-        link=params.copy();link['status']=option['value']
-        option['url']='?'+link.urlencode()+'#stock-results'
-    reset=params.copy()
-    for key in ('q','sort','status'):reset.pop(key,None)
-    filters.update(querystring=params.urlencode(),reset_url='?'+reset.urlencode()+'#stock-results',count=len(selected))
-    # Visible, paginated import history. Never fetch archived XLSX bytes here.
-    history_kinds=[b['kind'] for b in blocks]
-    history=ImportBatch.objects.filter(kind__in=history_kinds).values(
-        'pk','kind','filename','as_of','created_at','source_rows','period_start','period_end').order_by('-created_at','-pk')
-    history_page=Paginator(history,5).get_page(request.GET.get('history_page'))
-    history_ids=[b['pk'] for b in history_page]
-    stock_counts=dict(StockSnapshot.objects.filter(batch_id__in=history_ids).values_list(
-        'batch_id').annotate(total=Count('pk')))
-    sales_counts=dict(KaspiOperation.objects.filter(batch_id__in=history_ids).values_list(
-        'batch_id').annotate(total=Count('pk'))) if sales_mode else {}
-    current_ids={b['latest'].pk for b in blocks if b['latest']}
-    for b in history_page:
-        b['label']='Rapida PP2' if b['kind']=='pp2' else 'Kaspi PP2' if b['kind']=='stock' else 'Продажи Kaspi'
-        b['rows']=b['source_rows'] if b['source_rows'] is not None else (sales_counts if b['kind']=='sales' else stock_counts).get(b['pk'],0)
-        b['current']=b['pk'] in current_ids
-    history_params=request.GET.copy()
-    for key in ('history_page','export'):history_params.pop(key,None)
-    return render(request,'inventory/updates.html',{'form':form,'blocks':blocks,'preview':preview,
-        'reviews':reviews,'expired':expired,'analysis':analysis,'result_page':result_page,
-        'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters,
-        'history_page':history_page,'history_querystring':history_params.urlencode(),
-        'baseline':baseline,'baseline_form':baseline_form,'can_set_baseline':can_set_baseline})
-
-
-@never_cache
-@accounting_access
-@require_http_methods(['POST'])
-def delete_original(request, pk):
-    """Delete only stored XLSX bytes; preserve imported rows, snapshots and audit metadata."""
-    batch=get_object_or_404(ImportBatch,pk=pk)
-    if request.POST.get('confirm') != 'delete_original':
-        messages.error(request,'Удаление оригинала не подтверждено.')
-        return redirect('inventory:updates')
-    if batch.original_data:
-        batch.original_data=None
-        batch.save(update_fields=['original_data'])
-        messages.success(request,f'Оригинал файла «{batch.filename}» удалён. Остатки, операции и история загрузки сохранены.')
-    else:
-        messages.info(request,'Оригинал уже удалён или не сохранялся.')
-    return redirect('inventory:updates')
+    def test_history_is_protected_by_existing_accounting_access(self):
+        self.batch('pp2')
+        self.client.logout()
+        response = self.client.get(reverse('inventory:updates'))
+        self.assertEqual(response.status_code, 302)
+        self.assertNotContains(response, 'pp2.xlsx', status_code=302)
