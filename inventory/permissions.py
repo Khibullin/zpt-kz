@@ -6,6 +6,9 @@ from procurement.permissions import workspace_role
 
 
 def can_access_accounting(user):
+    from procurement.staff_access import profile, allowed, ACCOUNTING
+    if not user.is_superuser and profile(user) is not None:
+        return any(allowed(user, section) for section in ACCOUNTING)
     role = workspace_role(user)
     return role == 'admin' or (
         role == 'sales' and user.has_perm('inventory.manage_accounting')

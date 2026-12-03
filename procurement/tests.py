@@ -115,14 +115,18 @@ class WorkspaceTests(TestCase):
         self.assertEqual(self.client.get(self.url('upload')).status_code, 200)
 
     def test_administrator_role_assignment_and_audit(self):
+        from .models import EmployeeAccess
+        employee = EmployeeAccess.objects.create(user=self.outsider, email='outsider@example.com', email_verified=True)
         self.login(self.admin)
         self.assertEqual(self.client.get(self.url('users')).status_code, 200)
-        self.client.post(self.url('users'), {'user_id': self.outsider.pk, 'role': 'sales'})
+        response = self.client.post(self.url('users'), {'employee':employee.pk,'version':0,'enabled':'on','grant':['profitable.view','basket.view','basket.add']})
+        self.assertEqual(response.status_code,302)
         self.assertEqual(Membership.objects.get(user=self.outsider).role, 'sales')
         self.outsider.refresh_from_db()
         self.assertFalse(self.outsider.is_staff)
-        self.assertTrue(Activity.objects.filter(action='role_changed', user=self.admin).exists())
-        self.assertEqual(self.client.post(self.url('users'), {'user_id': self.admin.pk, 'role': 'user'}).status_code, 400)
+        self.assertTrue(Activity.objects.filter(action='employee_access_changed', user=self.admin).exists())
+        own = EmployeeAccess.objects.create(user=self.admin,email='workspace-admin@example.com',email_verified=True,enabled=True,grants={'employees':['view','change']})
+        self.assertEqual(self.client.post(self.url('users'), {'employee':own.pk,'version':0,'grant':[]}).status_code, 400)
 
     def test_basket_is_private_and_post_only(self):
         self.login()
@@ -446,8 +450,11 @@ class WorkspaceTests(TestCase):
         self.assertEqual(Offer.objects.get(article='00099').cost, 450)
 
     def test_business_admin_can_revoke_workspace_access_only(self):
+        from .models import EmployeeAccess
+        employee = EmployeeAccess.objects.create(user=self.user,email='buyer@example.com',email_verified=True,enabled=True,grants={'basket':['view','add']})
         self.login(self.admin)
-        self.client.post(self.url('users'), {'user_id': self.user.pk, 'role': 'disabled'})
+        response = self.client.post(self.url('users'), {'employee':employee.pk,'version':0,'grant':['basket.view']})
+        self.assertEqual(response.status_code,302)
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_active)
         self.assertFalse(Membership.objects.get(user=self.user).active)

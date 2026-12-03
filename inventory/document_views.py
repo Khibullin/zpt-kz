@@ -104,7 +104,9 @@ def items(request):
 @never_cache
 @accounting_access
 def documents(request):
-    rows=StockDocument.objects.select_related('item','created_by').prefetch_related('events__user').order_by('-date','-pk')
+    from procurement.staff_access import permitted_kinds
+    kinds = permitted_kinds(request.user, 'export' if request.GET.get('export') else 'view')
+    rows=StockDocument.objects.filter(kind__in=kinds).select_related('item','created_by').prefetch_related('events__user').order_by('-date','-pk')
     for key in ['kind','status','warehouse']:
         if request.GET.get(key):rows=rows.filter(**{key:request.GET[key]})
     q=request.GET.get('q','').strip()

@@ -50,7 +50,7 @@ class ManagerInvitationTests(TestCase):
         invitation.refresh_from_db()
         self.assertIsNone(invitation.used_at)
         accepted = self.accept(manager, path, role='admin', email='attacker@example.com')
-        self.assertContains(accepted, 'Доступ активирован')
+        self.assertContains(accepted, 'Аккаунт создан')
         user = get_user_model().objects.get(email=invitation.email)
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
@@ -62,9 +62,11 @@ class ManagerInvitationTests(TestCase):
         invitation.refresh_from_db()
         self.assertEqual(invitation.accepted_by, user)
         self.assertIsNotNone(invitation.used_at)
-        logged_in = manager.post(reverse('procurement:login'), {'username': 'NEW.MANAGER@example.com', 'password': 'A-new-unique-password-2026!'})
+        logged_in = manager.post(reverse('office_login'), {'username': 'NEW.MANAGER@example.com', 'password': 'A-new-unique-password-2026!'})
         self.assertRedirects(logged_in, reverse('office_home'))
-        self.assertEqual(manager.get(reverse('procurement:upload')).status_code, 200)
+        self.assertFalse(user.employee_access.enabled)
+        self.assertTrue(user.employee_access.email_verified)
+        self.assertEqual(manager.get(reverse('procurement:upload')).status_code, 403)
         self.assertEqual(manager.get(reverse('procurement:users')).status_code, 403)
         self.assertEqual(manager.get(reverse('procurement:invite_manager')).status_code, 403)
         self.assertNotEqual(manager.get('/admin/').status_code, 200)
@@ -135,4 +137,4 @@ class ManagerInvitationTests(TestCase):
             'new_password1':'A-unique-secure-password-2026!',
             'new_password2':'A-unique-secure-password-2026!'}, secure=True,
             HTTP_ORIGIN='https://testserver')
-        self.assertContains(response, 'Доступ активирован')
+        self.assertContains(response, 'Аккаунт создан')

@@ -17,6 +17,7 @@ from django.views.decorators.http import require_http_methods, require_GET
 
 from .models import Activity, ManagerInvitation, Membership, Preferences
 from .permissions import workspace_role
+from .staff_access import allowed
 
 
 def digest(token):
@@ -49,7 +50,7 @@ def private_response(request, **context):
 def invite_manager(request):
     if not request.user.is_authenticated:
         return redirect(reverse('procurement:login') + '?next=' + request.path)
-    if workspace_role(request.user) != Membership.Role.ADMIN:
+    if not allowed(request.user, 'employees', 'add'):
         return render(request, 'procurement/access_denied.html', status=403)
     form = InvitationForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -71,7 +72,7 @@ def invite_manager(request):
 def usable(invitation):
     return (invitation is not None and invitation.used_at is None
             and invitation.expires_at > timezone.now()
-            and workspace_role(invitation.created_by) == Membership.Role.ADMIN)
+            and allowed(invitation.created_by, 'employees', 'add'))
 
 
 @never_cache
@@ -97,7 +98,8 @@ def activate_invitation(request):
     if not usable(invitation) or account_exists(invitation.email):
         return private_response(request, invalid=True)
     user = get_user_model()(username=invitation.email, email=invitation.email)
-    form = SetPasswordForm(user, request.POST or None)
+    from core.office_accounts import OfficeSetPasswordForm
+    form = OfficeSetPasswordForm(user, request.POST or None)
     if request.method == 'POST' and form.is_valid():
         try:
             with transaction.atomic():
@@ -109,7 +111,9 @@ def activate_invitation(request):
                 user.is_staff = False
                 user.is_superuser = False
                 user.save(force_insert=True)
-                Membership.objects.create(user=user, role=Membership.Role.SALES)
+                Membership.objects.create(user=user, role=Membership.Role.SALES, active=False)
+                from .models import EmployeeAccess
+                EmployeeAccess.objects.create(user=user, email=user.email, email_verified=True)
                 source = Preferences.objects.filter(user=invitation.created_by).first()
                 Preferences.objects.create(user=user, commission=source.commission if source else None,
                     expenses=source.expenses if source else None)

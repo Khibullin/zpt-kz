@@ -6,6 +6,9 @@ from procurement.permissions import workspace_role
 
 
 def can_manage_repricing(user):
+    from procurement.staff_access import profile, allowed
+    if not user.is_superuser and profile(user) is not None:
+        return allowed(user, 'repricing')
     return bool(user.is_authenticated and user.is_active and (
         user.is_staff or (workspace_role(user)=='sales' and user.has_perm('repricer.manage_repricing'))
     ))

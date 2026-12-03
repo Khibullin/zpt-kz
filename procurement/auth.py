@@ -11,9 +11,15 @@ class WorkspaceAuthenticationForm(AuthenticationForm):
         super().__init__(*args, **kwargs)
         self.fields['username'].label = 'Логин или email'
 
+    def clean(self):
+        from core.office_accounts import throttled
+        if self.is_bound and self.request and throttled(self.request, 'login', self.data.get('username',''), limit=15):
+            raise ValidationError('Слишком много попыток входа. Повторите через 15 минут.')
+        return super().clean()
+
     def clean_username(self):
-        value = self.cleaned_data['username'].strip()
-        return value.lower() if '@' in value else value
+        from core.office_accounts import login_identifier
+        return login_identifier(self.cleaned_data['username'])
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)

@@ -45,7 +45,8 @@ class JournalFilter(forms.Form):
 
 
 def filtered_bundles(request, kind=None):
-    rows = GoodsDocument.objects.select_related('purchase_order__supplier').prefetch_related('lines__item', Prefetch('attachments',queryset=DocumentAttachment.objects.defer('data'))).order_by('-date', '-pk')
+    from procurement.staff_access import permitted_kinds
+    rows = GoodsDocument.objects.filter(kind__in=permitted_kinds(request.user, 'export' if request.GET.get('export') else 'view')).select_related('purchase_order__supplier').prefetch_related('lines__item', Prefetch('attachments',queryset=DocumentAttachment.objects.defer('data'))).order_by('-date', '-pk')
     if kind=='receipt':
         rows=rows.filter(kind__in=['receipt','transfer'])
     elif kind:
@@ -526,10 +527,12 @@ def search(request):
     items=Item.objects.none();documents=GoodsDocument.objects.none();orders=PurchaseOrder.objects.none()
     if q:
         items=Item.objects.filter(Q(article__icontains=q)|Q(name__icontains=q)|Q(code__icontains=q)|Q(aliases__code__icontains=q)).distinct()[:100]
-        documents=GoodsDocument.objects.filter(Q(number__icontains=q)|Q(counterparty__icontains=q)|Q(note__icontains=q)|Q(source_lines__icontains=q)).order_by('-date')[:100]
+        from procurement.staff_access import permitted_kinds, allowed, profile
+        documents=GoodsDocument.objects.filter(kind__in=permitted_kinds(request.user)).filter(Q(number__icontains=q)|Q(counterparty__icontains=q)|Q(note__icontains=q)|Q(source_lines__icontains=q)).order_by('-date')[:100]
         orders=PurchaseOrder.objects.filter(user=request.user).filter(Q(supplier__name__icontains=q)|Q(title__icontains=q)|Q(waybill_number__icontains=q))
         number=q.upper().replace('ЗК-','')
         if number.isdigit():orders=PurchaseOrder.objects.filter(user=request.user).filter(Q(pk=int(number))|Q(supplier_order_number__icontains=q))
+        if profile(request.user) is not None and not allowed(request.user,'purchases'): orders=PurchaseOrder.objects.none()
         orders=orders[:100]
     return render(request,'inventory/search.html',{'q':q,'items':items,'documents':documents,'orders':orders})
 

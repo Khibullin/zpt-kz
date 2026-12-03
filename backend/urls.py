@@ -1,3 +1,5 @@
+from core import office_accounts
+from django.views.generic import TemplateView
 from service_requests.filter_views import request_filters as service_request_filters, personal_request as service_personal_request
 from core.office_views import office_home, OfficeLoginView
 from core.minimal_public import public_home, public_robots, public_sitemap
@@ -57,6 +59,15 @@ urlpatterns = [
     path('', public_home, name='home'),
     path('robots.txt', public_robots, name='minimal_robots'),
     path('sitemap.xml', public_sitemap, name='minimal_sitemap'),
+    path('office/register/', office_accounts.register, name='office_register'),
+    path('office/verify/<str:token>/', office_accounts.verify_email, name='office_verify_email'),
+    path('office/verify-email/', office_accounts.resend_verification, name='office_resend_verification'),
+    path('office/password/reset/', office_accounts.OfficePasswordResetView.as_view(), name='office_password_reset'),
+    path('office/password/reset/sent/', TemplateView.as_view(template_name='office/account_form.html', extra_context={'title':'Проверьте почту','notice':'Если аккаунт существует и имеет доступ к кабинету, письмо со ссылкой отправлено.'}), name='office_password_reset_done'),
+    path('office/password/reset/<uidb64>/<token>/', office_accounts.OfficePasswordResetConfirmView.as_view(), name='office_password_reset_confirm'),
+    path('office/password/reset/complete/', TemplateView.as_view(template_name='office/account_form.html', extra_context={'title':'Пароль изменён','notice':'Войдите с новым паролем.'}), name='office_password_reset_complete'),
+    path('office/password/change/', office_accounts.OfficePasswordChangeView.as_view(), name='office_password_change'),
+    path('office/password/changed/', TemplateView.as_view(template_name='office/account_form.html', extra_context={'title':'Пароль изменён','notice':'Новый пароль сохранён.'}), name='office_password_change_done'),
     path('office/', office_home, name='office_home'),
     path('office/login/', OfficeLoginView.as_view(), name='office_login'),
     path('office/logout/', LogoutView.as_view(next_page='/office/login/'), name='office_logout'),
