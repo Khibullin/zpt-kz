@@ -52,7 +52,7 @@ def navigation_access(request):
             else: visible = role is not None
         if visible:
             url = reverse(name) + ('?supplier=&mode=best' if section == 'profitable' else '')
-            links.append({'label':label,'url':url,'current':bool(match and match.view_name==name)})
+            links.append({'section':section,'label':label,'url':url,'current':bool(match and getattr(match, 'view_name', '')==name)})
     return {'office_links':links, 'can_access_procurement': role is not None,
             'can_access_accounting': accounting,
             'agparts_role': role,

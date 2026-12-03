@@ -29,5 +29,5 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python manage.py check --settings=backend.settings_ui_ci
       - run: python manage.py makemigrations --check --dry-run --settings=backend.settings_ui_ci
-      - run: python manage.py test procurement.test_employee_access procurement.test_invitations inventory.test_manager_access inventory.test_shared_manager repricer.tests.test_dashboard inventory.test_stock_reconciliation inventory.test_workspace --settings=backend.settings_ui_ci --noinput
+      - run: python manage.py test procurement.test_employee_access procurement.test_navigation_basket procurement.tests.WorkspaceTests.test_administrator_role_assignment_and_audit procurement.tests.WorkspaceTests.test_business_admin_can_revoke_workspace_access_only procurement.tests.WorkspaceTests.test_catalog_and_compact_card_expose_inline_selection procurement.test_purchase_list.PurchaseListTests.test_list_navigation_editable_quantities_and_no_duplicate_top_link procurement.test_invitations inventory.test_manager_access inventory.test_shared_manager repricer.tests.test_dashboard inventory.test_stock_reconciliation inventory.test_workspace --settings=backend.settings_ui_ci --noinput
       - run: node --test tests-js/office-permissions.test.cjs

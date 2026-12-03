@@ -46,10 +46,11 @@ def allowed(user, section, action='view'):
                     'view' in employee.grants.get(section, []) and
                     action in employee.grants.get(section, []))
     # Compatibility for existing non-employee staff. New employees never gain staff.
+    from .permissions import workspace_role
+    legacy_admin = workspace_role(user) == 'admin'
     if section == 'employees':
-        from .permissions import workspace_role
-        return workspace_role(user) == 'admin'
-    return bool(user.is_staff)
+        return legacy_admin
+    return bool(legacy_admin or user.is_staff)
 
 
 def requirements(request, kwargs):

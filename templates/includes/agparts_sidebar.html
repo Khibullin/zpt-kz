@@ -1,6 +1,6 @@
 <aside class="agparts-sidebar" aria-label="ZPT.KZ — служебное меню">
 <a class="agparts-logo logo inventory-sidebar-logo" href="{% url 'office_home' %}">ZPT<span>.KZ</span><small>Служебный кабинет · AG Parts</small></a>
-{% for link in office_links %}<a href="{{ link.url }}" {% if link.current %}aria-current="page"{% endif %}>{{ link.label }}</a>{% endfor %}
+{% for link in office_links %}<a href="{{ link.url }}" {% if link.current %}aria-current="page"{% endif %}>{{ link.label }}{% if link.section == 'basket' and agparts_basket_count != None %} · <span data-basket-count>{{ agparts_basket_count }}</span>{% endif %}</a>{% endfor %}
 <div class="agparts-role">{{ request.user.get_full_name|default:request.user.username }}<br>{{ request.user.email }}</div>
 <a href="{% url 'office_password_change' %}">Сменить пароль</a>
 {% if request.user.is_authenticated %}<form method="post" action="{% url 'office_logout' %}">{% csrf_token %}<button type="submit">Выйти</button></form>{% endif %}

@@ -24,7 +24,7 @@ class EmployeeForm(forms.Form):
 def employees(request):
     if not allowed(request.user, 'employees'):
         return render(request, 'office/access_denied.html', status=403)
-    accounts = EmployeeAccess.objects.select_related('user').order_by('user__first_name', 'user__last_name', 'email')
+    accounts = EmployeeAccess.objects.select_related('user').order_by('-enabled', '-email_verified', 'user__first_name', 'user__last_name', 'email')
     selected = request.POST.get('employee') if request.method == 'POST' else request.GET.get('employee')
     employee = get_object_or_404(accounts, pk=selected) if str(selected or '').isdigit() else accounts.first()
     form = None
