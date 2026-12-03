@@ -7,11 +7,16 @@ body.office-inventory #stock-desk p{margin:6px 0;line-height:1.4}
 body.office-inventory #stock-desk .panel{padding:12px;margin:0 0 12px;overflow:visible}
 body.office-inventory #stock-desk .check-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 body.office-inventory #stock-desk .check-small,body.office-inventory #stock-desk small{font-size:14px;color:#52657a}
-body.office-inventory #stock-desk .check-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.office-inventory #stock-desk .check-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 body.office-inventory #stock-desk .check-source{padding:10px;border:1px solid #d6dfe7;border-radius:8px;background:white;min-width:0}
 body.office-inventory #stock-desk .check-source h2{font-size:17px;margin-bottom:4px}
 body.office-inventory #stock-desk .check-current{font-size:14px;overflow-wrap:anywhere;margin-bottom:6px}
 body.office-inventory #stock-desk .check-fields{display:grid;grid-template-columns:155px minmax(0,1fr) auto;gap:8px;align-items:end}
+body.office-inventory #stock-desk .check-source .check-fields{grid-template-columns:145px auto}
+body.office-inventory #stock-desk .check-source .check-file-field{grid-column:1/-1;grid-row:2}
+body.office-inventory #stock-desk .check-source .clear-file{grid-column:2;grid-row:1}
+body.office-inventory #stock-desk .baseline-fields{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+body.office-inventory #stock-desk .baseline-fields label{display:flex;flex-direction:column;gap:3px;max-width:100%}
 body.office-inventory #stock-desk label{font-size:14px;line-height:1.3}
 body.office-inventory #stock-desk .check-fields label,body.office-inventory #stock-desk .check-filters label{display:flex;flex-direction:column;gap:3px;min-width:0}
 body.office-inventory #stock-desk input:not([type=checkbox]):not([type=hidden]),body.office-inventory #stock-desk select{min-height:34px;padding:5px 8px;font-size:16px;width:100%;border:1px solid #c4cfd8;border-radius:5px}
@@ -43,8 +48,8 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 @media(max-width:600px){body.office-inventory #stock-desk .check-fields{grid-template-columns:1fr auto}body.office-inventory #stock-desk .check-fields .check-file-field{grid-column:1/-1;grid-row:2}body.office-inventory #stock-desk .check-fields .clear-file{grid-column:2;grid-row:1}body.office-inventory #stock-desk .check-filters label{flex:1 1 170px}}
 </style>
 <div id="stock-desk">
-<div class="check-header"><h1>Сверка остатков</h1><a class="check-small" href="{% url 'inventory:updates' %}{% if not sales_mode %}?section=sales{% endif %}">{% if sales_mode %}Вернуться к сверке двух складов{% else %}Дополнительно: отчёт продаж Kaspi{% endif %}</a></div>
-<p class="check-small">Rapida PP2 ↔ Kaspi PP2. Для сверки используйте файлы на одну дату.</p>
+<div class="check-header"><h1>Сверка остатков</h1></div>
+<p class="check-small">Rapida PP2 ↔ Kaspi PP2{% if sales_mode %} и отчёт продаж{% endif %}. Для сверки используйте файлы на одну дату.</p>
 <form method="post" enctype="multipart/form-data" action="{% url 'inventory:updates' %}">
 {% csrf_token %}{{ form.non_field_errors }}
 <div class="check-layout">
@@ -67,9 +72,9 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 <section class="panel" id="upload-history" aria-labelledby="upload-history-heading">
 <div class="check-header"><h2 id="upload-history-heading">История загрузок</h2><span class="check-small">Всего файлов: {{ history_page.paginator.count }}</span></div>
 <div class="tablewrap"><table class="check-history">
-<thead><tr><th>Источник</th><th>Файл</th><th>Дата данных</th><th>Загружено</th><th>Строк</th><th>Результат</th></tr></thead>
-<tbody>{% for b in history_page %}<tr><td>{{ b.label }}</td><td class="check-file"><a href="{% url 'inventory:batch_file' b.pk %}">{{ b.filename }}</a></td><td class="check-date">{{ b.as_of|date:'d.m.Y' }}</td><td class="check-date">{{ b.created_at|date:'d.m.Y H:i' }}</td><td>{{ b.rows }}</td><td>Сохранено{% if b.current %} · текущий файл{% endif %}</td></tr>
-{% empty %}<tr><td colspan="6">Файлы ещё не загружены. Выберите XLSX и нажмите «Проверить и сохранить».</td></tr>{% endfor %}</tbody>
+<thead><tr><th>Источник</th><th>Файл</th><th>Дата данных</th><th>Период продаж</th><th>Загружено</th><th>Строк</th><th>Результат</th></tr></thead>
+<tbody>{% for b in history_page %}<tr><td>{{ b.label }}</td><td class="check-file"><a href="{% url 'inventory:batch_file' b.pk %}">{{ b.filename }}</a></td><td class="check-date">{{ b.as_of|date:'d.m.Y' }}</td><td>{% if b.period_start %}{{ b.period_start|date:'d.m.Y' }} — {{ b.period_end|date:'d.m.Y' }}{% else %}—{% endif %}</td><td class="check-date">{{ b.created_at|date:'d.m.Y H:i' }}</td><td>{{ b.rows }}</td><td>Сохранено{% if b.current %} · текущий файл{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7">Файлы ещё не загружены. Выберите XLSX и нажмите «Проверить и сохранить».</td></tr>{% endfor %}</tbody>
 </table></div>
 {% if history_page.paginator.num_pages > 1 %}<nav class="check-pagination" aria-label="Страницы истории загрузок">
 {% if history_page.has_previous %}<a href="?{% if history_querystring %}{{ history_querystring }}&amp;{% endif %}history_page={{ history_page.previous_page_number }}#upload-history">Предыдущие</a>{% endif %}
@@ -77,12 +82,25 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 {% if history_page.has_next %}<a href="?{% if history_querystring %}{{ history_querystring }}&amp;{% endif %}history_page={{ history_page.next_page_number }}#upload-history">Следующие</a>{% endif %}
 </nav>{% endif %}
 </section>
+{% if baseline_form %}
+<section class="panel" id="reconciliation-baseline">
+<h2>Контрольная точка{% if baseline %} №{{ baseline.pk }} на {{ baseline.as_of|date:'d.m.Y' }}{% endif %}</h2>
+{% if baseline %}<p class="check-small">Основа: {{ baseline.rapida_batch.filename }} · Kaspi: {{ baseline.kaspi_batch.filename }} · продажи: {{ baseline.sales_batch.filename }}. Исходные файлы точки зафиксированы.</p>
+{% if not baseline.kaspi_confirmed %}<p class="check-small">Обновление остатков в Kaspi пока не подтверждено свежим ACTIVE. После загрузки файла в Kaspi скачайте новый ACTIVE, загрузите его сюда и зафиксируйте новую точку с подтверждением.</p>{% endif %}
+{% else %}<p class="check-small">Выберите три сохранённых файла на одну дату. Основой расчёта станет остаток Rapida; продажи из выбранного отчёта повторно не вычитаются.</p>{% endif %}
+{% if can_set_baseline %}<details {% if baseline_form.errors %}open{% endif %}><summary>{% if baseline %}Зафиксировать новую точку{% else %}Зафиксировать контрольную точку{% endif %}</summary>
+<form method="post" action="{% url 'inventory:updates' %}">{% csrf_token %}{{ baseline_form.non_field_errors }}
+<div class="baseline-fields">{% for field in baseline_form %}{% if field.name != 'kaspi_confirmed' %}<label>{{ field.label }} {{ field }}{{ field.errors }}</label>{% endif %}{% endfor %}</div>
+<p><label>{{ baseline_form.kaspi_confirmed }} {{ baseline_form.kaspi_confirmed.label }}</label></p>
+<button name="action" value="baseline" type="submit">Зафиксировать точку</button>
+</form></details>{% endif %}
+</section>{% endif %}
 <section class="panel">
 <form method="get" action="{% url 'inventory:updates' %}" class="check-run">
 <input type="hidden" name="analyze" value="1">
 <label><input type="checkbox" name="source" value="pp2" {% if 'pp2' in selected_sources %}checked{% endif %}> Rapida PP2</label>
 <label><input type="checkbox" name="source" value="stock" {% if 'stock' in selected_sources %}checked{% endif %}> Kaspi PP2</label>
-{% if sales_mode %}<input type="hidden" name="section" value="sales"><label><input type="checkbox" name="source" value="sales" {% if 'sales' in selected_sources %}checked{% endif %}> Продажи Kaspi (справочно)</label>{% endif %}
+{% if sales_mode %}<label><input type="checkbox" name="source" value="sales" {% if 'sales' in selected_sources %}checked{% endif %}> Продажи Kaspi</label>{% endif %}
 <button type="submit">Провести сверку</button>
 </form>
 </section>
@@ -106,6 +124,7 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 </section>
 <section class="panel" id="stock-results">
 <h2>Результаты сверки остатков</h2>
+{% if analysis.rollforward %}<p class="check-small">Движения от {{ baseline.as_of|date:'d.m.Y' }} по {{ analysis.rollforward.through|date:'d.m.Y' }}. В исходном отчёте {{ analysis.rollforward.baseline_events }} товарных событий; новых после точки: {{ analysis.rollforward.new_events }}. Без сопоставления: {{ analysis.rollforward.unmatched_sales }} событий продаж и {{ analysis.rollforward.unmapped_moves }} складских записей.</p>{% endif %}
 <details class="check-rules"><summary>Правила сопоставления</summary><p>Подтверждённые связи, коды и полный артикул в названии Kaspi. Несколько карточек одного артикула требуют проверки; их остатки не суммируются. Нет строки в файле — не подтверждение нулевого остатка. Предварительные связи доступны в фильтре «Требуют сопоставления».</p></details>
 <nav class="check-actions check-tabs" aria-label="Фильтры сверки">
 {% for option in result_filters.status_options %}<a class="button secondary" href="{{ option.url }}" {% if result_filters.status == option.value %}aria-current="page"{% endif %}>{{ option.label }} · {{ option.count }}</a>{% endfor %}
@@ -120,9 +139,9 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 </form>
 <p class="check-small">Найдено: <strong>{{ result_filters.count }}</strong>. Excel — вся выборка.</p>
 <div class="tablewrap check-results">
-<table><thead><tr><th>Код Rapida</th><th>SKU Kaspi</th><th>Наименование Rapida</th><th>Наименование Kaspi</th><th>Бренд</th><th>Rapida, шт.</th><th>Kaspi, шт.</th><th>Разница</th><th>Причина</th></tr></thead><tbody>
-{% for row in result_page %}<tr><td>{{ row.rapida_code|default:'—' }}</td><td>{{ row.kaspi_code|default:'—' }}</td><td>{{ row.rapida_name }}</td><td>{{ row.kaspi_name }}</td><td>{{ row.brand }}</td><td>{{ row.rapida|default_if_none:'—' }}</td><td>{{ row.kaspi|default_if_none:'—' }}</td><td>{{ row.difference|default_if_none:'—' }}</td><td>{{ row.reason }}</td></tr>
-{% empty %}<tr><td colspan="9">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}</tbody>
+<table><thead><tr><th>Код Rapida</th><th>SKU Kaspi</th><th>Наименование Rapida</th><th>Наименование Kaspi</th><th>Бренд</th>{% if analysis.rollforward %}<th>Начальный</th><th>Приходы / перемещения +</th><th>Выбытия / перемещения −</th><th>Новые продажи</th><th>Расчётный</th>{% endif %}<th>Rapida, шт.</th><th>Kaspi, шт.</th><th>Разница</th>{% if analysis.rollforward %}<th>Rapida − расчёт</th><th>Kaspi − расчёт</th>{% endif %}<th>Причина</th></tr></thead><tbody>
+{% for row in result_page %}<tr><td>{{ row.rapida_code|default:row.article|default:'—' }}</td><td>{{ row.kaspi_code|default:'—' }}</td><td>{{ row.rapida_name }}</td><td>{{ row.kaspi_name }}</td><td>{{ row.brand }}</td>{% if analysis.rollforward %}<td>{{ row.opening|default_if_none:'—' }}</td><td>{{ row.incoming|default_if_none:'—' }}</td><td>{{ row.outgoing|default_if_none:'—' }}</td><td>{{ row.sales_since|default_if_none:'—' }}</td><td>{{ row.expected|default_if_none:'—' }}</td>{% endif %}<td>{{ row.rapida|default_if_none:'—' }}</td><td>{{ row.kaspi|default_if_none:'—' }}</td><td>{{ row.difference|default_if_none:'—' }}</td>{% if analysis.rollforward %}<td>{{ row.delta_rapida|default_if_none:'—' }}</td><td>{{ row.delta_kaspi|default_if_none:'—' }}</td>{% endif %}<td>{{ row.reason }}{% if row.movement_note %}<br><small>{{ row.movement_note }}</small>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="16">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}</tbody>
 </table></div>
 <nav class="check-pagination" aria-label="Страницы результатов"><span>Страница {{ result_page.number }} из {{ result_page.paginator.num_pages }}</span>{% if result_page.has_previous %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.previous_page_number }}#stock-results">Назад</a>{% endif %}{% if result_page.has_next %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.next_page_number }}#stock-results">Далее</a>{% endif %}</nav>
 </section>

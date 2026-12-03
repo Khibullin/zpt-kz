@@ -145,6 +145,8 @@ def requirements(request, kwargs):
             kind = ImportBatch.objects.filter(pk=kwargs.get('pk')).values_list('kind',flat=True).first()
             section = 'money' if kind == 'sales' else 'reconciliation'
         if name == 'updates':
+            if request.method == 'POST' and request.POST.get('action') == 'baseline':
+                extra.append(('money','view'))
             is_sales = request.GET.get('section') == 'sales' or 'sales' in request.GET.getlist('source')
             if is_sales or 'sales_file' in request.FILES: extra.append(('money','view'))
             if request.method == 'POST':

@@ -147,11 +147,16 @@ def parse_file(raw, kind):
 @transaction.atomic
 def import_file(raw, kind, filename, as_of, user):
     parsed = parse_file(raw, kind)
-    batch, created = ImportBatch.objects.get_or_create(kind=kind, digest=hashlib.sha256(raw).hexdigest(), defaults=dict(filename=filename[:255], as_of=as_of, created_by=user, original_data=raw))
+    dates=[r['occurred_on'] for r in parsed if r.get('occurred_on')]
+    metadata=dict(source_rows=len(parsed),period_start=min(dates) if dates else None,period_end=max(dates) if dates else None)
+    batch, created = ImportBatch.objects.get_or_create(kind=kind, digest=hashlib.sha256(raw).hexdigest(), defaults=dict(filename=filename[:255], as_of=as_of, created_by=user, original_data=raw, **metadata))
     if not created:
         if not batch.original_data:
             batch.original_data=raw
             batch.save(update_fields=['original_data'])
+        if batch.source_rows is None:
+            for key,value in metadata.items():setattr(batch,key,value)
+            batch.save(update_fields=list(metadata))
         return batch, 0
     count = 0
     for data in parsed:

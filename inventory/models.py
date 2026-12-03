@@ -13,6 +13,9 @@ class ImportBatch(models.Model):
     as_of = models.DateField()
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+    source_rows = models.PositiveIntegerField(null=True, editable=False)
+    period_start = models.DateField(null=True, editable=False)
+    period_end = models.DateField(null=True, editable=False)
     class Meta:
         constraints = [models.UniqueConstraint(fields=['kind', 'digest'], name='inventory_unique_import')]
 
@@ -274,3 +277,18 @@ class PreviewFile(models.Model):
     as_of = models.DateField()
     data = models.BinaryField()
     result = models.CharField(max_length=300, blank=True)
+
+
+class ReconciliationBaseline(models.Model):
+    """Immutable source checkpoint, independent of warehouse postings."""
+    as_of = models.DateField()
+    rapida_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+')
+    kaspi_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+')
+    sales_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+')
+    sales_events = models.JSONField(default=dict, editable=False)
+    ledger_cursor = models.PositiveBigIntegerField(default=0, editable=False)
+    kaspi_confirmed = models.BooleanField(default=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['as_of','rapida_batch','kaspi_batch','sales_batch'], name='inventory_recon_baseline_sources')]

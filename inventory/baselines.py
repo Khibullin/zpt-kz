@@ -1,0 +1,194 @@
+"""Source checkpoints and read-only stock roll-forward; no warehouse postings."""
+from collections import defaultdict
+from datetime import date
+import hashlib
+import json
+import re
+import unicodedata
+from django.db import transaction
+from django.db.models import Max
+from .models import (ImportBatch, StockSnapshot, KaspiOperation, StockEntry,
+                     ReconciliationBaseline, SaleReconciliation, ItemAlias, Item)
+from .check_workspace import _article_code
+
+
+def product_codes(text):
+    return {_article_code(t) for t in re.findall(r'[^\W_]+(?:[-./‐‑–—][^\W_]+)*',
+            unicodedata.normalize('NFKC', text)) if len(_article_code(t)) >= 5 and any(c.isdigit() for c in t)}
+
+
+def goods_events(rows):
+    """One goods event per order/product/direction, even across payment dates."""
+    events={}
+    for r in rows:
+        if r['operation'] not in ('Покупка','Возврат'):continue
+        product=r['product'].strip()
+        match=re.search(r',\s*(\d+)\s*шт\.?\s*$',product,re.I)
+        qty=int(match.group(1)) if match else 1
+        title=product[:match.start()] if match else product
+        codes=product_codes(title)
+        identity=';'.join(sorted(codes)) or title.casefold()
+        occurred=r['occurred_on'].isoformat() if hasattr(r['occurred_on'],'isoformat') else str(r['occurred_on'])[:10]
+        key=hashlib.sha256(json.dumps([str(r['order_id']),r['operation'],identity],ensure_ascii=False).encode()).hexdigest()
+        if key in events:
+            if events[key]['quantity']!=qty:events[key]['ambiguous']=True
+            events[key]['rows']+=1
+            events[key]['date']=min(events[key]['date'],occurred)
+        else:
+            events[key]={'order':str(r['order_id']),'date':occurred,'operation':r['operation'],
+                'product':title,'quantity':qty,'explicit':bool(match),'ambiguous':False,'rows':1}
+    return events
+
+
+def current_baseline():
+    return ReconciliationBaseline.objects.select_related('rapida_batch','kaspi_batch','sales_batch').defer(
+        'rapida_batch__original_data','kaspi_batch__original_data','sales_batch__original_data').order_by('-as_of','-pk').first()
+
+
+@transaction.atomic
+def create_baseline(as_of, rapida, kaspi, sales, user, kaspi_confirmed=False):
+    if (rapida.kind,kaspi.kind,sales.kind)!=('pp2','stock','sales'):
+        raise ValueError('Для контрольной точки нужны Rapida, ACTIVE Kaspi и отчёт продаж.')
+    if rapida.as_of!=as_of or kaspi.as_of!=as_of or sales.as_of!=as_of:
+        raise ValueError('Дата данных всех трёх файлов должна совпадать с датой контрольной точки.')
+    if not StockSnapshot.objects.filter(batch=rapida).exists() or not StockSnapshot.objects.filter(batch=kaspi).exists():
+        raise ValueError('В файлах остатков нет строк.')
+    existing=ReconciliationBaseline.objects.filter(as_of=as_of,rapida_batch=rapida,kaspi_batch=kaspi,sales_batch=sales).first()
+    if existing:return existing
+    # Read only this explicitly selected original during checkpoint creation.
+    original=ImportBatch.objects.only('original_data').get(pk=sales.pk).original_data
+    if not original:raise ValueError('Оригинал отчёта продаж недоступен. Загрузите тот же файл повторно.')
+    from .importing import parse_file
+    parsed=parse_file(bytes(original),'sales')
+    events=goods_events(parsed)
+    if not events:raise ValueError('Отчёт не содержит покупок или возвратов.')
+    if max(r['occurred_on'] for r in parsed)>as_of:
+        raise ValueError('Отчёт продаж содержит операции после даты контрольной точки.')
+    return ReconciliationBaseline.objects.create(as_of=as_of,rapida_batch=rapida,kaspi_batch=kaspi,
+        sales_batch=sales,sales_events=events,ledger_cursor=StockEntry.objects.aggregate(last=Max('pk'))['last'] or 0,
+        created_by=user,kaspi_confirmed=kaspi_confirmed)
+
+
+def add_rollforward(analysis, baseline):
+    """Attach checkpoint, subsequent physical movements and distinct sales."""
+    analysis['baseline']=baseline
+    if not baseline:return analysis
+    rapida=analysis['sources'].get('pp2',{}).get('batch')
+    kaspi=analysis['sources'].get('stock',{}).get('batch')
+    if not rapida or not kaspi:return analysis
+    through=min(rapida.as_of,kaspi.as_of)
+    if through<baseline.as_of:
+        analysis['warning']+=' Текущие остатки старше контрольной точки; расчёт движений не выполнен.'
+        return analysis
+    opening={_article_code(r.sku):r for r in StockSnapshot.objects.filter(batch=baseline.rapida_batch).only('sku','name','quantity')}
+    item_codes={}
+    for i in Item.objects.values('pk','code','article'):
+        item_codes[i['pk']]={_article_code(i['code']),_article_code(i['article'])}-{''}
+    aliases=defaultdict(set)
+    for a in ItemAlias.objects.filter(source='rapida').values('item_id','code','multiplier'):
+        aliases[a['item_id']].add((_article_code(a['code']),a['multiplier']))
+    item_openings={}
+    factors={}
+    for item_id,codes in item_codes.items():
+        candidates={(c,1) for c in codes if c in opening}|{(c,f) for c,f in aliases[item_id] if c in opening}
+        if len({c for c,f in candidates})==1:
+            c=next(iter(candidates))[0]
+            factor=next((f for ac,f in aliases[item_id] if ac==c),1)
+            item_openings[item_id]=(c,factor)
+            factors[c]=factor
+    article_openings=defaultdict(set)
+    for item_id,(code,factor) in item_openings.items():
+        for alias in item_codes[item_id]:article_openings[alias].add(code)
+    def match_codes(codes):
+        matches=(codes&set(opening))|set().union(*(article_openings[c] for c in codes))
+        return next(iter(matches)) if len(matches)==1 else None
+    def row_code(row):
+        if row['rapida_code']:
+            c=match_codes({_article_code(s.strip()) for s in row['rapida_code'].split(',')})
+            if c:return c
+        return match_codes(product_codes(row.get('kaspi_name',''))|{_article_code(row.get('article',''))})
+    titles=defaultdict(set)
+    for s in StockSnapshot.objects.filter(batch_id__in={baseline.kaspi_batch_id,kaspi.pk}).values('sku','name'):
+        direct=_article_code(s['sku'])
+        code=direct if direct in opening else match_codes(product_codes(s['name']))
+        if code:titles[s['name'].strip().casefold()].add(code)
+    financial=goods_events(KaspiOperation.objects.filter(occurred_on__gte=baseline.as_of,
+        occurred_on__lte=through).values('order_id','occurred_on','operation','product'))
+    quantities=defaultdict(lambda:dict(incoming=0,outgoing=0,sales_since=0,returns_review=0,issues=[]))
+    physical_orders=set();unmapped_moves=0
+    # Every entry is counted once; only entries created after the checkpoint.
+    for e in StockEntry.objects.filter(pk__gt=baseline.ledger_cursor,warehouse='PP2',
+            effective_on__gte=baseline.as_of,effective_on__lte=through).select_related('document'):
+        mapped=item_openings.get(e.document.item_id)
+        if not mapped:unmapped_moves+=1;continue
+        code,factor=mapped
+        if e.quantity>=0:quantities[code]['incoming']+=e.quantity
+        else:quantities[code]['outgoing']-=e.quantity
+        if e.document.kind in ('sale','return'):
+            if e.document.external_number:physical_orders.add((e.document.external_number,code,e.document.kind))
+    for link in SaleReconciliation.objects.filter(document__entries__pk__gt=baseline.ledger_cursor,
+            document__entries__warehouse='PP2',document__entries__effective_on__gte=baseline.as_of,
+            document__entries__effective_on__lte=through).select_related('operation','document'):
+        mapped=item_openings.get(link.document.item_id)
+        if mapped:physical_orders.add((link.operation.order_id,mapped[0],link.document.kind))
+    unmatched=[];new_events=0
+    for key,event in financial.items():
+        code=match_codes(product_codes(event['product']))
+        named=titles.get(event['product'].strip().casefold(),set())
+        if not code and len(named)==1:code=next(iter(named))
+        prior=baseline.sales_events.get(key)
+        if prior:
+            if code and (prior['quantity']!=event['quantity'] or event['ambiguous']):
+                quantities[code]['issues'].append('Изменилось количество ранее учтённой покупки; требуется проверка.')
+            continue
+        if not code:unmatched.append(event);continue
+        new_events+=1
+        if event['ambiguous']:
+            quantities[code]['issues'].append('Разные количества в строках одного заказа.');continue
+        if factors.get(code,1)!=1:
+            quantities[code]['issues'].append('Требуется подтверждение единицы продажи и пересчёт упаковок.');continue
+        direction='sale' if event['operation']=='Покупка' else 'return'
+        if (event['order'],code,direction) in physical_orders:continue
+        if direction=='sale':quantities[code]['sales_since']+=event['quantity']
+        else:
+            quantities[code]['returns_review']+=event['quantity']
+            quantities[code]['issues'].append('Есть возврат денег без подтверждённого физического возврата.')
+    represented=set()
+    for row in analysis['comparisons']:
+        code=row_code(row)
+        row.update(opening=None,incoming=None,outgoing=None,sales_since=None,returns_review=None,
+                   expected=None,delta_rapida=None,delta_kaspi=None,movement_note='Нет исходного остатка Rapida.')
+        if code:
+            represented.add(code)
+            source=opening[code];q=quantities[code]
+            start=source.quantity*factors.get(code,1) if source.quantity is not None else None
+            row.update(opening=start,**{k:q[k] for k in ('incoming','outgoing','sales_since','returns_review')})
+            issues=list(q['issues'])
+            if ',' in row['rapida_code'] or ',' in row['kaspi_code']:
+                issues.append('Несколько кодов / карточек: сначала подтвердите распределение остатка.')
+            if source.quantity is None:issues.append('В исходном файле количество неизвестно.')
+            # A complete posted ledger sale is not subtracted again as finance.
+            if not issues:
+                row['expected']=start+q['incoming']-q['outgoing']-q['sales_since']
+                row['delta_rapida']=row['rapida']-row['expected'] if row['rapida'] is not None else None
+                row['delta_kaspi']=row['kaspi']-row['expected'] if row['kaspi'] is not None else None
+                if row['delta_rapida'] not in (None,0) or row['delta_kaspi'] not in (None,0):
+                    row['status']='different';row['reason']+=' · не совпадает с расчётом от контрольной точки'
+            row['movement_note']=' '.join(dict.fromkeys(issues)) or 'Начало + проведённые приходы − проведённые выбытия − новые покупки.'
+            if issues:row['needs_review']=True
+    for code,source in opening.items():
+        if code in represented:continue
+        q=quantities[code]
+        start=source.quantity*factors.get(code,1) if source.quantity is not None else None
+        expected=start+q['incoming']-q['outgoing']-q['sales_since'] if start is not None and not q['issues'] else None
+        analysis['comparisons'].append(dict(article=source.sku,code=source.sku,rapida_code='',kaspi_code='',
+            rapida_name=source.name,kaspi_name='',brand='',rapida=None,kaspi=None,difference=None,
+            reason='Нет строки в текущих файлах; есть исходный остаток.',status='review',needs_review=True,ok=False,
+            opening=start,incoming=q['incoming'],outgoing=q['outgoing'],sales_since=q['sales_since'],
+            returns_review=q['returns_review'],expected=expected,delta_rapida=None,delta_kaspi=None,
+            movement_note=' '.join(q['issues'])))
+    analysis['quantity_mismatch']=sum(r['status']=='different' for r in analysis['comparisons'])
+    analysis['rollforward']={'through':through,'new_events':new_events,'unmatched_sales':len(unmatched),
+        'unmapped_moves':unmapped_moves,'baseline_events':len(baseline.sales_events)}
+    analysis['sales_note']='Покупки после контрольной точки уменьшают только расчётный остаток. Возврат денег без приёмки не увеличивает физический остаток.'
+    return analysis
