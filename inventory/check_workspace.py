@@ -1,10 +1,59 @@
 """Read-only reconciliation for the three optional sources. No stock postings."""
 from collections import defaultdict
-from django.db.models import Sum
+import re
+import unicodedata
 from .models import ImportBatch, StockSnapshot, KaspiOperation, Item, ItemAlias
 
 KINDS = ('pp2', 'stock', 'sales')
 LABELS = {'pp2':'Rapida', 'stock':'Kaspi', 'sales':'Продажи'}
+
+
+def _article_code(value):
+    """Ignore formatting, but keep letters (including their alphabet) and digits."""
+    value = unicodedata.normalize('NFKC', value).upper()
+    return ''.join(c for c in value if c.isalnum() or c in './')
+
+
+def _match_articles(left, right, item_articles):
+    """Find complete source articles in Kaspi titles without saving aliases.
+
+    Confirmed aliases retain precedence. Multiple listings stay separate evidence
+    in a review group: their advertised quantities are never added together.
+    """
+    articles = defaultdict(set)
+    for key, rows in left.items():
+        codes = [r['code'] for r in rows]
+        if key[0] == 'item':
+            codes.append(item_articles.get(key[1], ''))
+        for code in codes:
+            normalized = _article_code(code)
+            if len(normalized) >= 5 and any(c.isdigit() for c in normalized):
+                articles[normalized].add(key)
+    matched = defaultdict(list)
+    uncertain = set()
+    for key, rows in right.items():
+        for row in rows:
+            target = key
+            if row['method'] != 'Подтверждённый код':
+                # Boundaries prevent ABC123 matching ABC1234 or ABC123-SET.
+                tokens = re.findall(r'[^\W_]+(?:[-./‐‑–—][^\W_]+)*',
+                                    unicodedata.normalize('NFKC', row['name']))
+                codes = {_article_code(t) for t in tokens}
+                codes.add(_article_code(row['code']))
+                candidates = set().union(*(articles.get(c, set()) for c in codes))
+                if len(candidates) == 1:
+                    candidate = next(iter(candidates))
+                    if key == candidate:
+                        pass
+                    elif key in left or (key[0] == candidate[0] == 'item'):
+                        uncertain.update((key, candidate))
+                    else:
+                        target = candidate
+                        row = dict(row, method='Артикул Kaspi (предварительно)')
+                elif len(candidates) > 1:
+                    uncertain.update(candidates | {key})
+            matched[target].append(row)
+    return matched, uncertain
 
 
 def _snapshots(kind):
@@ -76,11 +125,14 @@ def analyze(chosen):
         return result
     left=index(rapida['rows'],'rapida')
     right=index(kaspi['rows'],'kaspi')
+    right, uncertain = _match_articles(left, right, item_articles)
     for key in sorted(set(left)|set(right),key=str):
         a=left.get(key,[]);b=right.get(key,[])
         la=a[0] if len(a)==1 else None;lb=b[0] if len(b)==1 else None
-        if la is None or lb is None:
-            reason=('Несколько строк по коду' if len(a)>1 or len(b)>1 else
+        if key in uncertain:
+            reason='Неоднозначное сопоставление артикула';result['unmatched']+=1
+        elif la is None or lb is None:
+            reason=('Несколько строк / карточек по артикулу' if len(a)>1 or len(b)>1 else
                     'Нет в файле Rapida' if not a else 'Нет в файле Kaspi')
             result['unmatched']+=1
         elif la['qty'] is None or lb['qty'] is None:
@@ -94,7 +146,7 @@ def analyze(chosen):
         if len(a)==1 and len(b)==1 and (la['method']!='Подтверждённый код' or lb['method']!='Подтверждённый код'):
             reason+=' · связь предварительная'
         provisional=bool(la and lb and (la['method']!='Подтверждённый код' or lb['method']!='Подтверждённый код'))
-        status=('review' if len(a)>1 or len(b)>1 else 'missing_rapida' if not a else
+        status=('review' if key in uncertain or len(a)>1 or len(b)>1 else 'missing_rapida' if not a else
                 'missing_kaspi' if not b else 'review' if la['qty'] is None or lb['qty'] is None else
                 'different' if la['qty']!=lb['qty'] else 'matched')
         result['comparisons'].append({
@@ -104,10 +156,10 @@ def analyze(chosen):
             'kaspi_code':', '.join(r['code'] for r in b),
             'brand':' / '.join(dict.fromkeys(r['brand'] for r in a+b if r['brand'])),
             'code':(la or lb or a[0] if a else b[0])['code'],
-            'rapida_name':la['name'] if la else (a[0]['name'] if a else ''),
-            'kaspi_name':lb['name'] if lb else (b[0]['name'] if b else ''),
+            'rapida_name':' / '.join(dict.fromkeys(r['name'] for r in a)),
+            'kaspi_name':' / '.join(dict.fromkeys(r['name'] for r in b)),
             'rapida':la['qty'] if la else None,'kaspi':lb['qty'] if lb else None,
-            'difference':la['qty']-lb['qty'] if la and lb and la['qty'] is not None and lb['qty'] is not None else None,
+            'difference':la['qty']-lb['qty'] if key not in uncertain and la and lb and la['qty'] is not None and lb['qty'] is not None else None,
             'reason':reason,'ok':reason=='Совпадает'
         })
     result['comparisons'].sort(key=lambda r:(r['ok'],r['code']))
