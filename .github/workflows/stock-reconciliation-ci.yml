@@ -8,6 +8,13 @@ on:
       - 'inventory/templates/inventory/updates.html'
       - 'inventory/test_reconciliation_filters.py'
       - 'inventory/test_stock_reconciliation.py'
+      - 'inventory/test_baselines.py'
+      - 'inventory/baselines.py'
+      - 'inventory/models.py'
+      - 'inventory/importing.py'
+      - 'inventory/migrations/0020_reconciliationbaseline.py'
+      - 'inventory/migrations/0021_authorized_reconciliation_checkpoint.py'
+      - 'procurement/staff_access.py'
       - '.github/workflows/stock-reconciliation-ci.yml'
 jobs:
   tests:
@@ -24,4 +31,4 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py check --settings=backend.settings_ui_ci
-      - run: python manage.py test inventory.test_stock_reconciliation inventory.test_reconciliation_filters --settings=backend.settings_ui_ci --noinput
+      - run: python manage.py test inventory.test_stock_reconciliation inventory.test_reconciliation_filters inventory.test_baselines --settings=backend.settings_ui_ci --noinput

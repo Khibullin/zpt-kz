@@ -56,19 +56,30 @@ def export_xlsx(rows, analysis, filters):
             if isinstance(cell.value,str):cell.data_type='s'
     append(['Сверка остатков Rapida PP2 и Kaspi PP2'])
     append(['Сформировано',timezone.localtime().strftime('%d.%m.%Y %H:%M')])
-    for kind in ('pp2','stock'):
+    for kind in ('pp2','stock','sales'):
         batch=analysis['sources'].get(kind,{}).get('batch')
-        append(['Rapida PP2' if kind=='pp2' else 'Kaspi PP2',batch.filename if batch else 'Файл не загружен',batch.as_of.isoformat() if batch else None])
+        if kind=='sales' and kind not in analysis['sources']:continue
+        append([{'pp2':'Rapida PP2','stock':'Kaspi PP2','sales':'Продажи Kaspi'}[kind],batch.filename if batch else 'Файл не загружен',batch.as_of.isoformat() if batch else None])
+    point=analysis.get('baseline')
+    rolling=bool(analysis.get('rollforward'))
+    if point:
+        append(['Контрольная точка',point.pk,point.as_of.isoformat()])
+        append(['Источники точки',point.rapida_batch.filename,point.kaspi_batch.filename,point.sales_batch.filename])
+        append(['Обновление Kaspi подтверждено', 'Да' if point.kaspi_confirmed else 'Нет; требуется ACTIVE после обновления'])
     append(['Фильтр',dict(STATUSES)[filters['status']],'Поиск',filters['q']])
     append(['Сортировка',dict(SORTS)[filters['sort']],'Позиций',len(rows)])
     append(['Нет строки в файле — не подтверждение нулевого остатка. Предварительная связь требует проверки.'])
     if analysis['warning']:append([analysis['warning']])
-    append(['Код Rapida','SKU Kaspi','Наименование Rapida','Наименование Kaspi','Бренд','Rapida, шт.','Kaspi, шт.','Разница Rapida − Kaspi','Причина','Требует сопоставления'])
+    headings=['Код Rapida','SKU Kaspi','Наименование Rapida','Наименование Kaspi','Бренд','Rapida, шт.','Kaspi, шт.','Разница Rapida − Kaspi','Причина','Требует сопоставления']
+    if rolling:headings+=['Начальный остаток','Проведённые приходы / возвраты / перемещения +','Проведённые выбытия / перемещения −','Новые продажи','Расчётный остаток','Rapida − расчёт','Kaspi − расчёт','Возвраты денег без приёмки','Примечание к движениям']
+    append(headings)
     header=sheet.max_row
     for r in rows:
-        append([r['rapida_code'],r['kaspi_code'],r['rapida_name'],r['kaspi_name'],r['brand'],r['rapida'],r['kaspi'],r['difference'],r['reason'],'Да' if r['needs_review'] else 'Нет'])
+        values=[r['rapida_code'],r['kaspi_code'],r['rapida_name'],r['kaspi_name'],r['brand'],r['rapida'],r['kaspi'],r['difference'],r['reason'],'Да' if r['needs_review'] else 'Нет']
+        if rolling:values+=[r.get(k) for k in ('opening','incoming','outgoing','sales_since','expected','delta_rapida','delta_kaspi','returns_review','movement_note')]
+        append(values)
     for cell in sheet[header]:cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='167F89')
-    sheet.freeze_panes=f'F{header+1}';sheet.auto_filter.ref=f'A{header}:J{sheet.max_row}'
+    sheet.freeze_panes=f'F{header+1}';sheet.auto_filter.ref=f'A{header}:{get_column_letter(len(headings))}{sheet.max_row}'
     for i,width in enumerate([24,27,45,45,24,18,18,24,55,26],1):sheet.column_dimensions[get_column_letter(i)].width=width
     output=BytesIO();book.save(output)
     response=HttpResponse(output.getvalue(),content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
