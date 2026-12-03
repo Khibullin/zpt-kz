@@ -4,4 +4,4 @@
 <form class="form" method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}">
 <button class="primary">Войти</button>
 </form>
-</section>{% endblock %}
+</section><p><a href="{% url 'office_register' %}">Регистрация сотрудника</a> · <a href="{% url 'office_password_reset' %}">Забыли пароль?</a></p><p><a href="{% url 'office_resend_verification' %}">Подтвердить email повторно</a></p>{% load static %}<script src="{% static 'office/passwords.js' %}" defer></script>{% endblock %}

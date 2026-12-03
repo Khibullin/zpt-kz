@@ -1,0 +1,33 @@
+name: Employee access and password flows
+on:
+  pull_request:
+    paths:
+      - 'core/office*'
+      - 'procurement/staff_access.py'
+      - 'procurement/employee_views.py'
+      - 'procurement/test_employee_access.py'
+      - 'procurement/invitations.py'
+      - 'procurement/migrations/0159*'
+      - 'procurement/migrations/0160*'
+      - 'templates/office/**'
+      - 'static/office/permissions.js'
+      - 'static/office/passwords.js'
+      - '.github/workflows/employee-access.yml'
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      DEBUG: 'True'
+      SECRET_KEY: employee-access-ci-only
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py check --settings=backend.settings_ui_ci
+      - run: python manage.py makemigrations --check --dry-run --settings=backend.settings_ui_ci
+      - run: python manage.py test procurement.test_employee_access procurement.test_invitations inventory.test_manager_access inventory.test_shared_manager repricer.tests.test_dashboard inventory.test_stock_reconciliation inventory.test_workspace --settings=backend.settings_ui_ci --noinput
+      - run: node --test tests-js/office-permissions.test.cjs

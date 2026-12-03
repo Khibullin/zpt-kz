@@ -1,6 +1,7 @@
 from django.urls import path
 from django.contrib.auth.views import LogoutView
 from . import views
+from .employee_views import employees
 from .supplier_price_comparison import supplier_price_comparison
 from . import eep_comparison
 from . import apify_review
@@ -48,7 +49,7 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(next_page='/office/procurement/login/'), name='logout'),
     path('settings/', views.settings, name='settings'),
     path('upload/', views.upload, name='upload'),
-    path('users/', views.users, name='users'),
+    path('users/', employees, name='users'),
     path('users/invite/', invite_manager, name='invite_manager'),
     path('invitation/<str:token>/', accept_invitation, name='accept_invitation'),
     path('activate/', activate_invitation, name='activate_invitation'),

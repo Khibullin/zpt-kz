@@ -20,7 +20,7 @@ class AccountingManagerAccessTests(TestCase):
     def test_manager_with_explicit_permission_can_open_accounting(self):
         self.manager.user_permissions.add(self.permission)
         self.client.force_login(self.manager)
-        self.assertContains(self.client.get('/office/'), 'Открыть учёт')
+        self.assertRedirects(self.client.get('/office/'), reverse('inventory:overview'))
         for route in ['overview', 'items', 'documents', 'cash', 'purchases',
                       'stock', 'sales', 'finance', 'upload', 'settlements',
                       'operating_report', 'cost_report', 'reconciliation']:
@@ -35,7 +35,7 @@ class AccountingManagerAccessTests(TestCase):
 
     def test_other_manager_still_denied_including_post(self):
         self.client.force_login(self.manager)
-        self.assertNotContains(self.client.get('/office/'), 'Открыть учёт')
+        self.assertEqual(self.client.get('/office/').status_code, 302)
         self.assertEqual(self.client.get(reverse('inventory:overview')).status_code, 403)
         self.assertEqual(self.client.post(reverse('inventory:upload')).status_code, 403)
         self.assertEqual(self.client.post(reverse('inventory:document_action', args=[999])).status_code, 403)

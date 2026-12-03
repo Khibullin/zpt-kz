@@ -1,0 +1,10 @@
+{% extends 'office/base.html' %}{% load static %}
+{% block content %}<section class="office-card office-login">
+<h1>{{ title }}</h1>
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+{% if validlink == False %}<p>Ссылка недействительна или уже использована. Запросите восстановление повторно.</p>{% endif %}
+{% if form or confirmation %}<form method="post">{% csrf_token %}{{ form.as_p }}<button class="office-button" type="submit">{{ submit|default:'Сохранить' }}</button></form>{% endif %}
+<p><a href="{% url 'office_login' %}">Войти</a> · <a href="{% url 'office_password_reset' %}">Забыли пароль?</a></p>
+{% if resend %}<p><a href="{% url 'office_resend_verification' %}">Повторить подтверждение email</a></p>{% endif %}
+{% if request.user.is_authenticated %}<p><a href="{% url 'office_home' %}">В служебный кабинет</a></p>{% endif %}
+</section><script src="{% static 'office/passwords.js' %}" defer></script>{% endblock %}

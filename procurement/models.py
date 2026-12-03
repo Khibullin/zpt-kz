@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -471,3 +472,21 @@ class RetailPublicationRun(models.Model):
 
 
 from .kaspi_models import KaspiPreparedCard, KaspiCardImage, KaspiCardPrice, KaspiPricingRule, KaspiCardJob, KaspiPriceFeed  # noqa: E402,F401
+
+
+class EmployeeAccess(models.Model):
+    """Office access only; independent of public buyer/seller accounts."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='employee_access')
+    email = models.EmailField(unique=True, max_length=150)
+    email_verified = models.BooleanField(default=False)
+    enabled = models.BooleanField(default=False)
+    grants = models.JSONField(default=dict)
+    verification_nonce = models.UUIDField(default=uuid.uuid4, editable=False)
+    version = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class OfficeAuthAttempt(models.Model):
+    key = models.CharField(max_length=64, unique=True)
+    count = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField()

@@ -1,0 +1,18 @@
+{% extends 'procurement/base.html' %}{% load static %}
+{% block title %}Сотрудники и права · ZPT.KZ{% endblock %}
+{% block content %}
+<header><div><h1>Сотрудники и права</h1><p>Личные аккаунты сотрудников и доступ к рабочим разделам.</p></div>{% if can_invite %}<a class="button primary" href="{% url 'procurement:invite_manager' %}">Пригласить сотрудника</a>{% endif %}</header>
+<section class="panel"><form method="get" class="actions"><label for="employee-select">Сотрудник</label><select id="employee-select" name="employee">{% for account in accounts %}<option value="{{ account.pk }}" {% if account.pk == employee.pk %}selected{% endif %}>{{ account.user.get_full_name|default:account.user.username }} · {{ account.email }}{% if not account.user.is_active %} · аккаунт отключён{% elif not account.email_verified %} · email не подтверждён{% elif not account.enabled %} · доступ отключён{% endif %}</option>{% endfor %}</select><button>Открыть</button></form></section>
+{% if employee %}
+<form method="post" id="permission-form">{% csrf_token %}<input type="hidden" name="employee" value="{{ employee.pk }}">
+<section class="panel"><h2>{{ employee.user.get_full_name|default:employee.user.username }}</h2><p>Email — логин: <strong>{{ employee.email }}</strong></p>{{ form.non_field_errors }}{{ form.version }}
+<fieldset {% if not editable %}disabled{% endif %} style="border:0;padding:0"><div class="actions">{{ form.first_name.as_field_group }} {{ form.last_name.as_field_group }}</div><p>{{ form.enabled }} {{ form.enabled.label_tag }} {{ form.enabled.errors }}</p></fieldset>
+{% if not employee.email_verified %}<p class="muted">Сотрудник ещё не подтвердил email.</p>{% endif %}
+<div class="actions"><label><input type="checkbox" data-all {% if not editable %}disabled{% endif %}> Выбрать всё / снять всё</label><button type="button" data-clear {% if not editable %}disabled{% endif %}>Снять все отметки</button></div><p class="muted">Отметки применяются после сохранения. Снятие прав не удаляет документы или сотрудника. Изменение, загрузка и Excel требуют просмотра раздела.</p></section>
+<div class="tablewrap"><table style="min-width:850px"><thead><tr><th>Раздел · вся строка</th>{% for key,label in actions %}<th><label><input type="checkbox" data-column="{{ key }}" {% if not editable %}disabled{% endif %}> {{ label }}</label></th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}<tr><th scope="row"><label><input type="checkbox" data-row="{{ row.key }}" {% if not editable %}disabled{% endif %}> {{ row.label }}</label></th>{% for cell in row.cells %}<td><input type="checkbox" name="grant" value="{{ cell.key }}" data-section="{{ row.key }}" data-action="{{ cell.action }}" aria-label="{{ row.label }}: {{ cell.label }}" {% if cell.checked %}checked{% endif %} {% if cell.disabled %}disabled{% endif %}></td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div><p>{% if editable %}<button class="primary">Сохранить права</button>{% else %}Изменение этого аккаунта недоступно.{% endif %}</p>
+</form>
+{% else %}<section class="panel"><p>Пока нет сотрудников. Пригласите сотрудника или предложите ему зарегистрироваться.</p></section>{% endif %}
+<script src="{% static 'office/permissions.js' %}" defer></script>
+{% endblock %}

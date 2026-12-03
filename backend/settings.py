@@ -94,6 +94,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'procurement.staff_access.OfficePermissionMiddleware',
     'core.office_timing.OfficeTimingMiddleware',
     'core.public_site_suspension.PublicSiteSuspensionMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -576,3 +577,7 @@ KASPI_BASELINE_PRICE_FEED_URL = os.getenv('KASPI_BASELINE_PRICE_FEED_URL', '').s
 KASPI_POINT_OF_SERVICE = os.getenv('KASPI_POINT_OF_SERVICE', '').strip()
 KASPI_LOCAL_WAREHOUSE = os.getenv('KASPI_LOCAL_WAREHOUSE', 'PP2').strip()
 KASPI_PRICE_FEED_CONNECTED = _env_flag('KASPI_PRICE_FEED_CONNECTED', False)
+
+# Employee verification and recovery use the canonical office origin, never Host.
+OFFICE_PUBLIC_ORIGIN = os.getenv('OFFICE_PUBLIC_ORIGIN', 'https://zpt.kz').rstrip('/')
+PASSWORD_RESET_TIMEOUT = 1800
