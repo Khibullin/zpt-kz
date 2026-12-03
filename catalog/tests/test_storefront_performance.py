@@ -17,6 +17,29 @@ class StorefrontPerformanceTests(TestCase):
         self.assertEqual(matcher.call_count, 1)
         self.assertEqual(response.context['facets']['brand'][0]['label'], 'Chery')
 
+    def test_large_combined_selection_and_snapshots_keep_exact_counts(self):
+        from catalog.models import Product
+        from catalog.storefront import refresh_country_facets, refresh_brand_facets
+        Product.objects.bulk_create([
+            Product(title=f'Large scope {i}', article=f'LS-{i}', price=1000,
+                    seller_profile=self.seller, brand=self.brand,
+                    car_model=self.model, category=self.category)
+            for i in range(1100)
+        ], batch_size=200)
+        # This combination rebuilds country/brand facets from scope_for(),
+        # the path missed by the original apply_filters-only correction.
+        for prepared in (False, True):
+            if prepared:
+                self.assertTrue(refresh_country_facets())
+                self.assertTrue(refresh_brand_facets())
+            response = self.client.get('/', {'brand':self.brand.pk,
+                'model':self.model.pk, 'category':self.category.pk, 'picker':'1'})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.context['result_count'], 1101)
+            self.assertEqual(response.context['facets']['country'][0]['count'], 1101)
+            self.assertEqual(response.context['facets']['brand'][0]['count'], 1101)
+            self.assertEqual(len(response.context['products']), 24)
+
     def test_home_count_and_page_ids_do_not_join_supplier_tables(self):
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get('/')
