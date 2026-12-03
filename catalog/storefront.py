@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 from django.core.paginator import Paginator
 from django.db.models import Q, F, Value, Case, When, CharField, Count, IntegerField, Window
 from django.db.models.functions import RowNumber
+from django.db.models.expressions import RawSQL
 from django.db import connection
 from django.core.exceptions import EmptyResultSet
 from django.shortcuts import render
@@ -52,6 +53,20 @@ def photo_ordered_products(qs):
             partition_by=[F('category_id'),F('storefront_photo_rank')],
             order_by=[F('title').asc(),F('pk').asc()])).order_by(
                 'storefront_photo_rank','storefront_category_row','category__name','title','pk')
+
+
+def filter_product_ids(qs, ids):
+    """Keep large vehicle matches compact in PostgreSQL's query planner.
+
+    Facets reuse this predicate in several UNION branches. Expanding tens of
+    thousands of individual IN expressions in every branch exhausted the
+    production database's memory and disconnected unrelated office requests.
+    An array is one SQL parameter/expression regardless of the match count.
+    """
+    ids = list(ids)
+    if connection.vendor == 'postgresql' and len(ids) > 1000:
+        return qs.filter(pk__in=RawSQL('SELECT unnest(%s::bigint[])', [ids]))
+    return qs.filter(pk__in=ids)
 
 
 def apply_filters(qs, selected, omit=()):
@@ -111,9 +126,9 @@ def apply_filters(qs, selected, omit=()):
         rows=ProductFitment.objects.filter(status='confirmed',**structured).filter(period&engine)
         matching_ids=set(rows.filter(product__fitment_reviewed_on__isnull=False).order_by().values_list('product_id',flat=True))
         if legacy_allowed and legacy_ids:
-            matching_ids.update(Product.objects.filter(fitment_reviewed_on__isnull=True,
-                pk__in=legacy_ids).order_by().values_list('pk',flat=True))
-        qs=qs.filter(pk__in=matching_ids)
+            matching_ids.update(filter_product_ids(Product.objects.filter(
+                fitment_reviewed_on__isnull=True), legacy_ids).order_by().values_list('pk',flat=True))
+        qs=filter_product_ids(qs, matching_ids)
     if any(selected[key] and key not in omit for key in ('subgroup','maker')):
         qs=retail_annotations(qs)
     for key,field in [('category','category_id'),('subgroup','retail_subgroup'),('maker','retail_maker')]:

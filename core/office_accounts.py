@@ -4,6 +4,7 @@ from datetime import timedelta
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm, PasswordResetForm, SetPasswordForm, PasswordChangeForm
 from django.core.validators import MinLengthValidator
 from django.contrib.auth.views import PasswordResetView, PasswordResetConfirmView, PasswordChangeView
@@ -194,6 +195,7 @@ class OfficePasswordResetConfirmView(PasswordResetConfirmView):
     extra_context = {'title':'Новый пароль','submit':'Сохранить пароль'}
 
 
+@method_decorator(login_required(login_url=reverse_lazy('office_login')), name='dispatch')
 class OfficePasswordChangeView(PasswordChangeView):
     form_class = OfficeChangePasswordForm
     login_url = reverse_lazy('office_login')
