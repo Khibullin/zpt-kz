@@ -189,3 +189,15 @@ class EmployeeAccessTests(TestCase):
         self.assertEqual(response.status_code,503)
         self.assertContains(response,'Запросите подтверждение',status_code=503)
         self.assertFalse(EmployeeAccess.objects.get(email=data['email']).enabled)
+
+    def test_https_recovery_form_uses_same_origin_referrer_with_real_csrf(self):
+        browser = Client(enforce_csrf_checks=True)
+        url = reverse('office_password_reset')
+        page = browser.get(url, secure=True)
+        self.assertContains(page, 'name="referrer" content="same-origin"')
+        token = browser.cookies['csrftoken'].value
+        data = {'email':self.user.email, 'csrfmiddlewaretoken':token}
+        self.assertEqual(browser.post(url,data,secure=True).status_code,403)
+        response = browser.post(url,data,secure=True,HTTP_REFERER='https://testserver'+url)
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(len(mail.outbox),1)
