@@ -156,7 +156,8 @@ def updates(request):
                 totals=[]
                 for kind,name,as_of,raw in selected:
                     batch,count=import_file(raw,kind,name,as_of,request.user)
-                    totals.append(f'{LABELS[kind]}: {count} новых строк')
+                    result=f'сохранено {count} строк' if count else 'уже загружен, без дублей'
+                    totals.append(f'{LABELS[kind]} — {batch.filename} (№{batch.pk}): {result}')
             messages.success(request,'Проверено и сохранено. '+', '.join(totals)+'. Повторные файлы не дублируются.')
             return redirect('inventory:updates')
     if request.method=='POST' and request.POST.get('action')=='preview' and form.is_valid():
@@ -210,9 +211,27 @@ def updates(request):
     reset=params.copy()
     for key in ('q','sort','status'):reset.pop(key,None)
     filters.update(querystring=params.urlencode(),reset_url='?'+reset.urlencode()+'#stock-results',count=len(selected))
+    # Visible, paginated import history. Never fetch archived XLSX bytes here.
+    history_kinds=[b['kind'] for b in blocks]
+    history=ImportBatch.objects.filter(kind__in=history_kinds).values(
+        'pk','kind','filename','as_of','created_at').order_by('-created_at','-pk')
+    history_page=Paginator(history,5).get_page(request.GET.get('history_page'))
+    history_ids=[b['pk'] for b in history_page]
+    stock_counts=dict(StockSnapshot.objects.filter(batch_id__in=history_ids).values_list(
+        'batch_id').annotate(total=Count('pk')))
+    sales_counts=dict(KaspiOperation.objects.filter(batch_id__in=history_ids).values_list(
+        'batch_id').annotate(total=Count('pk'))) if sales_mode else {}
+    current_ids={b['latest'].pk for b in blocks if b['latest']}
+    for b in history_page:
+        b['label']='Rapida PP2' if b['kind']=='pp2' else 'Kaspi PP2' if b['kind']=='stock' else 'Продажи Kaspi'
+        b['rows']=(sales_counts if b['kind']=='sales' else stock_counts).get(b['pk'],0)
+        b['current']=b['pk'] in current_ids
+    history_params=request.GET.copy()
+    for key in ('history_page','export'):history_params.pop(key,None)
     return render(request,'inventory/updates.html',{'form':form,'blocks':blocks,'preview':preview,
         'reviews':reviews,'expired':expired,'analysis':analysis,'result_page':result_page,
-        'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters})
+        'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters,
+        'history_page':history_page,'history_querystring':history_params.urlencode()})
 
 
 @never_cache

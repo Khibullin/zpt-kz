@@ -170,3 +170,76 @@ class ArticleReconciliationTests(TestCase):
         self.assertFalse(rows['R12345']['needs_review'])
         self.assertEqual(rows['ABC12345']['status'], 'missing_kaspi')
         self.assertEqual(ItemAlias.objects.count(), 2)
+
+
+class UploadHistoryTests(TestCase):
+    batch = StockReconciliationTests.batch
+    row = StockReconciliationTests.row
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(username='history-check', password='test')
+        self.client.force_login(self.user)
+
+    def test_visible_history_keeps_all_imports_and_marks_current_by_data_date(self):
+        current = self.batch('pp2', date(2026, 12, 3), 'current')
+        older = self.batch('pp2', date(2026, 11, 30), 'older-uploaded-later')
+        kaspi = self.batch('stock')
+        self.batch('sales')
+        self.row(current, 'new', 2)
+        self.row(older, 'old', 5)
+        self.row(kaspi, 'new', 2)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse('inventory:updates'))
+        self.assertContains(response, 'История загрузок')
+        self.assertContains(response, 'id="upload-history"')
+        self.assertNotIn('<details', response.content.decode().split('id="upload-history"', 1)[1].split('</section>', 1)[0])
+        history = list(response.context['history_page'])
+        self.assertEqual([b['pk'] for b in history], [kaspi.pk, older.pk, current.pk])
+        self.assertEqual([b['rows'] for b in history], [1, 1, 1])
+        self.assertEqual([b['current'] for b in history], [True, False, True])
+        self.assertNotIn('"original_data"', ' '.join(q['sql'] for q in queries))
+        self.assertContains(response, reverse('inventory:batch_file', args=[older.pk]))
+
+    def test_history_pages_keep_result_filters_and_do_not_load_archives(self):
+        for n in range(7):
+            self.batch('pp2', digest=f'history-{n}')
+        params = {'analyze': '1', 'status': 'missing_kaspi', 'q': 'test', 'sort': '-rapida', 'history_page': '2'}
+        response = self.client.get(reverse('inventory:updates'), params)
+        page = response.context['history_page']
+        self.assertEqual(page.paginator.count, 7)
+        self.assertEqual(len(page), 2)
+        qs = response.context['history_querystring']
+        for value in ('analyze=1', 'status=missing_kaspi', 'q=test', 'sort=-rapida'):
+            self.assertIn(value, qs)
+        self.assertNotIn('history_page', qs)
+        response = self.client.get(reverse('inventory:updates'), {'history_page': 'bad'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['history_page'].number, 1)
+
+    def test_upload_is_immediately_visible_and_repeat_reports_existing_file(self):
+        from io import BytesIO
+        from openpyxl import Workbook
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        book = Workbook()
+        book.active.append(['Продукт', 'Кол-во'])
+        book.active.append(['S3010140903', 6])
+        raw = BytesIO()
+        book.save(raw)
+        url = reverse('inventory:updates')
+        for attempt in range(2):
+            response = self.client.post(url, {'action': 'quick', 'pp2_date': '2026-12-03',
+                'pp2_file': SimpleUploadedFile('rapida_today.xlsx', raw.getvalue())}, follow=True)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'rapida_today.xlsx')
+            self.assertEqual(response.context['history_page'].paginator.count, 1)
+            self.assertEqual(response.context['history_page'][0]['rows'], 1)
+            self.assertContains(response, 'уже загружен, без дублей' if attempt else 'сохранено 1 строк')
+        self.assertEqual(StockSnapshot.objects.count(), 1)
+        self.assertEqual(StockEntry.objects.count(), 0)
+
+    def test_history_is_protected_by_existing_accounting_access(self):
+        self.batch('pp2')
+        self.client.logout()
+        response = self.client.get(reverse('inventory:updates'))
+        self.assertEqual(response.status_code, 302)
+        self.assertNotContains(response, 'pp2.xlsx', status_code=302)
