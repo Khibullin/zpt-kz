@@ -301,7 +301,7 @@ def refresh_country_facets():
         selected={k:'' for k in KEYS}
         selected['country']=str(country_id)
         ids=set(apply_filters(base,selected).order_by().values_list('pk',flat=True))
-        scope=Product.objects.filter(pk__in=ids)
+        scope=filter_product_ids(Product.objects.all(), ids)
         root=load_home_facets()
         values,labels=root.get('brand',({},{}))
         allowed={str(pk) for pk in Brand.objects.filter(country_id=country_id).values_list('pk',flat=True)}
@@ -313,7 +313,7 @@ def refresh_country_facets():
         ordered=[pk for pk in root_ids if pk in ids]
         missing=ids-set(ordered)
         if missing:
-            ordered.extend(photo_ordered_products(scope.filter(pk__in=missing)).values_list('pk',flat=True))
+            ordered.extend(photo_ordered_products(filter_product_ids(scope, missing)).values_list('pk',flat=True))
         snapshot.payload={'version':1,'facets':facets,
             'home_order':dict(ids=ordered,count=len(ordered),full_order=True)}
         snapshot.built_at=timezone.now()
@@ -349,14 +349,14 @@ def refresh_brand_facets():
         selected={k:'' for k in KEYS}
         selected['brand']=str(brand_id)
         ids=set(apply_filters(base,selected).order_by().values_list('pk',flat=True))
-        scope=Product.objects.filter(pk__in=ids)
+        scope=filter_product_ids(Product.objects.all(), ids)
         facets={facet:facet_values(facet,base,selected,selected,scope=scope)
                 for facet in ('model','category','subgroup','maker')}
         root_ids=(root.get('_home_order') or {}).get('ids',[])
         ordered=[pk for pk in root_ids if pk in ids]
         missing=ids-set(ordered)
         if missing:
-            ordered.extend(photo_ordered_products(scope.filter(pk__in=missing)).values_list('pk',flat=True))
+            ordered.extend(photo_ordered_products(filter_product_ids(scope, missing)).values_list('pk',flat=True))
         snapshot.payload={'version':1,'country_id':str(brand.country_id),'facets':facets,
             'home_order':dict(ids=ordered,count=len(ordered),full_order=True)}
         snapshot.built_at=timezone.now()
@@ -432,7 +432,7 @@ def storefront(request):
             # this request. Facets and pagination reuse these narrow IDs; all
             # prices/availability are still read fresh when hydrating cards.
             ids=list(apply_filters(base,effective).order_by().values_list('pk',flat=True))
-            scopes[scope_key]=Product.objects.filter(pk__in=ids)
+            scopes[scope_key]=filter_product_ids(Product.objects.all(), ids)
         return scopes[scope_key]
     def facet(key):
         if key=='model' and not selected['brand']:
@@ -471,8 +471,8 @@ def storefront(request):
                 for v,count in sorted(values.items(),key=lambda item:labels.get(item[0],item[0]).casefold())]
     facets={k:facet(k) for k in ('country','brand','model','year','engine','category','subgroup','maker')}
     facets_finished=perf_counter()
-    found=(base.filter(pk__in=prepared_brand['home_order']['ids']) if brand_snapshot else
-           base.filter(pk__in=home_facets['_home_order']['ids']) if country_snapshot else
+    found=(filter_product_ids(base, prepared_brand['home_order']['ids']) if brand_snapshot else
+           filter_product_ids(base, home_facets['_home_order']['ids']) if country_snapshot else
            base if common else scope_for()).select_related('seller_profile','brand','car_model__brand','category').prefetch_related('kaspi_listings','selected_models__brand','selected_brands','fitments__car_model__brand')
     order={'price':F('price').asc(nulls_last=True),'-price':F('price').desc(nulls_last=True),'title':'title'}.get(selected['sort'])
     page_key='home-page-v1:'+str(request.GET.get('page','1'))[:12]
@@ -509,7 +509,7 @@ def storefront(request):
         page_cache.set(page_key,dict(ids=page_ids,count=paginator.count),30)
     # Hydration must retain the global page order: recomputing the window on
     # only these IDs would restart each category's row numbers on every page.
-    cards={product.pk:product for product in retail_annotations(found.filter(pk__in=page_ids).order_by())}
+    cards={product.pk:product for product in retail_annotations(filter_product_ids(found, page_ids).order_by())}
     page.object_list=[cards[pk] for pk in page_ids if pk in cards]
     cards_finished=perf_counter()
     for product in page:
