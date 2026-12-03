@@ -138,7 +138,10 @@ class EmployeeAccessTests(TestCase):
         self.assertContains(self.client.get(link),'Ссылка недействительна')
 
     def test_change_password_requires_current_and_preserves_own_session(self):
+        url = reverse('office_password_change')
+        self.assertRedirects(self.client.get(url), reverse('office_login')+'?next='+url)
         self.login()
+        self.assertContains(self.client.get(reverse('office_password_change')), 'Не менее 8 символов.')
         new='Another-strong-passphrase-2026!'
         response=self.client.post(reverse('office_password_change'),{'old_password':'wrong','new_password1':new,'new_password2':new})
         self.assertEqual(response.status_code,200)
