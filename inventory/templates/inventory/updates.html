@@ -71,7 +71,7 @@
 {% if analysis.sales_note %}<p class="notice">{{ analysis.sales_note }}</p>{% endif %}
 <section class="panel" id="stock-results">
 <h3>Результаты сверки остатков</h3>
-<p class="check-small">Нет строки в файле — не подтверждение нулевого остатка. Предварительные связи доступны в фильтре «Требуют сопоставления».</p>
+<p class="check-small">Сопоставление: подтверждённые связи, коды и полный артикул в названии Kaspi. Несколько карточек одного артикула требуют проверки; их остатки не суммируются. Нет строки в файле — не подтверждение нулевого остатка. Предварительные связи доступны в фильтре «Требуют сопоставления».</p>
 <nav class="check-actions" aria-label="Фильтры сверки">
 {% for option in result_filters.status_options %}<a class="button secondary" href="{{ option.url }}" {% if result_filters.status == option.value %}aria-current="page"{% endif %}>{{ option.label }} · {{ option.count }}</a>{% endfor %}
 </nav>
