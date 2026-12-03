@@ -179,11 +179,11 @@ class EmployeeAccessTests(TestCase):
         self.assertEqual(self.client.get('/office/accounting/updates/?source=sales').status_code,403)
 
     def test_short_new_password_is_rejected_and_delivery_error_is_actionable(self):
-        data={'first_name':'Test','last_name':'Person','email':'test-new@example.com','password1':'Short-new!','password2':'Short-new!'}
+        data={'first_name':'Test','last_name':'Person','email':'test-new@example.com','password1':'Az!6pQ8','password2':'Az!6pQ8'}
         response=self.client.post(reverse('office_register'),data)
-        self.assertContains(response,'15')
+        self.assertContains(response,'8 символов')
         self.assertFalse(get_user_model().objects.filter(email='test-new@example.com').exists())
-        data.update(password1=PASSWORD,password2=PASSWORD)
+        data.update(password1='Az!6pQ8x',password2='Az!6pQ8x')
         with patch('core.office_accounts.send_verification',side_effect=OSError('SMTP unavailable')):
             response=self.client.post(reverse('office_register'),data)
         self.assertEqual(response.status_code,503)

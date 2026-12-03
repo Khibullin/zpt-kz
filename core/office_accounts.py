@@ -53,8 +53,8 @@ class EmployeePasswordMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         field = self.fields.get('password1', self.fields.get('new_password1'))
-        field.validators.append(MinLengthValidator(15, message='Используйте пароль не короче 15 символов.'))
-        field.help_text = 'Не менее 15 символов. Можно использовать длинную фразу; распространённые и полностью числовые пароли не принимаются.'
+        field.validators.append(MinLengthValidator(8, message='Используйте пароль не короче 8 символов.'))
+        field.help_text = 'Не менее 8 символов. Можно использовать длинную фразу; распространённые и полностью числовые пароли не принимаются.'
 
 
 class OfficeSetPasswordForm(EmployeePasswordMixin, SetPasswordForm):
