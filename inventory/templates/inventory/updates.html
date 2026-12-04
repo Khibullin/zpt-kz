@@ -41,7 +41,20 @@ body.office-inventory #stock-desk .check-tabs .button{min-height:30px;padding:4p
 body.office-inventory #stock-desk .check-tabs a[aria-current=page]{background:#167f89;color:white;border-color:#167f89}
 body.office-inventory #stock-desk .check-filters{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0}
 body.office-inventory #stock-desk .check-search{flex:1 1 240px}
-body.office-inventory #stock-desk .check-results td{max-width:260px;overflow-wrap:anywhere}
+body.office-inventory #stock-desk .check-results table{width:100%;min-width:760px;table-layout:auto}
+body.office-inventory #stock-desk .check-results th,body.office-inventory #stock-desk .check-results td{padding:5px 7px;font-size:13px;line-height:1.25;vertical-align:top}
+body.office-inventory #stock-desk .check-results .result-code{width:150px;white-space:nowrap;overflow-wrap:normal}
+body.office-inventory #stock-desk .check-results .result-name{min-width:220px;max-width:480px}
+body.office-inventory #stock-desk .check-results .result-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.office-inventory #stock-desk .check-results .result-number{width:72px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.office-inventory #stock-desk .check-results .result-detail{width:200px;min-width:170px}
+body.office-inventory #stock-desk .check-results summary{font-size:13px;line-height:1.25}
+body.office-inventory #stock-desk .check-results .result-info{margin:6px 0 0;max-width:420px;white-space:normal;overflow-wrap:anywhere}
+body.office-inventory #stock-desk .check-results .result-info dt{margin-top:5px;font-weight:600}
+body.office-inventory #stock-desk .check-results .result-info dd{margin:1px 0 0}
+body.office-inventory #stock-desk .check-results .result-movements{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:6px 0}
+body.office-inventory #stock-desk .check-results .result-movements dt,body.office-inventory #stock-desk .check-results .result-movements dd{margin:0}
+body.office-inventory #stock-desk .check-results .result-movements dd{text-align:right;white-space:nowrap}
 body.office-inventory #stock-desk .check-rules{font-size:14px;margin:6px 0}
 body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 @media(max-width:1250px){body.office-inventory #stock-desk .check-layout{grid-template-columns:1fr}}
@@ -139,9 +152,31 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 </form>
 <p class="check-small">Найдено: <strong>{{ result_filters.count }}</strong>. Excel — вся выборка.</p>
 <div class="tablewrap check-results">
-<table><thead><tr><th>Код Rapida</th><th>SKU Kaspi</th><th>Наименование Rapida</th><th>Наименование Kaspi</th><th>Бренд</th>{% if analysis.rollforward %}<th>Начальный</th><th>Приходы / перемещения +</th><th>Выбытия / перемещения −</th><th>Новые продажи</th><th>Расчётный</th>{% endif %}<th>Rapida, шт.</th><th>Kaspi, шт.</th><th>Разница</th>{% if analysis.rollforward %}<th>Rapida − расчёт</th><th>Kaspi − расчёт</th>{% endif %}<th>Причина</th></tr></thead><tbody>
-{% for row in result_page %}<tr><td>{{ row.rapida_code|default:row.article|default:'—' }}</td><td>{{ row.kaspi_code|default:'—' }}</td><td>{{ row.rapida_name }}</td><td>{{ row.kaspi_name }}</td><td>{{ row.brand }}</td>{% if analysis.rollforward %}<td>{{ row.opening|default_if_none:'—' }}</td><td>{{ row.incoming|default_if_none:'—' }}</td><td>{{ row.outgoing|default_if_none:'—' }}</td><td>{{ row.sales_since|default_if_none:'—' }}</td><td>{{ row.expected|default_if_none:'—' }}</td>{% endif %}<td>{{ row.rapida|default_if_none:'—' }}</td><td>{{ row.kaspi|default_if_none:'—' }}</td><td>{{ row.difference|default_if_none:'—' }}</td>{% if analysis.rollforward %}<td>{{ row.delta_rapida|default_if_none:'—' }}</td><td>{{ row.delta_kaspi|default_if_none:'—' }}</td>{% endif %}<td>{{ row.reason }}{% if row.movement_note %}<br><small>{{ row.movement_note }}</small>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="16">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}</tbody>
+<table aria-label="Компактная сверка остатков"><thead><tr><th class="result-code">Артикул Rapida</th><th class="result-name">Товар</th><th class="result-number">Rapida</th><th class="result-number">Kaspi</th><th class="result-number">Разница</th>{% if analysis.rollforward %}<th class="result-number">Расчёт</th>{% endif %}<th class="result-detail">Проверка / детали</th></tr></thead><tbody>
+{% for row in result_page %}<tr>
+<td class="result-code">{{ row.rapida_code|default:row.article|default:'—' }}</td>
+<td class="result-name"><span class="result-title" title="{{ row.kaspi_name|default:row.rapida_name }}">{{ row.kaspi_name|default:row.rapida_name|default:'—' }}</span></td>
+<td class="result-number">{{ row.rapida|default_if_none:'—' }}</td><td class="result-number">{{ row.kaspi|default_if_none:'—' }}</td><td class="result-number">{{ row.difference|default_if_none:'—' }}</td>
+{% if analysis.rollforward %}<td class="result-number">{{ row.expected|default_if_none:'—' }}</td>{% endif %}
+<td class="result-detail"><details><summary>{% if not row.rapida_code %}Нет в Rapida{% elif not row.kaspi_code %}Нет в Kaspi{% elif row.needs_review %}Проверить связь{% elif row.difference != 0 %}Расхождение{% else %}Подробнее{% endif %}</summary>
+<dl class="result-info">
+<dt>Причина</dt><dd>{{ row.reason }}</dd>
+<dt>SKU Kaspi</dt><dd>{{ row.kaspi_code|default:'—' }}</dd>
+<dt>Наименование Rapida</dt><dd>{{ row.rapida_name|default:'—' }}</dd>
+<dt>Наименование Kaspi</dt><dd>{{ row.kaspi_name|default:'—' }}</dd>
+{% if row.brand %}<dt>Бренд</dt><dd>{{ row.brand }}</dd>{% endif %}
+</dl>
+{% if analysis.rollforward %}<dl class="result-movements">
+<dt>Начальный остаток</dt><dd>{{ row.opening|default_if_none:'—' }}</dd>
+<dt>Приходы / перемещения +</dt><dd>{{ row.incoming|default_if_none:'—' }}</dd>
+<dt>Выбытия / перемещения −</dt><dd>{{ row.outgoing|default_if_none:'—' }}</dd>
+<dt>Новые продажи</dt><dd>{{ row.sales_since|default_if_none:'—' }}</dd>
+<dt>Rapida − расчёт</dt><dd>{{ row.delta_rapida|default_if_none:'—' }}</dd>
+<dt>Kaspi − расчёт</dt><dd>{{ row.delta_kaspi|default_if_none:'—' }}</dd>
+</dl>{% endif %}
+{% if row.movement_note %}<p class="result-info">{{ row.movement_note }}</p>{% endif %}
+</details></td></tr>
+{% empty %}<tr><td colspan="{% if analysis.rollforward %}7{% else %}6{% endif %}">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}</tbody>
 </table></div>
 <nav class="check-pagination" aria-label="Страницы результатов"><span>Страница {{ result_page.number }} из {{ result_page.paginator.num_pages }}</span>{% if result_page.has_previous %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.previous_page_number }}#stock-results">Назад</a>{% endif %}{% if result_page.has_next %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.next_page_number }}#stock-results">Далее</a>{% endif %}</nav>
 </section>
