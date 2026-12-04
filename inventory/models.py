@@ -286,6 +286,8 @@ class ReconciliationBaseline(models.Model):
     kaspi_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+')
     sales_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+')
     sales_events = models.JSONField(default=dict, editable=False)
+    comparison_rows = models.JSONField(default=list, editable=False)
+    period_start = models.DateField(null=True, editable=False)
     ledger_cursor = models.PositiveBigIntegerField(default=0, editable=False)
     kaspi_confirmed = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

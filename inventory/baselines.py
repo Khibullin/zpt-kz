@@ -55,6 +55,9 @@ def create_baseline(as_of, rapida, kaspi, sales, user, kaspi_confirmed=False):
         raise ValueError('В файлах остатков нет строк.')
     existing=ReconciliationBaseline.objects.filter(as_of=as_of,rapida_batch=rapida,kaspi_batch=kaspi,sales_batch=sales).first()
     if existing:return existing
+    previous=current_baseline()
+    if previous and as_of < previous.as_of:
+        raise ValueError('Новая сверка не может быть старше предыдущей.')
     # Read only this explicitly selected original during checkpoint creation.
     original=ImportBatch.objects.only('original_data').get(pk=sales.pk).original_data
     if not original:raise ValueError('Оригинал отчёта продаж недоступен. Загрузите тот же файл повторно.')
@@ -64,8 +67,23 @@ def create_baseline(as_of, rapida, kaspi, sales, user, kaspi_confirmed=False):
     if not events:raise ValueError('Отчёт не содержит покупок или возвратов.')
     if max(r['occurred_on'] for r in parsed)>as_of:
         raise ValueError('Отчёт продаж содержит операции после даты контрольной точки.')
+    from .check_workspace import analyze
+    frozen=analyze(['pp2','stock','sales'],batches={'pp2':rapida,'stock':kaspi,'sales':sales})
+    if previous:
+        add_rollforward(frozen,previous)
+        events={**previous.sales_events,**events}
+    else:
+        for row in frozen['comparisons']:row['sold']=0
+    keep=('article','code','rapida_code','kaspi_code','rapida_name','kaspi_name','brand','rapida','kaspi','sold')
+    # Freeze all known events already covered by this date, including overlapping
+    # reports. A later payment row must not restart an already closed period.
+    known=goods_events(KaspiOperation.objects.filter(occurred_on__lte=as_of).values(
+        'order_id','occurred_on','operation','product'))
+    events={**events,**known}
+    rows=[{k:r.get(k) for k in keep} for r in frozen['comparisons']]
     return ReconciliationBaseline.objects.create(as_of=as_of,rapida_batch=rapida,kaspi_batch=kaspi,
-        sales_batch=sales,sales_events=events,ledger_cursor=StockEntry.objects.aggregate(last=Max('pk'))['last'] or 0,
+        sales_batch=sales,sales_events=events,comparison_rows=rows,period_start=previous.as_of if previous else as_of,
+        ledger_cursor=StockEntry.objects.aggregate(last=Max('pk'))['last'] or 0,
         created_by=user,kaspi_confirmed=kaspi_confirmed)
 
 
@@ -77,6 +95,8 @@ def add_rollforward(analysis, baseline):
     kaspi=analysis['sources'].get('stock',{}).get('batch')
     if not rapida or not kaspi:return analysis
     through=min(rapida.as_of,kaspi.as_of)
+    sales=analysis['sources'].get('sales',{}).get('batch')
+    sales_ready=bool(sales and sales.as_of>=through)
     if through<baseline.as_of:
         analysis['warning']+=' Текущие остатки старше контрольной точки; расчёт движений не выполнен.'
         return analysis
@@ -114,7 +134,7 @@ def add_rollforward(analysis, baseline):
         if code:titles[s['name'].strip().casefold()].add(code)
     financial=goods_events(KaspiOperation.objects.filter(occurred_on__gte=baseline.as_of,
         occurred_on__lte=through).values('order_id','occurred_on','operation','product'))
-    quantities=defaultdict(lambda:dict(incoming=0,outgoing=0,sales_since=0,returns_review=0,issues=[]))
+    quantities=defaultdict(lambda:dict(incoming=0,outgoing=0,sales_since=0,sold=0,returns_review=0,issues=[]))
     physical_orders=set();unmapped_moves=0
     # Every entry is counted once; only entries created after the checkpoint.
     for e in StockEntry.objects.filter(pk__gt=baseline.ledger_cursor,warehouse='PP2',
@@ -148,6 +168,7 @@ def add_rollforward(analysis, baseline):
         if factors.get(code,1)!=1:
             quantities[code]['issues'].append('Требуется подтверждение единицы продажи и пересчёт упаковок.');continue
         direction='sale' if event['operation']=='Покупка' else 'return'
+        if direction=='sale':quantities[code]['sold']+=event['quantity']
         if (event['order'],code,direction) in physical_orders:continue
         if direction=='sale':quantities[code]['sales_since']+=event['quantity']
         else:
@@ -157,7 +178,7 @@ def add_rollforward(analysis, baseline):
     for row in analysis['comparisons']:
         code=row_code(row)
         row.update(opening=None,incoming=None,outgoing=None,sales_since=None,returns_review=None,
-                   expected=None,delta_rapida=None,delta_kaspi=None,movement_note='Нет исходного остатка Rapida.')
+                   expected=None,delta_rapida=None,delta_kaspi=None,sold=None,movement_note='Нет исходного остатка Rapida.')
         if code:
             represented.add(code)
             source=opening[code];q=quantities[code]
@@ -167,6 +188,8 @@ def add_rollforward(analysis, baseline):
             if ',' in row['rapida_code'] or ',' in row['kaspi_code']:
                 issues.append('Несколько кодов / карточек: сначала подтвердите распределение остатка.')
             if source.quantity is None:issues.append('В исходном файле количество неизвестно.')
+            if not sales_ready:issues.append('Нет отчёта продаж на дату новых остатков.')
+            row['sold']=q['sold'] if not issues else None
             # A complete posted ledger sale is not subtracted again as finance.
             if not issues:
                 row['expected']=start+q['incoming']-q['outgoing']-q['sales_since']
@@ -181,14 +204,53 @@ def add_rollforward(analysis, baseline):
         q=quantities[code]
         start=source.quantity*factors.get(code,1) if source.quantity is not None else None
         expected=start+q['incoming']-q['outgoing']-q['sales_since'] if start is not None and not q['issues'] else None
-        analysis['comparisons'].append(dict(article=source.sku,code=source.sku,rapida_code='',kaspi_code='',
+        analysis['comparisons'].append(dict(article=source.sku,code=source.sku,rapida_code=source.sku,kaspi_code='',
             rapida_name=source.name,kaspi_name='',brand='',rapida=None,kaspi=None,difference=None,
             reason='Нет строки в текущих файлах; есть исходный остаток.',status='review',needs_review=True,ok=False,
             opening=start,incoming=q['incoming'],outgoing=q['outgoing'],sales_since=q['sales_since'],
             returns_review=q['returns_review'],expected=expected,delta_rapida=None,delta_kaspi=None,
-            movement_note=' '.join(q['issues'])))
+            sold=q['sold'] if sales_ready and not q['issues'] else None,movement_note=' '.join(q['issues'])))
     analysis['quantity_mismatch']=sum(r['status']=='different' for r in analysis['comparisons'])
     analysis['rollforward']={'through':through,'new_events':new_events,'unmatched_sales':len(unmatched),
-        'unmapped_moves':unmapped_moves,'baseline_events':len(baseline.sales_events)}
+        'unmapped_moves':unmapped_moves,'baseline_events':len(baseline.sales_events),
+        'sales_ready':sales_ready,'sales_as_of':sales.as_of if sales else None,
+        'sold_total':sum(q['sold'] for q in quantities.values()) if sales_ready and not unmatched and not any(q['issues'] for q in quantities.values()) else None}
     analysis['sales_note']='Покупки после контрольной точки уменьшают только расчётный остаток. Возврат денег без приёмки не увеличивает физический остаток.'
+    add_previous_columns(analysis,baseline)
     return analysis
+
+
+def add_previous_columns(analysis,baseline):
+    """Frozen comparison values stay separate from the current files and sales interval."""
+    from .check_workspace import analyze
+    previous=baseline.comparison_rows
+    if not previous:
+        previous=analyze(['pp2','stock'],batches={'pp2':baseline.rapida_batch,'stock':baseline.kaspi_batch})['comparisons']
+        previous=[dict(r,sold=0) for r in previous]
+    by_rapida=defaultdict(list);by_kaspi=defaultdict(list)
+    for n,r in enumerate(previous):
+        if r.get('rapida_code'):by_rapida[_article_code(r['rapida_code'])].append(n)
+        if r.get('kaspi_code'):by_kaspi[r['kaspi_code']].append(n)
+    used=set()
+    for row in analysis['comparisons']:
+        candidates=by_rapida.get(_article_code(row['rapida_code']),[]) or by_kaspi.get(row['kaspi_code'],[])
+        old=previous[candidates[0]] if len(candidates)==1 else {}
+        if old:used.add(candidates[0])
+        row.update(previous_rapida=old.get('rapida'),previous_kaspi=old.get('kaspi'),previous_sold=old.get('sold'))
+    for n,old in enumerate(previous):
+        if n in used:continue
+        analysis['comparisons'].append(dict(old,rapida=None,kaspi=None,sold=None,expected=None,
+            previous_rapida=old.get('rapida'),previous_kaspi=old.get('kaspi'),previous_sold=old.get('sold'),
+            difference=None,status='review',needs_review=True,ok=False,
+            reason='Позиция из предыдущей сверки отсутствует в новых файлах.'))
+    ready=analysis['rollforward']['sales_ready']
+    for row in analysis['comparisons']:
+        if not ready:
+            row['check_label']='Нет отчёта продаж'
+            row.update(expected=None,delta_rapida=None,delta_kaspi=None)
+        elif row.get('rapida') is None or row.get('kaspi') is None or row.get('sold') is None:
+            row['check_label']='Требует проверки'
+        elif row['difference'] not in (0,None) or row.get('delta_rapida') not in (0,None) or row.get('delta_kaspi') not in (0,None):
+            row['check_label']='Есть расхождение'
+        elif row['needs_review']:row['check_label']='Требует проверки'
+        else:row['check_label']='Совпадает'

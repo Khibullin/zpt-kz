@@ -47,7 +47,9 @@ class BaselineTests(TestCase):
         return b
 
     def sale(self,order='new',quantity=2,day=date(2026,12,4),operation='Покупка',suffix=''):
-        return KaspiOperation.objects.create(batch=self.sales,fingerprint=order+suffix+operation,order_id=order,
+        coverage,_=ImportBatch.objects.get_or_create(kind='sales',digest=f'coverage-{day}',
+            defaults={'as_of':day,'filename':'sales.xlsx','created_by':self.user})
+        return KaspiOperation.objects.create(batch=coverage,fingerprint=order+suffix+operation,order_id=order,
             occurred_on=day,operation=operation,product=f'Фильтр ABC12345, {quantity} шт.',revenue=100)
 
     def result(self):
@@ -122,6 +124,47 @@ class BaselineTests(TestCase):
         self.sale()
         row=self.result()['comparisons'][0]
         self.assertEqual((row['incoming'],row['outgoing'],row['sales_since'],row['expected']),(5,3,0,12))
+        self.assertEqual(row['sold'],2)
+
+    def test_stale_report_is_unknown_not_zero(self):
+        self.latest()
+        row=self.result()['comparisons'][0]
+        self.assertEqual((row['previous_rapida'],row['previous_kaspi'],row['previous_sold']),(10,10,0))
+        self.assertIsNone(row['sold'])
+        self.assertIsNone(row['expected'])
+        self.assertEqual(row['check_label'],'Нет отчёта продаж')
+        response=self.client.get(reverse('inventory:updates'),{'analyze':'1'})
+        self.assertContains(response,'Продажи за новый период не загружены')
+        self.assertFalse(response.context['analysis']['can_fix'])
+        response=self.client.post(reverse('inventory:updates'),{'action':'baseline','as_of':'2026-12-04',
+            'rapida':ImportBatch.objects.get(kind='pp2',as_of=date(2026,12,4)).pk,
+            'kaspi':ImportBatch.objects.get(kind='stock',as_of=date(2026,12,4)).pk,'sales':self.sales.pk})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(ReconciliationBaseline.objects.count(),1)
+
+    def test_two_periods_keep_frozen_columns_and_do_not_repeat_sales(self):
+        day4=date(2026,12,4);day5=date(2026,12,5)
+        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345',100),
+                    ('new','04.12.2026','Покупка','Фильтр ABC12345, 2 шт.',200)])
+        sales,_=import_file(raw,'sales','day4.xlsx',day4,self.user)
+        rapida=self.stock('pp2',8,day4);kaspi=self.stock('stock',8,day4)
+        row=self.result()['comparisons'][0]
+        self.assertEqual((row['previous_rapida'],row['previous_kaspi'],row['previous_sold'],row['sold']),(10,10,0,2))
+        response=self.client.post(reverse('inventory:updates'),{'action':'baseline','as_of':'2026-12-04',
+            'rapida':rapida.pk,'kaspi':kaspi.pk,'sales':sales.pk})
+        self.assertEqual(response.status_code,302)
+        point=ReconciliationBaseline.objects.latest('pk')
+        self.assertEqual(point.comparison_rows[0]['sold'],2)
+        self.assertEqual(create_baseline(day4,rapida,kaspi,sales,self.user).pk,point.pk)
+        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345',100),
+                    ('new','04.12.2026','Покупка','Фильтр ABC12345, 2 шт.',200),
+                    ('next','05.12.2026','Покупка','Фильтр ABC12345',100)])
+        import_file(raw,'sales','day5.xlsx',day5,self.user)
+        self.stock('pp2',7,day5);self.stock('stock',7,day5)
+        row=add_rollforward(analyze(['pp2','stock','sales']),point)['comparisons'][0]
+        self.assertEqual((row['previous_rapida'],row['previous_kaspi'],row['previous_sold']),(8,8,2))
+        self.assertEqual((row['rapida'],row['kaspi'],row['sold'],row['expected']),(7,7,1,7))
+        self.assertEqual(StockEntry.objects.count(),0)
 
     def test_absent_current_rows_are_not_lost_and_unknown_opening_is_not_zero(self):
         StockSnapshot.objects.filter(batch=self.rapida).update(quantity=None)

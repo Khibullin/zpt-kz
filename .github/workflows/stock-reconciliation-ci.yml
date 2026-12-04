@@ -14,6 +14,7 @@ on:
       - 'inventory/importing.py'
       - 'inventory/migrations/0020_reconciliationbaseline.py'
       - 'inventory/migrations/0021_authorized_reconciliation_checkpoint.py'
+      - 'inventory/migrations/0022_reconciliation_comparison_rows.py'
       - 'procurement/staff_access.py'
       - '.github/workflows/stock-reconciliation-ci.yml'
 jobs:
