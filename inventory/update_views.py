@@ -234,10 +234,12 @@ def updates(request):
     baseline=current_baseline() if can_sales else None
     if analysis and baseline:add_rollforward(analysis,baseline)
     if analysis:
+        from .reconciliation_report import row_note
         for row in analysis['comparisons']:
             for key in ('previous_rapida','previous_kaspi','previous_sold','sold','expected'):
                 row.setdefault(key,None)
             row.setdefault('check_label','Требует проверки')
+            row['note_summary'],row['note_details']=row_note(row,analysis.get('rollforward',{}).get('sales_ready'))
         rapida=analysis['sources'].get('pp2',{}).get('batch')
         kaspi=analysis['sources'].get('stock',{}).get('batch')
         sales=analysis['sources'].get('sales',{}).get('batch')

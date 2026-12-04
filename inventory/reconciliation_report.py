@@ -19,6 +19,46 @@ SORTS = (
 )
 
 
+def row_note(row, sales_ready=None):
+    """Short display note, with only exceptional evidence behind a disclosure."""
+    reason=row.get('reason','')
+    ambiguous=any(',' in row.get(k,'') for k in ('rapida_code','kaspi_code')) or 'Неоднозначное' in reason
+    difference=row.get('difference')
+    deviations=[row.get(k) for k in ('delta_rapida','delta_kaspi') if row.get(k) not in (None,0)]
+    status=row.get('status')
+    if status=='missing_rapida':summary='Нет в Rapida'
+    elif status=='missing_kaspi':summary='Нет в Kaspi'
+    elif ambiguous:summary='Неоднозначное сопоставление'
+    elif row.get('rapida') is None or row.get('kaspi') is None:
+        missing_both=row.get('rapida') is None and row.get('kaspi') is None and ('отсутствует' in reason or 'Нет строки' in reason)
+        summary='Нет в новых файлах' if missing_both else 'Нет количества'
+    elif sales_ready is False:summary='Нет отчёта продаж'
+    elif difference not in (None,0):summary=f'Расхождение: {abs(difference)} шт.'
+    elif deviations:summary=f'Отклонение от расчёта: {max(abs(n) for n in deviations)} шт.'
+    elif row.get('returns_review'):summary='Возврат без приёмки'
+    elif sales_ready and row.get('sold') is None:
+        summary='Нет исходного остатка' if row.get('opening') is None else 'Нет данных о количестве продаж'
+    else:summary='Совпадает'
+    details=[]
+    for key,label in (('incoming','Приходы / возвраты / перемещения +'),
+                      ('outgoing','Выбытия / перемещения −'),('returns_review','Возврат денег без приёмки')):
+        if row.get(key) not in (None,0):details.append((label,row[key]))
+    if deviations and row.get('expected') is not None:
+        details.append(('Ожидаемый остаток',row['expected']))
+    if ambiguous:
+        details.extend((label,row.get(key) or '—') for key,label in
+            (('rapida_code','Коды Rapida'),('kaspi_code','SKU Kaspi'),
+             ('rapida_name','Название Rapida'),('kaspi_name','Название Kaspi')))
+        details.append(('Причина',reason))
+    note=row.get('movement_note','')
+    routine=('Начало + проведённые приходы − проведённые выбытия − новые покупки.',
+             'Нет исходного остатка Rapida.','Нет отчёта продаж на дату новых остатков.',
+             'Есть возврат денег без подтверждённого физического возврата.')
+    if note and note not in routine:
+        details.append(('Пояснение',note))
+    return summary,details
+
+
 def has_status(row, status):
     return status=='all' or (row['needs_review'] if status=='review' else row['status']==status)
 
