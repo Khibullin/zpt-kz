@@ -59,9 +59,6 @@ body.office-inventory #stock-desk .check-results .result-info{margin:6px 0 0;max
 body.office-inventory #stock-desk .check-results dl.result-info{display:grid;grid-template-columns:minmax(130px,2fr) minmax(0,3fr);gap:4px 10px;max-width:none}
 body.office-inventory #stock-desk .check-results .result-info dt{margin:0;font-weight:600}
 body.office-inventory #stock-desk .check-results .result-info dd{margin:0;min-width:0}
-body.office-inventory #stock-desk .check-results .result-movements{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:6px 0}
-body.office-inventory #stock-desk .check-results .result-movements dt,body.office-inventory #stock-desk .check-results .result-movements dd{margin:0}
-body.office-inventory #stock-desk .check-results .result-movements dd{text-align:right;white-space:nowrap}
 body.office-inventory #stock-desk .check-rules{font-size:14px;margin:6px 0}
 body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 @media(max-width:1250px){body.office-inventory #stock-desk .check-layout{grid-template-columns:1fr}}
@@ -173,28 +170,9 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 <td class="result-name"><span class="result-title" title="{{ row.kaspi_name|default:row.rapida_name }}">{{ row.kaspi_name|default:row.rapida_name|default:'—' }}</span></td>
 <td class="result-number previous-block">{{ row.previous_rapida|default_if_none:'—' }}</td><td class="result-number previous-block">{{ row.previous_kaspi|default_if_none:'—' }}</td><td class="result-number previous-block">{{ row.previous_sold|default_if_none:'—' }}</td>
 <td class="result-number current-block">{{ row.rapida|default_if_none:'—' }}</td><td class="result-number current-block">{{ row.kaspi|default_if_none:'—' }}</td><td class="result-number current-block">{{ row.sold|default_if_none:'—' }}</td>
-<td class="result-detail"><details><summary>Подробности</summary>
-<dl class="result-info">
-<dt>Причина</dt><dd>{% if row.check_label == 'Нет отчёта продаж' %}Нет отчёта продаж на дату новых остатков. {% endif %}{% if row.status == 'matched' and row.needs_review %}Остатки Rapida и Kaspi совпадают · связь предварительная.{% elif row.status == 'matched' %}Остатки Rapida и Kaspi совпадают.{% else %}{{ row.reason }}{% endif %}</dd>
-<dt>Разница Rapida − Kaspi</dt><dd>{{ row.difference|default_if_none:'—' }}</dd>
-<dt>Расчётный остаток</dt><dd>{{ row.expected|default_if_none:'—' }}</dd>
-{% if baseline.period_start %}<dt>Продажи предыдущей сверки</dt><dd>{{ baseline.period_start|date:'d.m.Y' }} — {{ baseline.as_of|date:'d.m.Y' }}</dd>{% endif %}
-{% if baseline %}<dt>Продажи новой сверки</dt><dd>{{ baseline.as_of|date:'d.m.Y' }} — {{ analysis.rollforward.through|date:'d.m.Y' }}</dd>{% endif %}
-<dt>SKU Kaspi</dt><dd>{{ row.kaspi_code|default:'—' }}</dd>
-<dt>Наименование Rapida</dt><dd>{{ row.rapida_name|default:'—' }}</dd>
-<dt>Наименование Kaspi</dt><dd>{{ row.kaspi_name|default:'—' }}</dd>
-{% if row.brand %}<dt>Бренд</dt><dd>{{ row.brand }}</dd>{% endif %}
-</dl>
-{% if analysis.rollforward %}<dl class="result-movements">
-<dt>Начальный остаток</dt><dd>{{ row.opening|default_if_none:'—' }}</dd>
-<dt>Приходы / перемещения +</dt><dd>{{ row.incoming|default_if_none:'—' }}</dd>
-<dt>Выбытия / перемещения −</dt><dd>{{ row.outgoing|default_if_none:'—' }}</dd>
-<dt>Новые продажи</dt><dd>{{ row.sales_since|default_if_none:'—' }}</dd>
-<dt>Rapida − расчёт</dt><dd>{{ row.delta_rapida|default_if_none:'—' }}</dd>
-<dt>Kaspi − расчёт</dt><dd>{{ row.delta_kaspi|default_if_none:'—' }}</dd>
-</dl>{% endif %}
-{% if row.movement_note %}<p class="result-info">{{ row.movement_note }}</p>{% endif %}
-</details></td></tr>
+<td class="result-detail">{% if row.note_details %}<details><summary>{{ row.note_summary }}</summary>
+<dl class="result-info">{% for label,value in row.note_details %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+</details>{% else %}{{ row.note_summary }}{% endif %}</td></tr>
 {% empty %}<tr><td colspan="9">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}</tbody>
 </table></div>
 <nav class="check-pagination" aria-label="Страницы результатов"><span>Страница {{ result_page.number }} из {{ result_page.paginator.num_pages }}</span>{% if result_page.has_previous %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.previous_page_number }}#stock-results">Назад</a>{% endif %}{% if result_page.has_next %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.next_page_number }}#stock-results">Далее</a>{% endif %}</nav>
