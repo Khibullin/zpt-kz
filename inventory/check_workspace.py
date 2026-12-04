@@ -56,17 +56,17 @@ def _match_articles(left, right, item_articles):
     return matched, uncertain
 
 
-def _snapshots(kind):
-    batch = ImportBatch.objects.filter(kind=kind).defer('original_data').order_by('-as_of', '-pk').first()
+def _snapshots(kind, batches=None):
+    batch = batches.get(kind) if batches is not None else ImportBatch.objects.filter(kind=kind).defer('original_data').order_by('-as_of', '-pk').first()
     return batch, list(StockSnapshot.objects.filter(batch=batch).only('sku','name','quantity','brand')) if batch else []
 
 
-def analyze(chosen):
+def analyze(chosen, batches=None):
     chosen = [k for k in KINDS if k in chosen]
     sources={}
     for kind in chosen:
         if kind=='sales':
-            batch=ImportBatch.objects.filter(kind='sales').defer('original_data').order_by('-as_of','-pk').first()
+            batch=batches.get(kind) if batches is not None else ImportBatch.objects.filter(kind='sales').defer('original_data').order_by('-as_of','-pk').first()
             # Sales may span several uploaded reports; fingerprints de-duplicate overlapping lines.
             operations=KaspiOperation.objects.all()
             sales=operations.aggregate(first=__import__('django.db.models',fromlist=['Min']).Min('occurred_on'),
@@ -74,7 +74,7 @@ def analyze(chosen):
             sources[kind]={'batch':batch,'count':operations.count(),'orders':operations.values('order_id').distinct().count(),
                            'period':sales,'products':operations.exclude(product='').values('product').distinct().count()}
         else:
-            batch,rows=_snapshots(kind)
+            batch,rows=_snapshots(kind,batches)
             known=[s.quantity for s in rows if s.quantity is not None]
             codes=[s.sku.strip() for s in rows if s.sku]
             sources[kind]={'batch':batch,'rows':rows,'count':len(rows),'assortment':len(set(codes)),

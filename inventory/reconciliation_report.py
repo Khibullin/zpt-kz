@@ -72,11 +72,19 @@ def export_xlsx(rows, analysis, filters):
     if analysis['warning']:append([analysis['warning']])
     headings=['Код Rapida','SKU Kaspi','Наименование Rapida','Наименование Kaspi','Бренд','Rapida, шт.','Kaspi, шт.','Разница Rapida − Kaspi','Причина','Требует сопоставления']
     if rolling:headings+=['Начальный остаток','Проведённые приходы / возвраты / перемещения +','Проведённые выбытия / перемещения −','Новые продажи','Расчётный остаток','Rapida − расчёт','Kaspi − расчёт','Возвраты денег без приёмки','Примечание к движениям']
+    if rolling:
+        old=point.as_of.strftime('%d.%m.%Y')
+        current=analysis['rollforward']['through'].strftime('%d.%m.%Y')
+        rapida_date=analysis['sources']['pp2']['batch'].as_of.strftime('%d.%m.%Y')
+        kaspi_date=analysis['sources']['stock']['batch'].as_of.strftime('%d.%m.%Y')
+        headings += [f'Предыдущая Rapida · {old}',f'Предыдущая Kaspi · {old}',f'Предыдущие продажи · {old}',
+                     f'Новая Rapida · {rapida_date}',f'Новая Kaspi · {kaspi_date}',f'Продано · {old} — {current}','Проверка']
     append(headings)
     header=sheet.max_row
     for r in rows:
         values=[r['rapida_code'],r['kaspi_code'],r['rapida_name'],r['kaspi_name'],r['brand'],r['rapida'],r['kaspi'],r['difference'],r['reason'],'Да' if r['needs_review'] else 'Нет']
         if rolling:values+=[r.get(k) for k in ('opening','incoming','outgoing','sales_since','expected','delta_rapida','delta_kaspi','returns_review','movement_note')]
+        if rolling:values += [r.get(k) for k in ('previous_rapida','previous_kaspi','previous_sold','rapida','kaspi','sold','check_label')]
         append(values)
     for cell in sheet[header]:cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='167F89')
     sheet.freeze_panes=f'F{header+1}';sheet.auto_filter.ref=f'A{header}:{get_column_letter(len(headings))}{sheet.max_row}'

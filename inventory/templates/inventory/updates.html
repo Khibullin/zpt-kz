@@ -47,6 +47,12 @@ body.office-inventory #stock-desk .check-results .result-code{width:150px;white-
 body.office-inventory #stock-desk .check-results .result-name{min-width:220px;max-width:480px}
 body.office-inventory #stock-desk .check-results .result-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 body.office-inventory #stock-desk .check-results .result-number{width:72px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.office-inventory #stock-desk .check-results th{position:static}
+body.office-inventory #stock-desk .check-results .previous-block{background:#f1f3f6}
+body.office-inventory #stock-desk .check-results .current-block{background:#eaf8f5}
+body.office-inventory #stock-desk .check-results .block-heading{text-align:center;font-weight:700;white-space:nowrap}
+body.office-inventory #stock-desk .check-results .previous-heading{background:#e1e6eb}
+body.office-inventory #stock-desk .check-results .current-heading{background:#d3f0ea}
 body.office-inventory #stock-desk .check-results .result-detail{width:200px;min-width:170px}
 body.office-inventory #stock-desk .check-results summary{font-size:13px;line-height:1.25}
 body.office-inventory #stock-desk .check-results .result-info{margin:6px 0 0;max-width:420px;white-space:normal;overflow-wrap:anywhere}
@@ -107,6 +113,7 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 <p><label>{{ baseline_form.kaspi_confirmed }} {{ baseline_form.kaspi_confirmed.label }}</label></p>
 <button name="action" value="baseline" type="submit">Зафиксировать точку</button>
 </form></details>{% endif %}
+{% if checkpoint_history %}<details><summary>История зафиксированных сверок</summary><ul>{% for point in checkpoint_history %}<li>№{{ point.pk }} · {{ point.as_of|date:'d.m.Y' }} · сохранено {{ point.created_at|date:'d.m.Y H:i' }}</li>{% endfor %}</ul></details>{% endif %}
 </section>{% endif %}
 <section class="panel">
 <form method="get" action="{% url 'inventory:updates' %}" class="check-run">
@@ -137,7 +144,8 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 </section>
 <section class="panel" id="stock-results">
 <h2>Результаты сверки остатков</h2>
-{% if analysis.rollforward %}<p class="check-small">Движения от {{ baseline.as_of|date:'d.m.Y' }} по {{ analysis.rollforward.through|date:'d.m.Y' }}. В исходном отчёте {{ analysis.rollforward.baseline_events }} товарных событий; новых после точки: {{ analysis.rollforward.new_events }}. Без сопоставления: {{ analysis.rollforward.unmatched_sales }} событий продаж и {{ analysis.rollforward.unmapped_moves }} складских записей.</p>{% endif %}
+{% if analysis.rollforward %}<p class="check-small">Движения от {{ baseline.as_of|date:'d.m.Y' }} по {{ analysis.rollforward.through|date:'d.m.Y' }}. В исходном отчёте {{ analysis.rollforward.baseline_events }} товарных событий; {% if analysis.rollforward.sales_ready %}новых после точки: {{ analysis.rollforward.new_events }}.{% else %}Новый период без свежего отчёта продаж.{% endif %} Без сопоставления: {{ analysis.rollforward.unmatched_sales }} событий продаж и {{ analysis.rollforward.unmapped_moves }} складских записей.</p>{% endif %}
+{% if analysis.rollforward %}<p class="check-small">{% if analysis.rollforward.sales_ready %}Продано за период {{ baseline.as_of|date:'d.m.Y' }} — {{ analysis.rollforward.through|date:'d.m.Y' }}: <strong>{{ analysis.rollforward.sold_total|default_if_none:'требует проверки' }}{% if analysis.rollforward.sold_total != None %} шт.{% endif %}</strong> по сопоставленным товарам.{% else %}<strong>Продажи за новый период не загружены.</strong> Отчёт по {{ analysis.rollforward.sales_as_of|date:'d.m.Y'|default:'—' }}; нужен отчёт на дату новых остатков.{% endif %}</p>{% endif %}
 <details class="check-rules"><summary>Правила сопоставления</summary><p>Подтверждённые связи, коды и полный артикул в названии Kaspi. Несколько карточек одного артикула требуют проверки; их остатки не суммируются. Нет строки в файле — не подтверждение нулевого остатка. Предварительные связи доступны в фильтре «Требуют сопоставления».</p></details>
 <nav class="check-actions check-tabs" aria-label="Фильтры сверки">
 {% for option in result_filters.status_options %}<a class="button secondary" href="{{ option.url }}" {% if result_filters.status == option.value %}aria-current="page"{% endif %}>{{ option.label }} · {{ option.count }}</a>{% endfor %}
@@ -152,15 +160,25 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 </form>
 <p class="check-small">Найдено: <strong>{{ result_filters.count }}</strong>. Excel — вся выборка.</p>
 <div class="tablewrap check-results">
-<table aria-label="Компактная сверка остатков"><thead><tr><th class="result-code">Артикул Rapida</th><th class="result-name">Товар</th><th class="result-number">Rapida</th><th class="result-number">Kaspi</th><th class="result-number">Разница</th>{% if analysis.rollforward %}<th class="result-number">Расчёт</th>{% endif %}<th class="result-detail">Проверка / детали</th></tr></thead><tbody>
+<table aria-label="Предыдущая и новая сверка остатков"><thead><tr>
+<th rowspan="2" class="result-code">Артикул Rapida</th><th rowspan="2" class="result-name">Товар</th>
+<th colspan="3" scope="colgroup" class="block-heading previous-heading">Предыдущая сверка · {{ baseline.as_of|date:'d.m.Y'|default:'не зафиксирована' }}</th>
+<th colspan="3" scope="colgroup" class="block-heading current-heading">Новая сверка · {% if analysis.comparison_dates.rapida == analysis.comparison_dates.kaspi %}{{ analysis.comparison_dates.rapida|date:'d.m.Y'|default:'—' }}{% else %}Rapida {{ analysis.comparison_dates.rapida|date:'d.m.Y'|default:'—' }} / Kaspi {{ analysis.comparison_dates.kaspi|date:'d.m.Y'|default:'—' }}{% endif %}</th>
+<th rowspan="2" class="result-detail">Проверка / примечание</th></tr><tr>
+<th class="result-number previous-block" scope="col">Rapida</th><th class="result-number previous-block" scope="col">Kaspi</th><th class="result-number previous-block" scope="col" title="Продажи за период предыдущей сверки; в стартовой точке — 0">Продано</th>
+<th class="result-number current-block" scope="col">Rapida</th><th class="result-number current-block" scope="col">Kaspi</th><th class="result-number current-block" scope="col" title="Продажи между предыдущей и новой сверками">Продано</th></tr></thead><tbody>
 {% for row in result_page %}<tr>
 <td class="result-code">{{ row.rapida_code|default:row.article|default:'—' }}</td>
 <td class="result-name"><span class="result-title" title="{{ row.kaspi_name|default:row.rapida_name }}">{{ row.kaspi_name|default:row.rapida_name|default:'—' }}</span></td>
-<td class="result-number">{{ row.rapida|default_if_none:'—' }}</td><td class="result-number">{{ row.kaspi|default_if_none:'—' }}</td><td class="result-number">{{ row.difference|default_if_none:'—' }}</td>
-{% if analysis.rollforward %}<td class="result-number">{{ row.expected|default_if_none:'—' }}</td>{% endif %}
-<td class="result-detail"><details><summary>{% if not row.rapida_code %}Нет в Rapida{% elif not row.kaspi_code %}Нет в Kaspi{% elif row.needs_review %}Проверить связь{% elif row.difference != 0 %}Расхождение{% else %}Подробнее{% endif %}</summary>
+<td class="result-number previous-block">{{ row.previous_rapida|default_if_none:'—' }}</td><td class="result-number previous-block">{{ row.previous_kaspi|default_if_none:'—' }}</td><td class="result-number previous-block">{{ row.previous_sold|default_if_none:'—' }}</td>
+<td class="result-number current-block">{{ row.rapida|default_if_none:'—' }}</td><td class="result-number current-block">{{ row.kaspi|default_if_none:'—' }}</td><td class="result-number current-block">{{ row.sold|default_if_none:'—' }}</td>
+<td class="result-detail"><details><summary>{{ row.check_label }}</summary>
 <dl class="result-info">
 <dt>Причина</dt><dd>{{ row.reason }}</dd>
+<dt>Разница Rapida − Kaspi</dt><dd>{{ row.difference|default_if_none:'—' }}</dd>
+<dt>Расчётный остаток</dt><dd>{{ row.expected|default_if_none:'—' }}</dd>
+{% if baseline.period_start %}<dt>Продажи предыдущей сверки</dt><dd>{{ baseline.period_start|date:'d.m.Y' }} — {{ baseline.as_of|date:'d.m.Y' }}</dd>{% endif %}
+{% if baseline %}<dt>Продажи новой сверки</dt><dd>{{ baseline.as_of|date:'d.m.Y' }} — {{ analysis.rollforward.through|date:'d.m.Y' }}</dd>{% endif %}
 <dt>SKU Kaspi</dt><dd>{{ row.kaspi_code|default:'—' }}</dd>
 <dt>Наименование Rapida</dt><dd>{{ row.rapida_name|default:'—' }}</dd>
 <dt>Наименование Kaspi</dt><dd>{{ row.kaspi_name|default:'—' }}</dd>
@@ -176,9 +194,13 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 </dl>{% endif %}
 {% if row.movement_note %}<p class="result-info">{{ row.movement_note }}</p>{% endif %}
 </details></td></tr>
-{% empty %}<tr><td colspan="{% if analysis.rollforward %}7{% else %}6{% endif %}">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}</tbody>
+{% empty %}<tr><td colspan="9">По выбранным фильтрам позиций нет.</td></tr>{% endfor %}</tbody>
 </table></div>
 <nav class="check-pagination" aria-label="Страницы результатов"><span>Страница {{ result_page.number }} из {{ result_page.paginator.num_pages }}</span>{% if result_page.has_previous %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.previous_page_number }}#stock-results">Назад</a>{% endif %}{% if result_page.has_next %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.next_page_number }}#stock-results">Далее</a>{% endif %}</nav>
+{% if can_set_baseline and baseline %}<form method="post" class="check-actions" action="{% url 'inventory:updates' %}">{% csrf_token %}
+<input type="hidden" name="as_of" value="{{ analysis.comparison_dates.rapida|date:'Y-m-d' }}"><input type="hidden" name="rapida" value="{{ analysis.sources.pp2.batch.pk }}"><input type="hidden" name="kaspi" value="{{ analysis.sources.stock.batch.pk }}"><input type="hidden" name="sales" value="{{ analysis.sources.sales.batch.pk }}">
+<button type="submit" name="action" value="baseline" {% if not analysis.can_fix %}disabled{% endif %}>Зафиксировать сверку</button><span class="check-small">Новая сверка станет предыдущей. История сохраняется.{% if not analysis.can_fix %} Нужны три файла на одну дату.{% endif %}</span>
+</form>{% endif %}
 </section>
 {% endif %}
 <details class="panel"><summary>Управление исходными файлами</summary><p>Удаление оригинала не удаляет импортированные данные и складские документы.</p>

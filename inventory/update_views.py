@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from .permissions import accounting_access
-from .models import ImportBatch,ImportPreview,PreviewFile,StockSnapshot,KaspiOperation,Item,ItemAlias,StockEntry
+from .models import ImportBatch,ImportPreview,PreviewFile,StockSnapshot,KaspiOperation,Item,ItemAlias,StockEntry,ReconciliationBaseline
 from .importing import parse_file,import_file
 from .baselines import current_baseline, create_baseline, add_rollforward
 
@@ -231,7 +231,18 @@ def updates(request):
     if not can_sales:chosen=[k for k in chosen if k!='sales']
     analysis=analyze(chosen) if request.GET.get('analyze')=='1' or request.GET.get('export')=='xlsx' else None
     baseline=current_baseline() if can_sales else None
-    if analysis and baseline and 'sales' in chosen:add_rollforward(analysis,baseline)
+    if analysis and baseline:add_rollforward(analysis,baseline)
+    if analysis:
+        for row in analysis['comparisons']:
+            for key in ('previous_rapida','previous_kaspi','previous_sold','sold','expected'):
+                row.setdefault(key,None)
+            row.setdefault('check_label','Требует проверки')
+        rapida=analysis['sources'].get('pp2',{}).get('batch')
+        kaspi=analysis['sources'].get('stock',{}).get('batch')
+        sales=analysis['sources'].get('sales',{}).get('batch')
+        analysis['comparison_dates']={'rapida':rapida.as_of if rapida else None,'kaspi':kaspi.as_of if kaspi else None}
+        analysis['can_fix']=bool(can_set_baseline and rapida and kaspi and sales and
+            rapida.as_of==kaspi.as_of==sales.as_of and analysis.get('rollforward',{}).get('sales_ready'))
     from .reconciliation_report import selection, export_xlsx
     selected,filters=selection(analysis['comparisons'] if analysis else [],request.GET)
     if request.GET.get('export')=='xlsx':return export_xlsx(selected,analysis,filters)
@@ -267,6 +278,7 @@ def updates(request):
         'reviews':reviews,'expired':expired,'analysis':analysis,'result_page':result_page,
         'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters,
         'history_page':history_page,'history_querystring':history_params.urlencode(),
+        'checkpoint_history':ReconciliationBaseline.objects.values('pk','as_of','created_at').order_by('-as_of','-pk')[:5] if can_sales else [],
         'baseline':baseline,'baseline_form':baseline_form,'can_set_baseline':can_set_baseline})
 
 
