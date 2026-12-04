@@ -229,7 +229,8 @@ def updates(request):
     chosen=request.GET.getlist('source')
     if not chosen:chosen=['pp2','stock']+(['sales'] if can_sales else [])
     if not can_sales:chosen=[k for k in chosen if k!='sales']
-    analysis=analyze(chosen) if request.GET.get('analyze')=='1' or request.GET.get('export')=='xlsx' else None
+    # The section's plain navigation URL must show saved-source results too.
+    analysis=analyze(chosen)
     baseline=current_baseline() if can_sales else None
     if analysis and baseline:add_rollforward(analysis,baseline)
     if analysis:
