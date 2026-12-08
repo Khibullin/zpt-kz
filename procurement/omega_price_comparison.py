@@ -99,7 +99,7 @@ def compare_rows(old_rows, new_rows):
     return sorted(result, key=lambda r: (r['brand'].casefold(), r['article'].casefold()))
 
 
-def excel_response(rows, old, new, label, profitable):
+def excel_response(rows, old, new, label, profitable, mode):
     from openpyxl import Workbook
     book = Workbook(write_only=True)
     sheet = book.create_sheet('Сравнение Omega')
@@ -116,12 +116,26 @@ def excel_response(rows, old, new, label, profitable):
     append(['Старый', old.checked_on.isoformat(), old.filename])
     append(['Новый', new.checked_on.isoformat(), new.filename])
     append(['Фильтр', label, 'Только выгодные' if profitable else 'Все товары'])
-    append(['Бренд', 'Артикул', 'Наименование', 'Старая цена, ₸', 'Новая цена, ₸',
-            'Изменение, ₸', 'Изменение, %', 'Старый остаток', 'Новый остаток', 'Результат'])
+    if mode == 'new':
+        append(['Бренд', 'Артикул', 'Наименование', 'Новая цена, ₸', 'Остаток'])
+    elif mode == 'cheaper':
+        append(['Бренд', 'Артикул', 'Наименование', 'Старая цена, ₸', 'Новая цена, ₸',
+                'Снижение, ₸', 'Снижение, %', 'Остаток'])
+    else:
+        append(['Бренд', 'Артикул', 'Наименование', 'Старая цена, ₸', 'Новая цена, ₸',
+                'Изменение, ₸', 'Изменение, %', 'Старый остаток', 'Новый остаток', 'Результат'])
     for r in rows:
-        append([r['brand'], r['article'], r['name'], r.get('old_price_text',r['old_price']), r.get('new_price_text',r['new_price']),
-                r['delta'], round(r['percent'], 2) if r['percent'] is not None else None,
-                r['old_stock'], r['new_stock'], r['status']])
+        values = [r['brand'], r['article'], r['name']]
+        if mode == 'new':
+            values += [r['new_price'], r['new_stock']]
+        elif mode == 'cheaper':
+            values += [r['old_price'], r['new_price'], -r['delta'],
+                       round(-r['percent'], 2), r['new_stock']]
+        else:
+            values += [r.get('old_price_text',r['old_price']), r.get('new_price_text',r['new_price']),
+                       r['delta'], round(r['percent'], 2) if r['percent'] is not None else None,
+                       r['old_stock'], r['new_stock'], r['status']]
+        append(values)
     output = BytesIO(); book.save(output)
     response = HttpResponse(output.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = f'attachment; filename="Omega_compare_{old.checked_on}_{new.checked_on}.xlsx"'
@@ -177,26 +191,37 @@ def omega_prices(request):
                             OmegaPriceList.objects.values_list('rows', flat=True).get(pk=new.pk))
     elif old and new:
         messages.error(request, 'Выберите разные прайсы: дата старого должна быть не позже нового.')
-    mode = request.GET.get('mode', 'changed')
-    if mode not in dict(FILTERS): mode = 'changed'
+    mode = request.GET.get('mode', 'new')
+    if mode not in dict(FILTERS): mode = 'new'
     q = request.GET.get('q', '').strip()[:120]
-    profitable = request.GET.get('profitable') == '1'
+    profitable = mode == 'cheaper' and request.GET.get('profitable') == '1'
     if q:
         rows = [r for r in rows if q.casefold() in f'{r["brand"]} {r["article"]} {r["name"]}'.casefold()]
+    counts = {code: sum(bool(r['tags']) if code == 'changed' else (True if code == 'all' else code in r['tags']) for r in rows) for code, _ in FILTERS}
     if profitable:
         keys = {tuple(str(v).strip().casefold() for v in pair) for pair in
                 PermanentBuyingItem.objects.filter(offer__supplier__name__in=['Omega', 'Омега']).values_list('offer__brand', 'offer__article')}
         rows = [r for r in rows if identity(r) in keys]
-    counts = {code: sum(bool(r['tags']) if code == 'changed' else (True if code == 'all' else code in r['tags']) for r in rows) for code, _ in FILTERS}
+    if profitable:
+        counts['cheaper'] = sum('cheaper' in r['tags'] for r in rows)
     rows = [r for r in rows if mode == 'all' or (bool(r['tags']) if mode == 'changed' else mode in r['tags'])]
     if request.GET.get('export') == '1' and valid_pair:
-        return excel_response(rows, old, new, dict(FILTERS)[mode] + (f'; поиск: {q}' if q else ''), profitable)
+        return excel_response(rows, old, new, dict(FILTERS)[mode] + (f'; поиск: {q}' if q else ''), profitable, mode)
     page = Paginator(rows, 50).get_page(request.GET.get('page'))
     params = request.GET.copy(); params.pop('page', None); params.pop('export', None)
     if old: params['old'] = old.pk
     if new: params['new'] = new.pk
     params['mode'] = mode
+    if not profitable: params.pop('profitable', None)
+    tabs = []
+    for code, label in [('new', 'Новые товары'), ('cheaper', 'Подешевели')]:
+        query = params.copy(); query['mode'] = code
+        if code == 'new': query.pop('profitable', None)
+        tabs.append(dict(code=code, label=label, count=counts[code], query=query.urlencode()))
+    for item in rows:
+        if 'cheaper' in item['tags']:
+            item['reduction'], item['reduction_percent'] = -item['delta'], -item['percent']
     return render(request, 'procurement/omega_prices.html', context(request,
         history=history, old=old, new=new, valid_pair=valid_pair, page=page, q=q, mode=mode,
-        profitable=profitable, filters=[(code, label, counts[code]) for code, label in FILTERS],
+        profitable=profitable, tabs=tabs, filters=[(code, label, counts[code]) for code, label in FILTERS if code not in ('new', 'cheaper')],
         page_query=params.urlencode(), today=timezone.localdate().isoformat(), total=len(rows)))

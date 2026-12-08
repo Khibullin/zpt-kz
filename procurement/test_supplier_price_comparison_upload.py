@@ -68,7 +68,7 @@ class OmegaWorkspaceTests(TestCase):
         self.upload([['NGK','A','Свеча',100,2]])
         response=self.upload([['NGK','A','Свеча',90,3]],'2026-12-04')
         self.assertEqual(OmegaPriceList.objects.count(),2)
-        self.assertContains(response,'Подешевел')
+        self.assertEqual(self.client.get(self.url, {'mode':'cheaper'}).context['total'],1)
         self.assertContains(response,'Прайсы Omega')
         self.assertNotContains(response,'ZakaZAuto')
         self.assertNotContains(response,'Phaeton')
@@ -112,7 +112,7 @@ class OmegaWorkspaceTests(TestCase):
         PermanentBuyingItem.objects.create(offer=self.offer, title='Свеча', cost_snapshot=100, kaspi_price_snapshot=500, commission_snapshot=10, expenses_snapshot=50, profit_snapshot=300, roi_snapshot=300)
         self.upload([['NGK','A','Свеча',100,2],['CTR','B','Деталь',200,2]])
         self.upload([['NGK','A','Свеча',90,2],['CTR','B','Деталь',190,2]],'2026-12-04')
-        response=self.client.get(self.url,{'profitable':'1'})
+        response=self.client.get(self.url,{'profitable':'1','mode':'cheaper'})
         self.assertEqual(response.context['total'],1)
 
     def test_employee_upload_and_export_require_distinct_grants(self):
@@ -129,7 +129,47 @@ class OmegaWorkspaceTests(TestCase):
         self.upload([['NGK','A','Свеча',90,2]],'2026-12-04')
         response=self.upload([['NGK','A','Свеча',100,2]],'2026-12-01')
         self.assertTrue(response.context['valid_pair'])
-        self.assertContains(response,'Подешевел')
+        self.assertEqual(self.client.get(self.url, {'mode':'cheaper'}).context['total'],1)
+
+    def test_primary_tabs_default_new_and_preserve_pair_search_and_paging(self):
+        self.upload([['NGK','A','Свеча',100,2], ['NGK','B','Свеча',100,0]])
+        self.upload([['NGK','A','Свеча',90,3], ['NGK','B','Свеча',100,2]] +
+                    [['NGK',f'NEW{i}','Свеча',150,0] for i in range(60)], '2026-12-04')
+        response=self.client.get(self.url)
+        self.assertEqual(response.context['mode'],'new')
+        self.assertEqual(response.context['total'],60)
+        self.assertContains(response,'Новые товары · 60')
+        self.assertContains(response,'Подешевели · 1')
+        self.assertNotContains(response,'<th>Старая цена, ₸</th>',html=True)
+        self.assertEqual(len(response.context['page']),50)
+        params={'old':response.context['old'].pk, 'new':response.context['new'].pk, 'q':'Свеча'}
+        response=self.client.get(self.url,params)
+        cheaper_url='?' + response.context['tabs'][1]['query']
+        response=self.client.get(self.url+cheaper_url)
+        self.assertEqual(response.context['total'],1)
+        self.assertEqual(response.context['q'],'Свеча')
+        self.assertEqual(response.context['page'][0]['reduction'],Decimal('10'))
+        self.assertContains(response,'<th>Снижение, %</th>',html=True)
+        self.assertContains(response,'Из «Выгодных к закупке»')
+        response=self.client.get(self.url,{**params,'mode':'new','page':2})
+        self.assertEqual(len(response.context['page']),10)
+        self.assertEqual(response.context['mode'],'new')
+
+    def test_exports_use_selected_table_columns_and_positive_reduction(self):
+        self.upload([['NGK','A','Свеча',100,2]])
+        self.upload([['NGK','A','Свеча',90,3], ['NGK','NEW','Новинка',250,5]], '2026-12-04')
+        response=self.client.get(self.url,{'mode':'new','export':'1'})
+        sheet=load_workbook(BytesIO(response.content)).active
+        self.assertEqual(sheet.max_column,5)
+        self.assertEqual(sheet['B6'].value,'NEW')
+        self.assertEqual(sheet['D6'].value,250)
+        response=self.client.get(self.url,{'mode':'cheaper','export':'1'})
+        sheet=load_workbook(BytesIO(response.content)).active
+        self.assertEqual(sheet.max_column,8)
+        self.assertEqual(sheet['B6'].value,'A')
+        self.assertEqual(sheet['F6'].value,10)
+        self.assertEqual(sheet['G6'].value,10)
+        self.assertEqual(sheet['H6'].value,'3')
 
 
 from importlib import import_module

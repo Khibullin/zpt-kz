@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Прайсы Omega</h1>
 <style>
-.omega-panel{background:white;border:1px solid var(--border);border-radius:8px;padding:16px;margin:16px 0}.omega-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.omega-controls label{display:flex;flex-direction:column;gap:6px}.omega-controls select{max-width:420px}.omega-table th,.omega-table td{padding:8px 10px}.omega-down{color:#078446}.omega-up{color:#a13e26}.omega-history{margin-top:22px}.omega-history li{margin:10px 0}.omega-controls .check{flex-direction:row;align-items:center;padding:10px 0}.omega-controls .check input{width:auto}
+.omega-panel{background:white;border:1px solid var(--border);border-radius:8px;padding:16px;margin:16px 0}.omega-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.omega-controls label{display:flex;flex-direction:column;gap:6px}.omega-controls select{max-width:420px}.omega-table th,.omega-table td{padding:8px 10px}.omega-main-table{min-width:650px}.omega-tabs{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.omega-tabs a[aria-current="page"]{background:var(--teal,#008f87);color:white;border-color:var(--teal,#008f87)}.omega-other{margin-top:12px}.omega-other summary{cursor:pointer}.omega-down{color:#078446}.omega-up{color:#a13e26}.omega-history{margin-top:22px}.omega-history li{margin:10px 0}.omega-controls .check{flex-direction:row;align-items:center;padding:10px 0}.omega-controls .check input{width:auto}
 </style>
 <form method="post" enctype="multipart/form-data" class="omega-panel omega-controls">
 {% csrf_token %}
@@ -19,18 +19,44 @@
 <label>Новый прайс<select name="new" required>{% for batch in history %}<option value="{{ batch.pk }}" {% if new.pk == batch.pk %}selected{% endif %}>{{ batch.checked_on|date:'d.m.Y' }} · {{ batch.filename }}</option>{% endfor %}</select></label>
 <button class="primary">Сравнить</button>
 </div>
-<div class="omega-controls" style="margin-top:14px">
-<label>Показать<select name="mode">{% for code,label,count in filters %}<option value="{{ code }}" {% if mode == code %}selected{% endif %}>{{ label }}{% if valid_pair %} · {{ count }}{% endif %}</option>{% endfor %}</select></label>
+</form>
+{% if valid_pair %}<nav class="omega-tabs" aria-label="Результаты сравнения прайсов">
+{% for tab in tabs %}<a class="button" href="?{{ tab.query }}" {% if mode == tab.code %}aria-current="page"{% endif %}>{{ tab.label }} · {{ tab.count }}</a>{% endfor %}
+</nav>{% endif %}
+<form method="get" class="omega-panel">
+<input type="hidden" name="old" value="{{ old.pk|default:'' }}"><input type="hidden" name="new" value="{{ new.pk|default:'' }}">
+<input type="hidden" name="mode" value="{{ mode }}">
+<div class="omega-controls">
+
 <label>Поиск<input name="q" value="{{ q }}" placeholder="Бренд, артикул, название"></label>
-<label class="check"><input type="checkbox" name="profitable" value="1" {% if profitable %}checked{% endif %}>Из «Выгодных к закупке»</label>
+{% if mode == "cheaper" %}<label class="check"><input type="checkbox" name="profitable" value="1" {% if profitable %}checked{% endif %}>Из «Выгодных к закупке»</label>{% endif %}
 <button>Показать</button>
 {% if valid_pair %}<a class="button" href="?{{ page_query }}&amp;export=1">Скачать Excel</a>{% endif %}
 <a class="button" href="{% url 'procurement:supplier_price_comparison' %}">Сбросить</a>
 </div>
 </form>
+{% if valid_pair %}<details class="omega-other" {% if mode != 'new' and mode != 'cheaper' %}open{% endif %}>
+<summary>Другие изменения</summary>
+<form method="get" class="omega-controls" style="margin-top:10px">
+<input type="hidden" name="old" value="{{ old.pk }}"><input type="hidden" name="new" value="{{ new.pk }}">
+<input type="hidden" name="q" value="{{ q }}">
+<label>Показать<select name="mode">{% for code,label,count in filters %}<option value="{{ code }}" {% if mode == code %}selected{% endif %}>{{ label }} · {{ count }}</option>{% endfor %}</select></label>
+<button>Открыть</button>
+</form></details>{% endif %}
 {% endif %}
 {% if valid_pair %}
 <p>Найдено: <strong>{{ total }}</strong> · {{ old.checked_on|date:'d.m.Y' }} → {{ new.checked_on|date:'d.m.Y' }}</p>
+{% if mode == 'new' or mode == 'cheaper' %}
+<div class="tablewrap"><table class="omega-table omega-main-table">
+<thead><tr><th>Бренд / артикул</th><th>Наименование</th>{% if mode == 'cheaper' %}<th>Старая цена, ₸</th>{% endif %}<th>Новая цена, ₸</th>{% if mode == 'cheaper' %}<th>Снижение, ₸</th><th>Снижение, %</th>{% endif %}<th>Остаток</th></tr></thead>
+<tbody>{% for row in page %}<tr>
+<td><strong>{{ row.brand }}</strong><br>{{ row.article }}</td><td>{{ row.name }}</td>
+{% if mode == 'cheaper' %}<td class="money">{{ row.old_price }}</td>{% endif %}<td class="money">{{ row.new_price }}</td>
+{% if mode == 'cheaper' %}<td class="money omega-down">{{ row.reduction }}</td><td class="money omega-down">{{ row.reduction_percent|floatformat:1 }}%</td>{% endif %}
+<td>{{ row.new_stock|default:'Не указан' }}</td>
+</tr>{% empty %}<tr><td colspan="{% if mode == 'new' %}4{% else %}7{% endif %}">{% if mode == 'new' %}Новых товаров по выбранным условиям нет.{% else %}Подешевевших товаров по выбранным условиям нет.{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
 <div class="tablewrap"><table class="omega-table">
 <thead><tr><th>Бренд / артикул</th><th>Наименование</th><th>Старая цена, ₸</th><th>Новая цена, ₸</th><th>Изменение, ₸</th><th>Изменение, %</th><th>Старый остаток</th><th>Новый остаток</th><th>Результат</th></tr></thead>
 <tbody>{% for row in page %}<tr>
@@ -41,6 +67,7 @@
 <td>{{ row.old_stock|default_if_none:'—'|default:'Не указан' }}</td><td>{{ row.new_stock|default_if_none:'—'|default:'Не указан' }}</td><td>{{ row.status }}</td>
 </tr>{% empty %}<tr><td colspan="9">По выбранным условиям товаров нет.</td></tr>{% endfor %}</tbody>
 </table></div>
+{% endif %}
 {% if page.paginator.num_pages > 1 %}<nav class="pagination" aria-label="Страницы сравнения">
 {% if page.has_previous %}<a href="?{{ page_query }}&amp;page=1">Первая</a><a href="?{{ page_query }}&amp;page={{ page.previous_page_number }}">Назад</a>{% endif %}
 <span>{{ page.number }} из {{ page.paginator.num_pages }}</span>
