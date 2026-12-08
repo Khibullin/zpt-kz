@@ -5,7 +5,7 @@ from .models import EmployeeAccess
 
 ACTIONS = (('view', 'Просмотр'), ('add', 'Добавление / загрузка'), ('change', 'Изменение'), ('delete', 'Удаление'), ('export', 'Excel / скачивание'))
 SECTIONS = (
-    ('stock', 'Товары и остатки'), ('suppliers', 'Поставщики и прайсы'),
+    ('stock', 'Товары и остатки'), ('suppliers', 'Прайсы Omega'),
     ('preparation', 'Подготовка товаров к закупке'), ('profitable', 'Выгодные к закупке'),
     ('basket', 'Список закупки'), ('kaspi', 'Товары для Kaspi'), ('repricing', 'Контроль цен Kaspi'),
     ('reconciliation', 'Сверка остатков'), ('purchases', 'Учёт закупок'),
@@ -74,6 +74,9 @@ def requirements(request, kwargs):
         elif name in {'supplier_detail','supplier_price_comparison','upload','kaspi_data'}:
             section = 'suppliers'
             if name in {'upload','kaspi_data'}: action = 'add'
+            if name == 'supplier_price_comparison':
+                if request.method == 'POST': action = 'add'
+                elif request.GET.get('export') == '1' or request.GET.get('download'): action = 'export'
         elif name in {'selection_rules','omega_selection_rules_help','selection_excel','selection_apify_json','product_processing','monitoring_checkpoint','monitoring_checkpoint_success'}:
             section = 'preparation'
             if name in {'selection_excel','selection_apify_json'}: action = 'export'

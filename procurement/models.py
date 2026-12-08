@@ -407,25 +407,6 @@ class KaspiCardSearch(models.Model):
 
 
 
-class SupplierComparisonPriceList(models.Model):
-    """Independent supplier price snapshot used only by the comparison screen.
-
-    Uploading here never changes Offer, PriceUpdate, procurement selections or Kaspi tasks.
-    """
-    supplier_code = models.CharField(max_length=24, unique=True)
-    filename = models.CharField(max_length=255)
-    checked_on = models.DateField()
-    uploaded_at = models.DateTimeField(auto_now=True)
-    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    row_count = models.PositiveIntegerField(default=0)
-    available_count = models.PositiveIntegerField(default=0)
-    skipped_count = models.PositiveIntegerField(default=0)
-    rows = models.JSONField(default=list)
-
-    class Meta:
-        ordering = ['supplier_code']
-
-
 class PriceUpdate(models.Model):
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
@@ -490,3 +471,18 @@ class OfficeAuthAttempt(models.Model):
     key = models.CharField(max_length=64, unique=True)
     count = models.PositiveIntegerField(default=0)
     expires_at = models.DateTimeField()
+
+
+class OmegaPriceList(models.Model):
+    """A retained price version; independent of live Offers and purchase history."""
+    filename = models.CharField(max_length=255)
+    sha256 = models.CharField(max_length=64, unique=True)
+    checked_on = models.DateField()
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    row_count = models.PositiveIntegerField(default=0)
+    rows = models.JSONField(default=list)
+    original = models.BinaryField(null=True, editable=False)
+
+    class Meta:
+        ordering = ['-checked_on', '-pk']

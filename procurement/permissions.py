@@ -23,7 +23,7 @@ def navigation_access(request):
     from django.urls import reverse
     menu = [
         ('reports','Сводка','inventory:overview'),
-        ('suppliers','Поставщики и прайсы','procurement:supplier_price_comparison'),
+        ('suppliers','Прайсы Omega','procurement:supplier_price_comparison'),
         ('profitable','Выгодные к закупке','procurement:dashboard'),
         ('basket','Список закупки','procurement:basket'),
         ('preparation','Подготовка товаров к закупке','procurement:selection_rules'),
