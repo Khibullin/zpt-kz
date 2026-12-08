@@ -1,0 +1,12 @@
+{% extends 'inventory/base.html' %}
+{% block title %}Сохранение результатов Work — Репрайсинг{% endblock %}
+{% block content %}
+<h1>Сохранение результатов Work</h1>
+<p>ACTIVE: {{ batch.filename }} · загрузка {{ batch.pk }}.</p>
+<form method="post">{% csrf_token %}
+<label for="work-report">Результаты проверки Work</label>
+<textarea id="work-report" name="report" rows="16" required></textarea>
+<button type="submit">Сохранить результаты мониторинга</button>
+</form>
+<p><a href="{% url 'repricer:dashboard' %}">Вернуться в репрайсинг</a></p>
+{% endblock %}

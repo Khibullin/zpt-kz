@@ -124,3 +124,17 @@ class WorkReportTests(TestCase):
         self.assertEqual(response['batch_id'], self.batch.pk)
         self.assertEqual(response['source_sha256'], self.batch.file_sha256)
         self.assertEqual(len(response['rows']), 2)
+
+    def test_browser_form_uses_same_file_binding_validation_and_permissions(self):
+        import json
+        self.ready()
+        page = self.client.get(reverse('repricer:work_report') + '?view=import')
+        self.assertContains(page, 'name="report"')
+        payload = self.payload()
+        bad = deepcopy(payload)
+        bad['source_sha256'] = 'wrong'
+        self.assertEqual(self.client.post(reverse('repricer:work_report'), {'report': json.dumps(bad)}).status_code, 400)
+        self.assertFalse(KaspiWorkReport.objects.exists())
+        response = self.client.post(reverse('repricer:work_report'), {'report': json.dumps(payload)})
+        self.assertRedirects(response, reverse('repricer:dashboard'))
+        self.assertEqual(len(KaspiWorkReport.objects.get(batch=self.batch).rows), 1)

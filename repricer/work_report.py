@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import render, redirect
+from django.contrib import messages
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_http_methods
@@ -95,6 +97,8 @@ def work_report(request):
     if not batch:
         return JsonResponse({'error': 'Сначала загрузите ACTIVE.'}, status=400)
     if request.method == 'GET':
+        if request.GET.get('view') == 'import':
+            return render(request, 'repricer/work_import.html', {'batch': batch})
         rows = []
         for row in batch.repricer_active_rows.select_related('listing__product__brand'):
             name, brand, article = identity(row)
@@ -102,10 +106,12 @@ def work_report(request):
                          'manufacturer': brand, 'article': article, 'price': row.price})
         return JsonResponse({'batch_id': batch.pk, 'source_sha256': batch.file_sha256,
                              'filename': batch.filename, 'rows': rows})
+    form_submission = request.content_type in ('application/x-www-form-urlencoded', 'multipart/form-data')
     try:
-        if len(request.body) > 5 * 1024 * 1024:
+        raw = request.POST.get('report', '') if form_submission else request.body
+        if len(raw) > 5 * 1024 * 1024:
             raise ValueError('Отчёт больше 5 МБ.')
-        payload = json.loads(request.body)
+        payload = json.loads(raw)
         with transaction.atomic():
             # Serialize imports and percentage changes; a report never rebinds to a new file.
             batch.__class__.objects.select_for_update().get(pk=batch.pk)
@@ -119,6 +125,9 @@ def work_report(request):
             Activity.objects.create(user=request.user, action='repricer_work_import',
                                     details={'batch_id': batch.pk, 'source_sha256': batch.file_sha256,
                                              'rows': rows})
+        if form_submission:
+            messages.success(request, f'Результаты Work сохранены: {len(rows)} товаров.')
+            return redirect('repricer:dashboard')
         return JsonResponse({'saved': len(rows), 'batch_id': batch.pk})
     except (ValueError, TypeError, OverflowError) as exc:
         return JsonResponse({'error': str(exc)}, status=400)
