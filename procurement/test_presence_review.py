@@ -61,3 +61,17 @@ class PresenceReviewTests(TestCase):
         for _ in range(2):import_module('procurement.migrations.0163_kaspi_presence_review').seed_reviews(apps,None)
         self.assertEqual(KaspiPresenceReview.objects.filter(offer=other).count(),1)
         self.assertFalse(PermanentBuyingItem.objects.exists())
+
+    def test_preliminary_filter_and_sort_never_confirm_original_price(self):
+        self.item.research={'source_text':'Рычаг передний','cards':[dict(title='WXQP рычаг 123',url='https://kaspi.kz/shop/p/test-123/',offers=[dict(seller='Store',price=7000)])]}
+        self.item.save()
+        url=reverse('procurement:dashboard')
+        response=self.client.get(url,{'mode':'best','presence':'review','calculation':'interesting','sort':'profit'})
+        self.assertEqual(response.context['total'],1)
+        self.assertEqual(response.context['calculation_counts']['interesting'],1)
+        self.assertContains(response,'Цена аналога')
+        self.assertContains(response,'Предв. прибыль')
+        self.assertEqual(self.client.get(url,{'mode':'best','presence':'review','calculation':'below'}).context['total'],0)
+        self.item.refresh_from_db();self.assertIsNone(self.item.price)
+        self.assertEqual(self.item.status,'pending')
+        self.assertFalse(PermanentBuyingItem.objects.exists())

@@ -54,6 +54,10 @@ def decorate(item, preferences):
         item.profit = net_buying_profit(item.price, item.cost_snapshot, preferences.commission, preferences.expenses)
         if item.profit is not None and item.cost_snapshot > 0:
             item.roi = item.profit * Decimal(100) / item.cost_snapshot
+    from .presence_economics import preliminary_economics, contradiction
+    item.preliminary = preliminary_economics(item.cost_snapshot, item.research, preferences.commission, preferences.expenses, preferences.best_min_profit)
+    for card in item.research.get('cards', []):
+        card['preliminary_exclusion'] = contradiction(item.research.get('source_text',''), card)
     item.photo_url = item.research.get('photo_url') or item.offer.photo_url
     item.applicability = item.research.get('applicability') or item.offer.applicability
     if not item.applicability:
@@ -72,12 +76,23 @@ def presence_list(request):
     status = request.GET.get('review_status','')
     if status in dict(KaspiPresenceReview.STATUS_CHOICES): query = query.filter(status=status)
     else: status = ''
-    page = Paginator(query.order_by('offer__brand','offer__article','pk'),40).get_page(request.GET.get('page'))
     preferences, _ = Preferences.objects.get_or_create(user=request.user)
-    page.object_list = [decorate(item, preferences) for item in page.object_list]
+    items = [decorate(item, preferences) for item in query.order_by('offer__brand','offer__article','pk')]
+    calculation_counts = {code:sum(item.preliminary['code'] == code for item in items) for code in ('interesting','below','no_price','settings')}
+    calculation_total = len(items)
+    calc_filter = request.GET.get('calculation','')
+    if calc_filter in calculation_counts:
+        items = [item for item in items if item.preliminary['code'] == calc_filter]
+    else: calc_filter = ''
+    sort = request.GET.get('sort','roi')
+    if sort in ('roi','profit'):
+        items.sort(key=lambda item:(item.preliminary[sort] is not None, item.preliminary[sort] or Decimal(0)), reverse=True)
+    else: sort = 'article'
+    page = Paginator(items,40).get_page(request.GET.get('page'))
     return render(request,'procurement/presence_list.html',context(request,page=page,total=page.paginator.count,
         suppliers=Supplier.objects.filter(pk__in=KaspiPresenceReview.objects.values('offer__supplier_id')),
         presence_statuses=KaspiPresenceReview.STATUS_CHOICES,review_status=status,q=term,
+        calculation_counts=calculation_counts,calculation_total=calculation_total,calculation=calc_filter,sort=sort,preferences=preferences,
         supplier_id=supplier, can_edit_presence=allowed(request.user,'profitable','change')))
 
 
