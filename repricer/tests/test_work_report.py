@@ -138,3 +138,15 @@ class WorkReportTests(TestCase):
         response = self.client.post(reverse('repricer:work_report'), {'report': json.dumps(payload)})
         self.assertRedirects(response, reverse('repricer:dashboard'))
         self.assertEqual(len(KaspiWorkReport.objects.get(batch=self.batch).rows), 1)
+
+    def test_observed_quote_with_unknown_identity_is_not_mislabeled_analogue_or_exported(self):
+        self.ready()
+        payload = self.payload()
+        payload['rows'][0]['status'] = 'unconfirmed'
+        self.assertEqual(self.send(payload).status_code, 200)
+        report = KaspiWorkReport.objects.get(batch=self.batch)
+        self.assertEqual(report.rows[str(self.active.pk)]['status'], 'unconfirmed')
+        plan = price_plan(self.batch, self.staff)[0]
+        self.assertEqual(plan['minimum'], 2201)
+        self.assertEqual(plan['final'], 2700)
+        self.assertEqual(plan['outcome'], 'review')

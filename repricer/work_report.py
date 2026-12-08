@@ -81,8 +81,8 @@ def validated_report(payload, batch):
                             'city': str(offer.get('city', ''))[:80], 'checked_at': checked.isoformat()})
         if status in ('verified', 'analogue') and not cleaned:
             raise ValueError('Для найденного товара нужны предложения продавцов.')
-        if status in ('not_found', 'unconfirmed') and cleaned:
-            raise ValueError('Неподтверждённую цену сохраните со статусом аналога.')
+        if status == 'not_found' and cleaned:
+            raise ValueError('Найденные предложения не могут иметь статус «не найдено».')
         result[key] = {'status': status, 'note': note, 'article': article[:150],
                        'manufacturer': manufacturer[:150], 'offers': cleaned}
     return result
