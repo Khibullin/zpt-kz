@@ -150,3 +150,17 @@ class WorkReportTests(TestCase):
         self.assertEqual(plan['minimum'], 2201)
         self.assertEqual(plan['final'], 2700)
         self.assertEqual(plan['outcome'], 'review')
+
+    def test_unconfirmed_quote_shows_calculated_price_but_export_stays_blocked(self):
+        self.ready()
+        payload = self.payload(1824)
+        payload['rows'][0]['status'] = 'unconfirmed'
+        self.assertEqual(self.send(payload).status_code, 200)
+        page = self.page()
+        self.assertEqual(page.context['plan'][0]['new'], 1769)
+        self.assertContains(page, '<strong>1\xa0769</strong>', html=True)
+        self.assertContains(page, 'Расчёт · не включено в файл')
+        self.assertFalse(page.context['eligible'])
+        self.assertEqual(self.download(page).status_code, 302)
+        self.active.refresh_from_db()
+        self.assertEqual(self.active.price, 2700)

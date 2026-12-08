@@ -29,7 +29,7 @@
         <td class="pc-money">{{ item.current|default_if_none:"—"|intcomma }}</td>
         <td class="pc-money">{% if item.minimum %}{{ item.minimum|intcomma }}{% if item.match_status == 'analogue' %}<small>Аналог / другой бренд</small>{% elif item.match_status == 'unconfirmed' %}<small>Совпадение не подтверждено</small>{% endif %}{% else %}—{% endif %}</td>
         <td class="pc-money">{{ item.difference|default_if_none:"—"|intcomma }}</td>
-        <td class="pc-money"><strong>{{ item.final|default_if_none:"—"|intcomma }}</strong></td>
+        <td class="pc-money"><strong>{{ item.new|default_if_none:"—"|intcomma }}</strong>{% if item.new and item.reason %}<small>Расчёт · не включено в файл</small>{% endif %}</td>
         <td><input name="floor_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.floor|default_if_none:''|unlocalize }}" aria-label="Минимальная цена {{ item.sku }}"></td>
         <td>{{ item.reason|default:"Снизить цену" }}{% if item.checked_at %}<small>{{ item.checked_at|date:"d.m.Y H:i" }}</small>{% endif %}
           {% if item.note or item.offers %}<details><summary>Подробности</summary><p>{{ item.note }}</p>{% for offer in item.offers %}<p><a href="{{ offer.url }}" target="_blank" rel="noopener">{{ offer.seller }}</a> · {{ offer.price|intcomma }} ₸{% if offer.city %} · {{ offer.city }}{% endif %}<small>{{ offer.checked_at }}</small></p>{% endfor %}</details>{% endif %}
@@ -38,7 +38,7 @@
       </tr>{% endfor %}</tbody>
     </table></div>
     <button class="pc-button" name="action" value="save_floors" type="submit">Сохранить допустимые минимумы</button>
-    <p class="pc-muted">Снятая отметка оставляет цену прежней. Файл содержит весь исходный ACTIVE; меняются только выбранные цены. Сохраните минимумы перед формированием файла.</p>
+    <p class="pc-muted">Новая цена = минимум конкурента × (100 − процент) / 100, округление вниз до тенге. При наличии причины в колонке «Результат проверки» расчёт не включается в файл. Снятая отметка оставляет цену прежней. Файл содержит весь исходный ACTIVE; меняются только выбранные цены. Сохраните минимумы перед формированием файла.</p>
   </form>
   {% endif %}
 </section>
