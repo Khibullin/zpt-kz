@@ -70,6 +70,8 @@ def context(request, **extra):
     if selected_supplier:
         scope_query += str(selected_supplier.pk)
     catalog_url += scope_query
+    if not hasattr(request, '_office_basket_count'):
+        request._office_basket_count = Selection.objects.filter(user=request.user, offer__supplier__name__in=ACTIVE_SUPPLIER_NAMES).count()
     return {'role': request.procurement_role, 'can_manage': request.procurement_role in ('sales', 'admin'),
             'selected_supplier': selected_supplier, 'catalog_url': catalog_url,
             'best_url': reverse('procurement:dashboard') + '?supplier=&mode=best',
@@ -77,7 +79,7 @@ def context(request, **extra):
             'upload_url': reverse('procurement:upload') + scope_query,
             'settings_url': reverse('procurement:settings') + scope_query,
             'basket_url': reverse('procurement:basket') + scope_query,
-            'basket_count': Selection.objects.filter(user=request.user, offer__supplier__name__in=ACTIVE_SUPPLIER_NAMES).count(), **extra}
+            'basket_count': request._office_basket_count, **extra}
 
 
 def kaspi_status(offer, preferences, today):

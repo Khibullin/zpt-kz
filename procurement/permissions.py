@@ -18,7 +18,9 @@ def navigation_access(request):
     if role is not None and match and (match.namespace in ('inventory', 'procurement', 'repricer') or match.url_name == 'office_home'):
         from .models import Selection
         from .suppliers import ACTIVE_SUPPLIER_NAMES
-        count = Selection.objects.filter(user=request.user, offer__supplier__name__in=ACTIVE_SUPPLIER_NAMES).count()
+        if not hasattr(request, '_office_basket_count'):
+            request._office_basket_count = Selection.objects.filter(user=request.user, offer__supplier__name__in=ACTIVE_SUPPLIER_NAMES).count()
+        count = request._office_basket_count
     from .staff_access import allowed
     from django.urls import reverse
     menu = [

@@ -69,9 +69,60 @@ class PresenceReviewTests(TestCase):
         response=self.client.get(url,{'mode':'best','presence':'review','calculation':'interesting','sort':'profit'})
         self.assertEqual(response.context['total'],1)
         self.assertEqual(response.context['calculation_counts']['interesting'],1)
-        self.assertContains(response,'Цена аналога')
+        self.assertContains(response,'Kaspi — аналог')
         self.assertContains(response,'Предв. прибыль')
         self.assertEqual(self.client.get(url,{'mode':'best','presence':'review','calculation':'below'}).context['total'],0)
         self.item.refresh_from_db();self.assertIsNone(self.item.price)
         self.assertEqual(self.item.status,'pending')
         self.assertFalse(PermanentBuyingItem.objects.exists())
+
+    def test_comparison_selects_priced_alternative_and_keeps_facts_separate(self):
+        self.item.research={'source_text':'Рычаг передний','applicability':'Audi A6',
+            'aliases':[dict(article='OEM-OMEGA',kind='OEM')], 'cards':[
+            dict(title='A рычаг A1',url='https://kaspi.kz/shop/p/a-1/',specifications='Артикул производителя\nA1\nНомер OEM\nOEM-A\nМодель автомобиля\nA6',offers=[dict(seller='A',price=9000)]),
+            dict(title='B рычаг B2',url='https://kaspi.kz/shop/p/b-2/',specifications='Артикул производителя\nB2\nНомер OEM\nOEM-B\nМодель автомобиля\nA4',offers=[dict(seller='B',price=7000)])]}
+        self.item.save()
+        back='/office/procurement/?mode=best&presence=review&calculation=interesting&page=2'
+        response=self.client.get(self.url,{'next':back})
+        self.assertEqual(response.context['selected']['article'],'B2')
+        self.assertEqual(response.context['return_url'],back)
+        self.assertEqual(response.context['selected_economics']['price'],7000)
+        other=self.client.get(self.url,{'card':'0','next':'https://example.com'})
+        self.assertEqual(other.context['selected']['oem'],'OEM-A')
+        self.assertEqual(other.context['selected_economics']['price'],9000)
+        self.assertTrue(other.context['return_url'].startswith('/office/'))
+        invalid=self.client.get(self.url,{'card':'999'})
+        self.assertEqual(invalid.context['selected']['article'],'B2')
+        listing=self.client.get(reverse('procurement:dashboard'),{'mode':'best','presence':'review'})
+        self.assertContains(listing,'OEM-B');self.assertContains(listing,'OEM-OMEGA')
+        self.assertContains(listing,'Доходность, %')
+        self.assertNotContains(listing,'Ожидает проверки')
+        self.assertNotContains(listing,'Источники проверены')
+        self.item.refresh_from_db();self.assertIsNone(self.item.price)
+
+    def test_main_list_uses_latest_scoped_audit_and_does_not_fetch_screenshots(self):
+        from .models import KaspiPriceAudit, BuyingComparisonMaterial
+        from .permanent_buying_visible import price_audits_for_display
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        PermanentBuyingItem.objects.create(offer=self.offer,source='apify',title='Рычаг',
+            cost_snapshot=2100,kaspi_price_snapshot=7000,commission_snapshot=12.5,
+            expenses_snapshot=250,profit_snapshot=3775,roi_snapshot=179)
+        def audit(source,price):
+            return KaspiPriceAudit.objects.create(offer=self.offer,source_filename=source,
+                min_price=price,product_id='123',cost_snapshot=2100,commission_snapshot=12.5,
+                expenses_snapshot=250,profit=3775,roi=179)
+        old=audit('old.json',7000);latest=audit('new.json',8000)
+        self.assertEqual(price_audits_for_display([self.offer.pk])[0][self.offer.pk].pk,latest.pk)
+        self.assertEqual(price_audits_for_display([self.offer.pk],source='old.json')[0][self.offer.pk].pk,old.pk)
+        BuyingComparisonMaterial.objects.create(offer=self.offer,source_filename='new.json',kaspi_product_id='123',
+            kaspi_data={'price_applied':True,'screenshot_price':'8000','screenshots':['large-image'*1000]})
+        with CaptureQueriesContext(connection) as captured:
+            response=self.client.get(reverse('procurement:dashboard'),{'mode':'best'})
+        self.assertEqual(response.status_code,200)
+        self.assertNotContains(response,'aria-haspopup="dialog">Просмотр')
+        material_queries=[q['sql'] for q in captured if 'FROM "procurement_buyingcomparisonmaterial"' in q['sql']]
+        self.assertTrue(material_queries)
+        for sql in material_queries:
+            self.assertNotRegex(sql, r', \"procurement_buyingcomparisonmaterial\"\.\"kaspi_data\"(?:,| FROM)')
+            self.assertNotRegex(sql, r', \"procurement_buyingcomparisonmaterial\"\.\"supplier_data\"(?:,| FROM)')

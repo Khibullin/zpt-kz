@@ -4,6 +4,8 @@ New imports may append a qualifying snapshot, but no import, changing supplier
 stock, or new Kaspi price can remove an already admitted record.
 """
 from decimal import Decimal
+from types import SimpleNamespace
+from django.db.models.fields.json import KeyTextTransform
 from django.core.paginator import Paginator
 from django.db.models import Q, F, OuterRef, Subquery, Max, DecimalField
 from django.db.models.functions import Coalesce
@@ -71,6 +73,9 @@ def price_audits_for_display(offer_ids, source='', sources=None):
         display_audits = display_audits.filter(source_filename__in=sources)
     previous = KaspiPriceAudit.objects.filter(
         offer_id=OuterRef('offer_id'), pk__lt=OuterRef('pk')).order_by('-pk')
+    latest_id = display_audits.filter(offer_id=OuterRef('offer_id')).order_by('-observed_at', '-pk').values('pk')[:1]
+    # Read one audit per displayed product, not the complete price history.
+    display_audits = display_audits.filter(pk=Subquery(latest_id))
     for audit in display_audits.annotate(
             _previous_display_price=Subquery(previous.values('min_price')[:1])
             ).order_by('offer_id', '-observed_at', '-pk'):
@@ -243,9 +248,13 @@ def visible_permanent_buying_rows(request, preferences, filters):
         offer_id__in=offer_ids).exclude(photo_url='').values_list('offer_id', 'photo_url'))
     favorite_ids = set(Favorite.objects.filter(
         user=request.user, offer_id__in=offer_ids).values_list('offer_id', flat=True))
-    materials = {(m.offer_id, m.source_filename, m.kaspi_product_id): m
-                 for m in BuyingComparisonMaterial.objects.filter(offer_id__in=offer_ids,
-                     kaspi_data__price_applied=True).defer('supplier_data')}
+    # A list needs the screenshot price flag, not images or full card JSON.
+    material_rows = BuyingComparisonMaterial.objects.filter(offer_id__in=offer_ids,
+        kaspi_data__price_applied=True).annotate(
+            display_screenshot_price=KeyTextTransform('screenshot_price', 'kaspi_data')
+        ).values_list('offer_id', 'source_filename', 'kaspi_product_id', 'display_screenshot_price')
+    materials = {row[:3]: SimpleNamespace(kaspi_data={
+        'price_applied': True, 'screenshot_price': row[3]}) for row in material_rows}
     from .comparison_screenshot_ai import screenshot_price_applies
     result = []
     for item in items:
