@@ -296,7 +296,7 @@ def prepare_kaspi_prices(request):
         if action == 'save_floors':
             _save_floors(request, batch, panel['plan'])
             return _panel_result(request, batch, 'Минимальные цены сохранены. Расчёт обновлён.')
-        if action != 'download':
+        if action not in ('download', 'download_source'):
             raise ValueError('Неизвестное действие.')
         from .manual_prices import pending_corrections
         if pending_corrections(request, panel['plan']) or any(
@@ -306,7 +306,7 @@ def prepare_kaspi_prices(request):
             raise ValueError('Сначала нажмите «Сохранить цены», затем сформируйте файл.')
         ids = set(request.POST.getlist('selected'))
         selected = [item for item in panel['eligible'] if str(item['id']) in ids]
-        if not selected or ids != {str(item['id']) for item in selected}:
+        if action == 'download' and (not selected or ids != {str(item['id']) for item in selected}):
             raise ValueError('Нет выбранных товаров, доступных для снижения цены. Проверьте причины в этом блоке.')
         source = KaspiActiveSourceFile.objects.filter(batch=batch).first()
         if not source:
@@ -315,9 +315,13 @@ def prepare_kaspi_prices(request):
         if source.sha256 != batch.file_sha256 or sha256(data).hexdigest() != source.sha256:
             raise ValueError('Сохранённый оригинал ACTIVE не соответствует текущей загрузке.')
         from django.core.files.uploadedfile import SimpleUploadedFile
-        content = update_price_file(SimpleUploadedFile(source.filename, data), selected)
+        if action == 'download_source':
+            selected = []
+            content = data
+        else:
+            content = update_price_file(SimpleUploadedFile(source.filename, data), selected)
         stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
-        filename = f'Kaspi_prices_{stamp}.xlsx'
+        filename = f'ACTIVE_original_{stamp}.xlsx' if action == 'download_source' else f'Kaspi_prices_{stamp}.xlsx'
         request.session['repricer_download_result'] = {
             'digest': digest, 'filename': filename, 'count': len(selected),
             'at': timezone.localtime().strftime('%d.%m.%Y %H:%M')}

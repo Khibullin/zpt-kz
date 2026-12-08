@@ -11,7 +11,7 @@
     };
     const data = new FormData(form);
     if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
-    const downloading = data.get('action') === 'download';
+    const downloading = ['download', 'download_source'].includes(data.get('action'));
     if (button) button.disabled = true;
     setStatus(downloading ? 'Подготавливается файл…' : 'Сохраняется. Пересчитываем цены…');
     try {

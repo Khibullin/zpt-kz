@@ -237,3 +237,32 @@ class WorkReportTests(TestCase):
         from repricer.manual_prices import corrections
         other = type(self.batch).objects.create(filename='new.xlsx', seller_profile_id=self.batch.seller_profile_id, started_at=timezone.now())
         self.assertEqual(corrections(other), {})
+
+    def test_no_eligible_prices_explains_blocks_and_downloads_exact_original(self):
+        self.ready()
+        self.send(self.payload())
+        self.save_manual(manual='2700', confirm='on')
+        page = self.page()
+        self.assertFalse(page.context['eligible'])
+        self.assertContains(page, 'Цены, равные исходным, изменений не создают.')
+        self.assertContains(page, 'Скачать ACTIVE без изменения цен')
+        response = self.client.post(reverse('repricer:prepare_prices'), {
+            'plan_token': page.context['plan_token'], 'action': 'download_source'})
+        from repricer.models import KaspiActiveSourceFile
+        self.assertEqual(response.content, bytes(KaspiActiveSourceFile.objects.get(batch=self.batch).content))
+        self.assertEqual(response['X-Kaspi-Changed'], '0')
+        self.assertIn('ACTIVE_original_', response['Content-Disposition'])
+        self.assertEqual(self.download(self.page()).status_code, 302)
+
+    def test_original_download_requires_saved_inputs_and_intact_source(self):
+        self.ready()
+        page = self.page()
+        response = self.client.post(reverse('repricer:prepare_prices'), {
+            'plan_token': page.context['plan_token'], 'action': 'download_source',
+            'manual_' + str(self.active.pk): '2100'})
+        self.assertNotIn('Content-Disposition', response)
+        from repricer.models import KaspiActiveSourceFile
+        KaspiActiveSourceFile.objects.filter(batch=self.batch).update(content=b'corrupt')
+        response = self.client.post(reverse('repricer:prepare_prices'), {
+            'plan_token': page.context['plan_token'], 'action': 'download_source'})
+        self.assertNotIn('Content-Disposition', response)
