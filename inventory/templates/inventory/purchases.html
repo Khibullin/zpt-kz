@@ -1,5 +1,5 @@
 {% extends 'inventory/base.html' %}
-{% block title %}Учёт закупок · ZPT.KZ{% endblock %}
+{% block title %}Закупки и поступления · ZPT.KZ{% endblock %}
 {% block content %}
 <style>
 .purchase-page{font-family:Arial,Helvetica,sans-serif;color:#142c4b}
@@ -49,9 +49,10 @@
 </style>
 <div class="purchase-page">
  <div class="purchase-top">
-  <div><h1>Учёт закупок</h1><p class="purchase-subtitle">История закупок, поставки и остатки товаров</p></div>
-  <a class="button primary" href="{% url 'procurement:dashboard' %}">＋ Новая закупка</a>
+  <div><h1>Закупки и поступления</h1><p class="purchase-subtitle">Заказы поставщикам, приёмка товара и документы</p></div>
+  <div class="actions">{% if office_can_add_receipts %}<a class="button primary" href="{% url 'inventory:goods_new' 'receipt' %}">Принять товар</a>{% endif %}<a class="button secondary" href="{% url 'procurement:basket' %}">Список закупки</a></div>
  </div>
+ {% include 'inventory/purchase_tabs.html' %}
  <div class="purchase-kpis">
   <div class="purchase-kpi"><span class="symbol" aria-hidden="true">🛒</span><div><div class="value">{{ count }}</div><div class="description">Закупок всего</div></div></div>
   <div class="purchase-kpi"><span class="symbol" aria-hidden="true">▣</span><div><div class="value">{{ ordered }}</div><div class="description">Единиц закуплено</div></div></div>
@@ -61,19 +62,19 @@
  <form method="get" class="purchase-toolbar">
   <input type="search" name="q" value="{{ request.GET.q }}" aria-label="Поиск закупок" placeholder="Поиск по № закупки, поставщику, артикулу или названию товара">
   {% if deleted %}<input type="hidden" name="deleted" value="1">{% endif %}
+  {% for key,value in request.GET.items %}{% if key == 'supplier' or key == 'warehouse' or key == 'stage' or key == 'payment' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
   <button class="primary">Найти</button>
   <a class="button" href="?{% if deleted %}deleted=1{% endif %}">Сбросить</a>
   <button type="submit" name="export" value="xlsx">Excel</button>
  </form>
  <details class="purchase-filters" {% if request.GET.supplier or request.GET.warehouse or request.GET.stage or request.GET.payment %}open{% endif %}>
-  <summary>⚲ Фильтры</summary>
+  <summary>Фильтры</summary>
   <form method="get" class="filter-panel">
    {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
    {% if deleted %}<input type="hidden" name="deleted" value="1">{% endif %}
    <label>Поставщик<select name="supplier"><option value="">Все</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if request.GET.supplier == s.pk|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
    <label>Склад<select name="warehouse"><option value="">Все</option><option value="PP1" {% if request.GET.warehouse == 'PP1' %}selected{% endif %}>PP1</option><option value="PP2" {% if request.GET.warehouse == 'PP2' %}selected{% endif %}>PP2</option></select></label>
    <label>Поставка<select name="stage"><option value="">Все</option><option value="expected" {% if request.GET.stage == 'expected' %}selected{% endif %}>Ожидается</option><option value="partial" {% if request.GET.stage == 'partial' %}selected{% endif %}>Частично принято</option><option value="received" {% if request.GET.stage == 'received' %}selected{% endif %}>Принято полностью</option></select></label>
-   <label>Оплата<select name="payment"><option value="">Все</option><option value="unpaid" {% if request.GET.payment == 'unpaid' %}selected{% endif %}>Не оплачено</option><option value="paid" {% if request.GET.payment == 'paid' %}selected{% endif %}>Оплачено</option></select></label>
    <button class="primary">Применить</button>
   </form>
  </details>
@@ -81,7 +82,7 @@
  <section class="purchase-register">
   <div class="purchase-tablewrap">
    <table class="purchase-table">
-    <thead><tr><th>№ закупки</th><th>Поставщик</th><th>Дата</th><th>Ассортимент<br>(наимен.)</th><th>Количество<br>(ед.)</th><th>Остаток на складе</th><th>Сумма</th><th>Статус</th><th></th></tr></thead>
+    <thead><tr><th>№ закупки</th><th>Поставщик</th><th>Дата</th><th>Ассортимент<br>(наимен.)</th><th>Заказано<br>(ед.)</th><th>Принято</th><th>Осталось принять</th><th>Остаток на складе</th><th>Сумма</th><th>Статус</th><th></th></tr></thead>
     <tbody>
     {% for entry in page %}
     <tr>
@@ -89,13 +90,13 @@
      <td><strong>{{ entry.supplier }}</strong></td>
      <td style="white-space:nowrap">{% if entry.date %}{{ entry.date|date:'d.m.Y' }}{% else %}<span class="purchase-secondary">Не указана</span>{% endif %}</td>
      <td>{{ entry.positions }}</td>
-     <td><strong>{{ entry.quantity }}</strong>{% if entry.stock_label %}<span class="purchase-secondary">Приход по закупке не связан</span>{% else %}<span class="purchase-secondary">Принято: {{ entry.received }}</span>{% endif %}</td>
+     <td><strong>{{ entry.quantity }}</strong></td><td>{% if entry.stock_label %}Не связано{% else %}{{ entry.received }}{% endif %}</td><td>{% if entry.stock_label %}Не установлено{% else %}{{ entry.awaiting }}{% endif %}</td>
      <td class="purchase-stock">{% if entry.stock_known %}<strong>{{ entry.stock_available }} из {{ entry.stock_denominator }}</strong><div class="purchase-track" role="img" aria-label="Складские остатки по артикулам {{ entry.stock_percent }} процентов"><div style="width:{{ entry.stock_percent }}%"></div></div>{% if entry.stock_label %}<span class="purchase-secondary">PP1: {{ entry.stock_pp1 }} · {{ entry.pp1_date|date:'d.m.Y' }}</span><span class="purchase-secondary">PP2: {{ entry.stock_pp2 }} · {{ entry.pp2_date|date:'d.m.Y' }}</span><span class="purchase-secondary">{{ entry.matched_articles }} из 67 артикулов сопоставлено</span>{% else %}<span class="purchase-secondary">Оценка по артикулам · {{ entry.stock_percent }}%</span>{% endif %}{% else %}<span class="purchase-secondary">Нет данных об остатке</span>{% endif %}</td>
      <td style="white-space:nowrap">{% if entry.amount != None %}<strong>{{ entry.amount|floatformat:0 }} ₸</strong>{% else %}Не установлена{% endif %}</td>
      <td><span class="purchase-status {% if entry.awaiting %}waiting{% endif %}">{{ entry.status }}</span></td>
      <td>{% if entry.kind == 'receipt' %}<a class="purchase-open" href="{% url 'inventory:goods_detail' entry.receipt.pk %}">Открыть ›</a>{% else %}<a class="purchase-open" href="{% url 'inventory:purchase_register_detail' entry.order.pk %}">Открыть ›</a>{% endif %}</td>
     </tr>
-    {% empty %}<tr><td colspan="9">Закупок по выбранным условиям не найдено.</td></tr>
+    {% empty %}<tr><td colspan="11">Закупок по выбранным условиям не найдено.</td></tr>
     {% endfor %}
     </tbody>
    </table>

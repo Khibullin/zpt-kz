@@ -1,0 +1,4 @@
+<nav class="actions" aria-label="Закупки и поступления">
+{% if office_can_view_orders %}<a class="button secondary" href="{% url 'inventory:purchases' %}" {% if kind != 'receipt' %}aria-current="page"{% endif %}>Заказы и принятые накладные</a>{% endif %}
+{% if office_can_view_receipts %}<a class="button secondary" href="{% url 'inventory:purchases' %}?tab=receipts" {% if kind == 'receipt' %}aria-current="page"{% endif %}>Поступления и документы</a>{% endif %}
+</nav>

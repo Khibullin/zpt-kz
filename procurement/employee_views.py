@@ -62,7 +62,10 @@ def employees(request):
                     status = 400
                 else:
                     before = {'enabled':locked.enabled, 'grants':locked.grants}
-                    locked.grants = grants
+                    # Retired sections stay in the audit history and may still
+                    # protect legacy source files used by reconciliation.
+                    visible_sections = {section for section, _ in SECTIONS}
+                    locked.grants = {**{key:value for key,value in locked.grants.items() if key not in visible_sections}, **grants}
                     locked.enabled = form.cleaned_data['enabled']
                     locked.version += 1
                     locked.save(update_fields=['grants','enabled','version','updated_at'])
@@ -73,7 +76,7 @@ def employees(request):
                     Membership.objects.update_or_create(user=locked.user, defaults={'role':'sales','active':locked.enabled})
                     Activity.objects.create(user=request.user, action='employee_access_changed', details={
                         'employee_id':locked.user_id, 'before':before,
-                        'after':{'enabled':locked.enabled,'grants':grants},
+                        'after':{'enabled':locked.enabled,'grants':locked.grants},
                     })
                     messages.success(request, 'Права сотрудника сохранены.')
                     return redirect(f'{request.path}?employee={employee.pk}')

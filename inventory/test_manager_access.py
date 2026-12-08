@@ -20,12 +20,12 @@ class AccountingManagerAccessTests(TestCase):
     def test_manager_with_explicit_permission_can_open_accounting(self):
         self.manager.user_permissions.add(self.permission)
         self.client.force_login(self.manager)
-        self.assertRedirects(self.client.get('/office/'), reverse('inventory:overview'))
+        self.assertRedirects(self.client.get('/office/'), reverse('inventory:purchases'))
         for route in ['overview', 'items', 'documents', 'cash', 'purchases',
                       'stock', 'sales', 'finance', 'upload', 'settlements',
                       'operating_report', 'cost_report', 'reconciliation']:
             with self.subTest(route=route):
-                self.assertEqual(self.client.get(reverse('inventory:' + route)).status_code, 200)
+                self.assertEqual(self.client.get(reverse('inventory:' + route)).status_code, 410 if route in {'cash','sales','finance','settlements','operating_report'} else 200)
         self.assertEqual(self.client.get('/admin/').status_code, 302)
         self.manager.refresh_from_db()
         self.membership.refresh_from_db()

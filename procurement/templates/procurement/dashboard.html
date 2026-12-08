@@ -9,6 +9,7 @@
 {% if mode == 'best' and request.GET.batch == 'next100e' %}<small>Партия №7 — товары 461–560; предварительно выгодные, совместимость и комплектность Kaspi требуют проверки.</small>{% endif %}
 {% if mode == 'best' and request.GET.batch == 'next200' %}<small>Партия №8 — 200 товаров 561–760; предварительные совпадения бренда и артикула, исполнение и цена требуют подтверждения до закупки.</small>{% endif %}
 {% if mode == 'best' and request.GET.batch == 'final153' %}<small>Оставшиеся 153 финансовых кандидата Omega; совпадения бренда и артикула предварительные, исполнение и комплектация Kaspi ещё требуют проверки.</small>{% endif %}
+{% if office_can_configure_profit %}<a href="{% url 'procurement:settings' %}">Параметры расчёта</a>{% endif %}
 <h1>{% if mode == 'best' %}Выгодные к закупке{% else %}Оптовые закупки{% endif %}</h1>
 {% if mode == 'best' %}
 <details class="panel" id="buying-policy" style="padding:5px 12px;margin:0 0 0 auto">

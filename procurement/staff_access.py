@@ -8,10 +8,10 @@ SECTIONS = (
     ('stock', 'Товары и остатки'), ('suppliers', 'Прайсы Omega'),
     ('preparation', 'Подготовка товаров к закупке'), ('profitable', 'Выгодные к закупке'),
     ('basket', 'Список закупки'), ('kaspi', 'Товары для Kaspi'), ('repricing', 'Репрайсинг'),
-    ('reconciliation', 'Сверка остатков'), ('purchases', 'Учёт закупок'),
-    ('receipts', 'Поступления и документы'), ('transfers', 'Перемещения'),
-    ('sales', 'Продажи и возвраты'), ('money', 'Деньги и расчёты'),
-    ('reports', 'Сводка и отчёты'), ('settings', 'Данные и настройки'),
+    ('reconciliation', 'Сверка остатков'), ('purchases', 'Закупки и поступления: заказы'),
+    ('receipts', 'Закупки и поступления: приёмка и документы'), ('transfers', 'Перемещения'),
+    ('reports', 'Сводка и отчёты'), ('settings', 'Параметры расчёта выгодности'),
+    ('money', 'Сверка остатков: финансовые источники'),
     ('employees', 'Сотрудники и права'),
 )
 KIND_SECTION = {'receipt':'receipts', 'transfer':'transfers', 'sale':'sales', 'return':'sales',
@@ -19,9 +19,10 @@ KIND_SECTION = {'receipt':'receipts', 'transfer':'transfers', 'sale':'sales', 'r
 
 
 def permitted_kinds(user, action='view'):
+    from inventory.retired_sections import RETIRED_KINDS
     if user.is_superuser or profile(user) is None:
-        return list(KIND_SECTION)
-    return [kind for kind, section in KIND_SECTION.items() if allowed(user, section, action)]
+        return [kind for kind in KIND_SECTION if kind not in RETIRED_KINDS]
+    return [kind for kind, section in KIND_SECTION.items() if kind not in RETIRED_KINDS and allowed(user, section, action)]
 
 
 ACCOUNTING = {'stock', 'reconciliation', 'purchases', 'receipts', 'transfers', 'sales', 'money', 'reports', 'settings'}
@@ -89,6 +90,8 @@ def requirements(request, kwargs):
             elif name in {'remove','remove_selected'}: action = 'delete'
             elif name == 'purchase_receive': section, action = 'receipts', 'add'
             elif name == 'purchase_detail' and request.POST.get('status') == 'cancelled': action = 'delete'
+            if name in {'purchase_detail', 'purchase_excel', 'purchase_document'} and not allowed(request.user, 'basket', action):
+                section = 'purchases'
         elif name in {'kaspi_products','kaspi_card_pricing','retail','retail_excel','draft','price_updates','price_update_retry_kaspi','price_review_queue','price_update_advance'}:
             section = 'kaspi'
             if name in {'retail_excel','price_review_queue'}: action = 'export'
@@ -112,6 +115,7 @@ def requirements(request, kwargs):
         }
         for key, names in groups.items():
             if name in names: section = key; break
+        if name == 'purchases' and request.GET.get('tab') == 'receipts': section = 'receipts'
         if name == 'items' and request.GET.get('compare') == '1': section = 'reconciliation'
         if name in {'goods_new','create','edit'}:
             kind = kwargs.get('kind')
@@ -195,6 +199,9 @@ class OfficePermissionMiddleware:
     def __call__(self, request): return self.get_response(request)
     def process_view(self, request, view_func, view_args, view_kwargs):
         match = request.resolver_match
+        from inventory.retired_sections import retired_request, removed_response
+        if retired_request(request, view_kwargs):
+            return removed_response()
         if match.namespace not in {'inventory','procurement','repricer'}:
             return None
         if match.namespace == 'procurement' and match.url_name in {'login','logout','accept_invitation','activate_invitation','kaspi_price_feed','kaspi_shared_image'}:

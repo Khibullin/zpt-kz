@@ -1,4 +1,4 @@
-"""Finance URL must remain usable without unnecessary procurement reconciliation."""
+"""Retired finance URLs do not compute balances or change historical evidence."""
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -21,9 +21,7 @@ class FinanceFastPathTests(TestCase):
             with patch("inventory.purchasing.order_summary",
                        side_effect=AssertionError("unneeded purchase summary")):
                 response = self.client.get(reverse("inventory:" + route))
-            self.assertEqual(response.status_code, 200, route)
-            self.assertContains(response, "Отчёт Kaspi и сопоставление")
-            self.assertContains(response, "Нет данных")
+            self.assertEqual(response.status_code, 410, route)
 
     def test_overview_still_shows_accounting_balances(self):
         response = self.client.get(reverse("inventory:overview"))

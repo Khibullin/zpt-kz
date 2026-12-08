@@ -25,16 +25,12 @@ def navigation_access(request):
         ('suppliers','Прайсы Omega','procurement:supplier_price_comparison'),
         ('profitable','Выгодные к закупке','procurement:dashboard'),
         ('basket','Список закупки','procurement:basket'),
-        ('purchases','Учёт закупок','inventory:purchases'),
-        ('receipts','Поступления','inventory:receipts'),
+        ('purchases','Закупки и поступления','inventory:purchases'),
         ('transfers','Перемещения','inventory:transfers'),
         ('stock','Товары и остатки','inventory:items'),
         ('reconciliation','Сверка остатков','inventory:updates'),
-        ('sales','Продажи и возвраты','inventory:selling'),
-        ('money','Деньги и расчёты','inventory:money'),
         ('kaspi','Товары для Kaspi','procurement:kaspi_products'),
         ('repricing','Репрайсинг','repricer:dashboard'),
-        ('settings','Данные и настройки','inventory:data'),
         ('employees','Сотрудники и права','procurement:users'),
     ]
     # Existing users without a matrix keep the original navigation predicates.
@@ -43,6 +39,7 @@ def navigation_access(request):
     links = []
     for section, label, name in menu:
         visible = allowed(request.user,section)
+        if section == 'purchases': visible = visible or allowed(request.user, 'receipts')
         if employee is None and not request.user.is_superuser:
             if section == 'employees': visible = role == 'admin'
             elif name.startswith('inventory:'): visible = accounting
@@ -50,9 +47,18 @@ def navigation_access(request):
             else: visible = role is not None
         if visible:
             url = reverse(name) + ('?supplier=&mode=best' if section == 'profitable' else '')
-            links.append({'section':section,'label':label,'url':url,'current':bool(match and getattr(match, 'view_name', '')==name)})
+            if section == 'purchases' and employee is not None and not allowed(request.user, 'purchases'):
+                url += '?tab=receipts'
+            current = bool(match and getattr(match, 'view_name', '')==name)
+            if section == 'purchases' and match:
+                current = current or (match.namespace == 'inventory' and match.url_name in {'receipts','purchase_register_detail','goods_new','goods_detail','goods_edit','purchase_action'}) or (match.namespace == 'procurement' and match.url_name in {'purchase_detail','purchase_receive'})
+            links.append({'section':section,'label':label,'url':url,'current':current})
     return {'office_links':links, 'can_access_procurement': role is not None,
             'can_access_accounting': accounting,
             'agparts_role': role,
             'agparts_can_manage': role in ('sales', 'admin'),
-            'agparts_basket_count': count}
+            'agparts_basket_count': count,
+            'office_can_view_orders': accounting and (employee is None or allowed(request.user, 'purchases')),
+            'office_can_view_receipts': accounting and (employee is None or allowed(request.user, 'receipts')),
+            'office_can_add_receipts': accounting and (employee is None or allowed(request.user, 'receipts', 'add')),
+            'office_can_configure_profit': (role is not None if employee is None else allowed(request.user, 'settings'))}

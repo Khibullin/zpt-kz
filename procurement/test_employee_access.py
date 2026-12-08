@@ -34,7 +34,7 @@ class EmployeeAccessTests(TestCase):
     def test_view_only_blocks_direct_write_export_and_other_sections(self):
         self.login()
         self.assertEqual(self.client.get('/office/accounting/items/').status_code,200)
-        for url in ['/office/accounting/items/?export=xlsx','/office/accounting/cash/','/office/repricer/','/office/procurement/users/']:
+        for url in ['/office/accounting/items/?export=xlsx','/office/repricer/','/office/procurement/users/']:
             self.assertEqual(self.client.get(url).status_code,403,url)
         self.assertEqual(self.client.post('/office/accounting/new/item/',{'name':'Forbidden'}).status_code,403)
         self.assertEqual(self.client.post('/office/accounting/reconciliation/prepare/').status_code,403)
@@ -51,7 +51,7 @@ class EmployeeAccessTests(TestCase):
         self.assertEqual(self.client.post(reverse('procurement:users'),data).status_code,409)
         self.login()
         self.assertEqual(self.client.get('/office/accounting/items/?export=xlsx').status_code,200)
-        self.assertEqual(self.client.get('/office/accounting/cash/').status_code,403)
+        self.assertEqual(self.client.get('/office/accounting/cash/').status_code,410)
         self.assertEqual(self.client.post('/office/accounting/new/item/?export=xlsx',{'name':'Bypass'}).status_code,403)
 
     def test_clear_all_revokes_access_but_keeps_account_and_history(self):
@@ -82,7 +82,7 @@ class EmployeeAccessTests(TestCase):
         other=get_user_model().objects.create_user(username='other@example.com')
         target=EmployeeAccess.objects.create(user=other,email=other.username,email_verified=True)
         self.login()
-        response=self.client.post(reverse('procurement:users'),{'employee':target.pk,'version':0,'enabled':'on','grant':['money.view','money.change']})
+        response=self.client.post(reverse('procurement:users'),{'employee':target.pk,'version':0,'enabled':'on','grant':['repricing.view','repricing.change']})
         self.assertEqual(response.status_code,403)
         self.assertEqual(self.client.post(reverse('procurement:users'),{'employee':self.employee.pk,'version':0}).status_code,400)
         target.refresh_from_db();self.assertEqual(target.grants,{})
@@ -177,7 +177,7 @@ class EmployeeAccessTests(TestCase):
     def test_mixed_document_creation_and_financial_upload_require_correct_section(self):
         self.employee.grants={'settings':['view','add'],'reconciliation':['view','add'],'receipts':['view','change']}
         self.employee.save(); self.login()
-        self.assertEqual(self.client.post('/office/accounting/new/document/',{'kind':'sale'}).status_code,403)
+        self.assertEqual(self.client.post('/office/accounting/new/document/',{'kind':'sale'}).status_code,410)
         self.assertEqual(self.client.post('/office/accounting/updates/?section=sales',{'action':'quick'}).status_code,403)
         self.assertEqual(self.client.get('/office/accounting/updates/?source=sales').status_code,403)
 

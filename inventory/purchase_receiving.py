@@ -2,6 +2,7 @@
 import uuid
 from decimal import Decimal
 from django import forms
+from django.urls import reverse
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -118,7 +119,7 @@ def receive_purchase(request,pk):
         except ValidationError as exc:
             form.add_error(None,exc)
         else:
-            messages.success(request,'Приход проведён. Остатки склада и задолженность поставщику обновлены.' if created else 'Эта приёмка уже сохранена. Повторного прихода нет.')
-            return redirect('procurement:purchase_detail',pk=pk)
+            messages.success(request,'Приход проведён. Остатки склада обновлены.' if created else 'Эта приёмка уже сохранена. Повторного прихода нет.')
+            return redirect(reverse('inventory:purchases') + '?tab=receipts')
     rows=[{'source':s,'received':received.get(i,0),'remaining':max(0,s['quantity']-received.get(i,0)),'form':f} for i,(s,f) in enumerate(zip(order.items,lines.forms))]
     return render(request,'inventory/purchase_receive.html',{'order':order,'form':form,'lines':lines,'rows':rows},status=400 if request.method=='POST' else 200)

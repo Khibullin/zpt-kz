@@ -115,7 +115,7 @@ def documents(request):
     if request.GET.get('destination'):rows=rows.filter(destination=request.GET['destination'])
     if request.GET.get('export')=='xlsx':return xlsx_response('stock-documents',['№','Дата','Операция','Товар','Склад','Получатель','Количество','Принято','Себестоимость единицы','FIFO всего','Статус','Контрагент','Основание'],([d.pk,d.date,d.get_kind_display(),str(d.item),d.warehouse,d.destination,d.quantity,d.received_quantity,d.unit_cost,d.total_cost,d.get_status_display(),d.counterparty,d.external_number] for d in rows))
     query=request.GET.copy();query.pop('page',None)
-    return render(request,'inventory/documents.html',{'page':Paginator(rows,50).get_page(request.GET.get('page')),'q':q,'filter_form':filter_form,'query':query.urlencode(),'kinds':StockDocument.Kind.choices,'statuses':StockDocument._meta.get_field('status').choices})
+    return render(request,'inventory/documents.html',{'page':Paginator(rows,50).get_page(request.GET.get('page')),'q':q,'filter_form':filter_form,'query':query.urlencode(),'kinds':[c for c in StockDocument.Kind.choices if c[0] not in {'sale','return'}],'statuses':StockDocument._meta.get_field('status').choices})
 
 @never_cache
 @accounting_access

@@ -21,14 +21,12 @@ class AliasForm(forms.ModelForm):
 class DocumentForm(forms.ModelForm):
     class Meta:
         model=StockDocument
-        fields=['kind','item','warehouse','destination','quantity','unit_cost','counterparty','external_number','date','related_sale','return_condition','sale_amount','selling_costs','note']
+        fields=['kind','item','warehouse','destination','quantity','unit_cost','counterparty','external_number','date','note']
         labels={'item':'Товар','account':'Счёт','stock_document':'Приход поставщика'}
         widgets={'date':forms.DateInput(attrs={'type':'date'})}
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['related_sale'].queryset=StockDocument.objects.filter(kind='sale',status='posted').select_related('item')
-        self.fields['sale_amount'].help_text='Общая сумма документа, не цена единицы. Не заполняйте догадкой.'
-        self.fields['selling_costs'].help_text='Общие расходы этой продажи; при возврате — только фактически возвращённые расходы.'
+        self.fields['kind'].choices = [choice for choice in self.fields['kind'].choices if choice[0] not in {'sale', 'return'}]
 
     def clean(self):
         data=super().clean()

@@ -65,7 +65,7 @@ class DocumentWorkspaceTests(TestCase):
     def test_transfer_invoice_in_two_lists_is_one_document_without_stock(self):
         b=self.bundle('transfer','PP1','PP2');b.evidence_only=True;b.counterparty='ТОО Азия Грейт';b.source_lines=[{'article':'001','unit':'шт.','planned':20,'accepted':19}];b.save()
         for route in ['receipts','transfers']:
-            r=self.client.get(reverse('inventory:'+route),{'supplier':'ТОО Азия Грейт'})
+            r=self.client.get(reverse('inventory:'+route),{'supplier':'ТОО Азия Грейт'},follow=True)
             self.assertEqual(r.context['page'].paginator.count,1)
             self.assertEqual(r.context['page'][0].pk,b.pk)
             self.assertContains(r,'ТОО Азия Грейт')
@@ -146,7 +146,7 @@ class DocumentWorkspaceTests(TestCase):
         b=self.bundle();self.line(b)
         routes=[('overview',[]),('receipts',[]),('transfers',[]),('journal',[]),('goods_detail',[b.pk]),('item_detail',[self.item.pk]),('reports',[]),('data',[]),('money',[]),('selling',[]),('balances_at',[]),('restore_order',[]),('archive_transfer',[]),('search',[])]
         for name,args in routes:
-            with self.subTest(name=name):self.assertEqual(self.client.get(reverse('inventory:'+name,args=args)).status_code,200)
+            with self.subTest(name=name):self.assertEqual(self.client.get(reverse('inventory:'+name,args=args),follow=True).status_code,410 if name in {'data','money','selling'} else 200)
         self.assertFalse(StockEntry.objects.exists())
 
     def test_selected_warehouse_table_and_summary(self):
@@ -162,8 +162,9 @@ class DocumentWorkspaceTests(TestCase):
         account=MoneyAccount.objects.create(name='Bank',opening_date=date.today(),created_by=self.user)
         CashEntry.objects.create(account=account,date=date.today(),kind='supplier',amount=150,reference='P1',goods_document=b,created_by=self.user)
         response=self.client.get(reverse('inventory:settlements'))
-        self.assertEqual(response.context['total'],500);self.assertEqual(response.context['due'],350)
-        self.assertEqual(response.context['page'].paginator.count,1)
+        self.assertEqual(response.status_code,410)
+        self.assertEqual(CashEntry.objects.get().amount,150)
+        self.assertEqual(balance(self.item,'PP2'),2)
 
     def test_historical_evidence_never_changes_current_stock(self):
         b=self.bundle('transfer','PP1','PP2');b.evidence_only=True;b.source_lines=[{'article':'001','unit':'шт.','planned':20,'accepted':19}];b.save()
@@ -182,7 +183,7 @@ class DocumentWorkspaceTests(TestCase):
         from procurement.models import Membership
         user=get_user_model().objects.create_user(username='ordinary',password='test');Membership.objects.create(user=user,role='user');self.client.force_login(user)
         for name in ['receipts','transfers','journal','reports','data','money','selling','search','restore_order','archive_transfer']:
-            self.assertEqual(self.client.get(reverse('inventory:'+name)).status_code,403)
+            self.assertEqual(self.client.get(reverse('inventory:'+name)).status_code,410 if name in {'data','money','selling'} else 403)
 
     def test_restore_order_checks_control_total_and_does_not_post(self):
         import json

@@ -94,6 +94,10 @@ def purchases(request):
     from procurement.models import Supplier
     from procurement.views import context as procurement_context
     from .models import GoodsDocument
+    if request.GET.get('tab') == 'receipts':
+        from .workspace_views import journal
+        return journal(request, kind='receipt')
+    from procurement.staff_access import allowed, profile
 
     deleted=request.GET.get('deleted')=='1'
     query_text=request.GET.get('q','').strip()
@@ -132,7 +136,7 @@ def purchases(request):
                         'status':'Остатки PP1 / PP2' if china_unconfirmed else wf['delivery_state'],'payment':wf['payment_state'],
                         'item_quantities':{},'receipt_quantity':0,'stock_known':False})
 
-    receipts=[] if deleted else list(GoodsDocument.objects.filter(
+    receipts=[] if deleted or (profile(request.user) is not None and not allowed(request.user, 'receipts', 'export' if request.GET.get('export') else 'view')) else list(GoodsDocument.objects.filter(
         kind='receipt',purchase_order__isnull=True,evidence_only=False,
     ).prefetch_related('lines__item').order_by('-date','-pk'))
     supplier_name=Supplier.objects.filter(pk=int(supplier_id)).values_list('name',flat=True).first() if supplier_id.isdigit() else None
@@ -285,7 +289,9 @@ def purchase_register_detail(request, pk):
         **procurement_context(request), 'order': order, 'summary': summary,
         'is_china_unconfirmed': china_unconfirmed,
         'china_stock':china_stock,'pp1_batch':pp1_batch,'pp2_batch':pp2_batch,
-        'attachments': order.documents.all(), 'receipts': order.goods_documents.all(),
+        'attachments': order.documents.defer('data'), 'receipts': order.goods_documents.all(),
+        'can_receive': order.user_id == request.user.pk and not order.archived and summary['remaining'] > 0 and order.status != 'cancelled',
+        'own_order': order.user_id == request.user.pk,
     })
 
 

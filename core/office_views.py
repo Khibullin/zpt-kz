@@ -59,13 +59,13 @@ def office_home(request):
                         ('preparation','procurement:selection_rules'),('suppliers','procurement:supplier_price_comparison'),
                         ('kaspi','procurement:kaspi_products'),('repricing','repricer:dashboard'),('purchases','inventory:purchases'),
                         ('receipts','inventory:receipts'),('transfers','inventory:transfers'),
-                        ('sales','inventory:selling'),('money','inventory:money'),('reports','inventory:reports'),
-                        ('settings','inventory:data'),('employees','procurement:users')]
+                        ('reports','inventory:reports'),
+                        ('settings','procurement:settings'),('employees','procurement:users')]
         for section, destination in destinations:
             if allowed(request.user,section): return redirect(destination)
         return render(request,'office/account_form.html',{'title':'Ожидается предоставление доступа','notice':'Ваш email подтверждён. Руководитель назначит доступные разделы и действия.'})
     if can_access_accounting(request.user):
-        return redirect('inventory:overview')
+        return redirect('inventory:purchases')
     if workspace_role(request.user) is not None:
         return redirect(reverse('procurement:dashboard') + '?supplier=&mode=best')
     if request.user.is_staff:

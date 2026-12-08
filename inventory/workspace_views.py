@@ -91,6 +91,17 @@ def journal(request, kind=None):
         'receipt_count':sum(b.kind=='receipt' for b in result),'transfer_count':sum(b.kind=='transfer' for b in result),'unknown': sum(b.amount is None for b in result), 'acceptance_count': sum(b.acceptance_count for b in result), 'draft_count': sum(b.can_post for b in result)})
 
 
+@never_cache
+@accounting_access
+def receipts_redirect(request):
+    from django.http import HttpResponseNotAllowed
+    if request.method not in ('GET', 'HEAD'):
+        return HttpResponseNotAllowed(['GET', 'HEAD'])
+    query = request.GET.copy()
+    query['tab'] = 'receipts'
+    return redirect(reverse('inventory:purchases') + '?' + query.urlencode())
+
+
 class BundleForm(forms.Form):
     key = forms.UUIDField(widget=forms.HiddenInput)
     version = forms.IntegerField(widget=forms.HiddenInput,required=False)
