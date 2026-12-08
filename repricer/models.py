@@ -340,6 +340,17 @@ class KaspiActiveSourceFile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class KaspiWorkReport(models.Model):
+    """Work observations and the operator's percentage for exactly one ACTIVE."""
+    batch = models.OneToOneField(
+        "catalog.CatalogImportBatch", on_delete=models.CASCADE,
+        related_name="repricer_work_report",
+    )
+    discount_percent = models.DecimalField(max_digits=4, decimal_places=2, default=3)
+    rows = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class KaspiRepricerSearchSettings(models.Model):
     """Persisted operator choices for producing an Apify input file.
 

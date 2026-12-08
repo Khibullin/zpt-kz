@@ -9,10 +9,12 @@ from .apify_api import api_runs, api_attach, api_start, api_step
 
 
 from .price_upload import prepare_kaspi_prices
+from .work_report import work_report
 
 app_name = "repricer"
 
 urlpatterns = [
+    path('work-report/', work_report, name='work_report'),
     path("", repricer_dashboard, name="dashboard"),
     path("rules/", repricer_rules, name="rules"),
     path("apify-json/", repricer_apify_export, name="apify_export"),

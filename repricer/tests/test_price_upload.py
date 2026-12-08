@@ -183,7 +183,7 @@ class KaspiPriceUploadTests(TestCase):
         page = self.ready()
         panel = page.context
         self.assertEqual(panel['lower'] + panel['unchanged'] + panel['review'], 2)
-        self.assertContains(page, 'Скачать файл для Kaspi')
+        self.assertContains(page, 'Сформировать файл Kaspi')
         self.assertNotContains(page, 'name="kaspi_template"')
         self.assertTrue(panel['has_source'])
         result = self.download(page)

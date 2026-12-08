@@ -224,7 +224,7 @@ def repricer_rules(request):
 def repricer_apify_export(request):
     batch = _latest_active_batch()
     if batch is None:
-        messages.error(request, "Сначала загрузите ACTIVE.xlsx в разделе «Контроль цен Kaspi».")
+        messages.error(request, "Сначала загрузите ACTIVE.xlsx в разделе «Репрайсинг».")
         return redirect("repricer:dashboard")
     rules = saved_rules()
     if not rules.cities or any(city not in APIFY_CITIES for city in rules.cities):

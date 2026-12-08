@@ -15,8 +15,7 @@ class DashboardNavigationTests(TestCase):
             response = self.client.get(reverse('repricer:dashboard'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['active_batch'], self.batch)
-        self.assertEqual(response.context['summary']['total'], 2)
-        self.assertEqual(response.context['summary']['unmatched'], 1)
-        self.assertEqual(response.context['summary']['drafted'], 0)
-        self.assertEqual(response.context['summary']['found'], 0)
-        self.assertEqual(len(response.context['monitored']), 2)
+        plan = response.context['kaspi_price_panel']['plan']
+        self.assertEqual(len(plan), 2)
+        self.assertEqual({item['sku'] for item in plan}, {self.active.master_sku, self.unknown.master_sku})
+        self.assertContains(response, '<table', count=1)

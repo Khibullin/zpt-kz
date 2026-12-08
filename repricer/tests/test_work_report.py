@@ -1,0 +1,126 @@
+from copy import deepcopy
+from datetime import timedelta
+from decimal import Decimal
+from io import BytesIO
+
+from django.contrib.auth.models import User
+from django.test import TestCase, Client
+from django.urls import reverse
+from django.utils import timezone
+from openpyxl import load_workbook
+
+from repricer.models import KaspiWorkReport
+from repricer.price_upload import price_plan
+from repricer.tests import test_price_upload as legacy
+
+
+class WorkReportTests(TestCase):
+    setUp = legacy.KaspiPriceUploadTests.setUp
+    verified = legacy.KaspiPriceUploadTests.verified
+    ready = legacy.KaspiPriceUploadTests.ready
+    file = legacy.KaspiPriceUploadTests.file
+    page = legacy.KaspiPriceUploadTests.page
+    download = legacy.KaspiPriceUploadTests.download
+
+    def payload(self, price=2201):
+        return {'batch_id': self.batch.pk, 'source_sha256': self.batch.file_sha256,
+                'rows': [{'row_id': self.active.pk, 'status': 'verified',
+                          'article': '1017110XEN01', 'manufacturer': 'Manufacturer',
+                          'same_variant': True, 'manufacturer_confirmed': True,
+                          'note': 'Полный артикул, производитель, исполнение и комплектность проверены по карточкам.',
+                          'offers': [{'seller': 'Other shop', 'seller_id': 'other', 'price': price,
+                                      'available': True, 'city': 'Atyrau',
+                                      'url': 'https://kaspi.kz/shop/p/filter-123456789/',
+                                      'checked_at': timezone.now().isoformat()}]}]}
+
+    def send(self, payload):
+        return self.client.post(reverse('repricer:work_report'), payload, content_type='application/json')
+
+    def test_work_prices_do_not_require_selected_cities_and_only_prices_change(self):
+        self.ready()
+        self.assertEqual(self.send(self.payload()).status_code, 200)
+        page = self.page()
+        self.assertEqual(page.context['eligible'][0]['new'], 2134)
+        response = self.download(page)
+        original, changed = load_workbook(self.file()), load_workbook(BytesIO(response.content))
+        for before, after in zip(original, changed):
+            for row in before:
+                for cell in row:
+                    expected = 2134 if before == original.active and cell.coordinate == 'D2' else cell.value
+                    self.assertEqual(after[cell.coordinate].value, expected)
+
+    def test_percent_accepts_comma_persists_and_invalidates_old_download(self):
+        old = self.ready()
+        self.send(self.payload())
+        old = self.page()
+        response = self.client.post(reverse('repricer:prepare_prices'), {
+            'action': 'save_percent', 'plan_token': old.context['plan_token'], 'discount_percent': '2,5'})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(KaspiWorkReport.objects.get(batch=self.batch).discount_percent, Decimal('2.50'))
+        self.assertEqual(price_plan(self.batch, self.staff)[0]['new'], 2145)
+        self.assertEqual(self.download(old).status_code, 302)
+        self.assertContains(self.client.get(reverse('repricer:dashboard')), '2.50')
+
+    def test_no_raise_or_below_floor(self):
+        self.ready()
+        self.send(self.payload(3000))
+        plan = price_plan(self.batch, self.staff)[0]
+        self.assertEqual(plan['final'], 2700)
+        self.assertFalse(plan['outcome'] == 'lower')
+        self.send(self.payload(1500))
+        plan = price_plan(self.batch, self.staff)[0]
+        self.assertEqual(plan['final'], 2700)
+        self.assertIn('ниже допустимого', plan['reason'])
+
+    def test_analogue_and_stale_offer_never_exported(self):
+        self.ready()
+        payload = self.payload()
+        payload['rows'][0]['status'] = 'analogue'
+        self.send(payload)
+        self.assertFalse(self.page().context['eligible'])
+        self.assertContains(self.client.get(reverse('repricer:dashboard')), 'Аналог / другой бренд')
+        payload = self.payload()
+        payload['rows'][0]['offers'][0]['checked_at'] = (timezone.now() - timedelta(days=4)).isoformat()
+        self.send(payload)
+        self.assertFalse(self.page().context['eligible'])
+
+    def test_reject_wrong_file_own_seller_identity_unknown_row_atomically(self):
+        self.ready()
+        base = self.payload()
+        variants = []
+        p = deepcopy(base); p['source_sha256'] = 'bad'; variants.append(p)
+        p = deepcopy(base); p['rows'][0]['row_id'] = 999999; variants.append(p)
+        p = deepcopy(base); p['rows'][0]['manufacturer'] = 'AG Parts'; variants.append(p)
+        p = deepcopy(base); p['rows'][0]['article'] += 'R'; variants.append(p)
+        p = deepcopy(base); p['rows'][0]['offers'][0]['seller'] = 'AG Parts'; variants.append(p)
+        p = deepcopy(base); p['rows'][0]['offers'][0]['seller_id'] = '30363568'; variants.append(p)
+        p = deepcopy(base); p['rows'][0]['offers'][0]['url'] = 'https://example.com/shop/p/123/'; variants.append(p)
+        p = deepcopy(base); p['rows'][0]['offers'][0]['available'] = False; variants.append(p)
+        for payload in variants:
+            with self.subTest(payload=payload):
+                self.assertEqual(self.send(payload).status_code, 400)
+        self.assertFalse(KaspiWorkReport.objects.exists())
+
+    def test_bad_percent_and_access_csrf(self):
+        page = self.ready()
+        for percent in ('NaN', 'Infinity', '-1', '100', '3.141', '1e100000'):
+            self.assertEqual(self.client.post(reverse('repricer:prepare_prices'), {
+                'action': 'save_percent', 'plan_token': page.context['plan_token'],
+                'discount_percent': percent}, HTTP_X_REQUESTED_WITH='XMLHttpRequest').status_code, 400)
+        user = User.objects.create_user('no-repricing')
+        self.client.force_login(user)
+        self.assertEqual(self.client.get(reverse('repricer:work_report')).status_code, 403)
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.staff)
+        self.assertEqual(csrf.post(reverse('repricer:work_report'), self.payload(), content_type='application/json').status_code, 403)
+
+    def test_single_table_without_old_controls_and_bound_read_api(self):
+        self.ready()
+        page = self.client.get(reverse('repricer:dashboard'))
+        self.assertContains(page, '<table', count=1)
+        for text in ('pc-cities-grid', 'name="cities"', 'JSON с предложениями', 'Apify', 'manual/start'):
+            self.assertNotContains(page, text)
+        response = self.client.get(reverse('repricer:work_report')).json()
+        self.assertEqual(response['batch_id'], self.batch.pk)
+        self.assertEqual(response['source_sha256'], self.batch.file_sha256)
+        self.assertEqual(len(response['rows']), 2)
