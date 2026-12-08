@@ -164,3 +164,76 @@ class WorkReportTests(TestCase):
         self.assertEqual(self.download(page).status_code, 302)
         self.active.refresh_from_db()
         self.assertEqual(self.active.price, 2700)
+
+    def save_manual(self, **values):
+        page = self.page()
+        data = {'action': 'save_prices', 'plan_token': page.context['plan_token'],
+                'manual_' + str(self.active.pk): '',
+                'our_pack_' + str(self.active.pk): '1',
+                'competitor_pack_' + str(self.active.pk): '1'}
+        data.update({name + '_' + str(self.active.pk): value for name, value in values.items()})
+        return self.client.post(reverse('repricer:prepare_prices'), data)
+
+    def test_pack_normalization_and_confirmation_are_required_for_unknown_identity(self):
+        self.ready()
+        payload = self.payload(600)
+        payload['rows'][0]['status'] = 'unconfirmed'
+        self.send(payload)
+        self.save_manual(our_pack='4', competitor_pack='1')
+        plan = self.page().context['plan'][0]
+        self.assertEqual(plan['new'], 2328)
+        self.assertEqual(plan['outcome'], 'review')
+        self.save_manual(our_pack='4', competitor_pack='1', confirm='on')
+        self.assertEqual(self.page().context['eligible'][0]['new'], 2328)
+        output = self.download(self.page())
+        changed = load_workbook(BytesIO(output.content))
+        original = load_workbook(self.file())
+        for before, after in zip(original, changed):
+            for row in before:
+                for cell in row:
+                    expected = 2328 if before == original.active and cell.coordinate == 'D2' else cell.value
+                    self.assertEqual(after[cell.coordinate].value, expected)
+
+    def test_manual_price_survives_percent_and_report_updates_and_can_be_cleared(self):
+        self.ready()
+        self.send(self.payload())
+        self.save_manual(manual='2100', confirm='on')
+        page = self.page()
+        self.client.post(reverse('repricer:prepare_prices'), {'action': 'save_percent',
+            'plan_token': page.context['plan_token'], 'discount_percent': '10'})
+        self.send(self.payload(2400))
+        self.assertEqual(self.page().context['eligible'][0]['new'], 2100)
+        self.save_manual(manual='', confirm='on')
+        self.assertEqual(self.page().context['eligible'][0]['new'], 2160)
+
+    def test_manual_confirmation_cannot_bypass_floor_or_raise_price(self):
+        self.ready()
+        for price in ('1400', '3000'):
+            self.save_manual(manual=price, confirm='on')
+            self.assertFalse(self.page().context['eligible'])
+        self.save_manual(manual='2100')
+        self.assertFalse(self.page().context['eligible'])
+        self.save_manual(manual='2100', confirm='on')
+        self.assertEqual(self.page().context['eligible'][0]['new'], 2100)
+        self.active.refresh_from_db()
+        self.assertEqual(self.active.price, 2700)
+
+    def test_invalid_pack_is_atomic_and_unsaved_input_blocks_download(self):
+        self.ready()
+        self.save_manual(manual='2100', confirm='on', our_pack='0')
+        self.assertIsNone(self.page().context['plan'][0]['manual_price'])
+        page = self.page()
+        response = self.download(page, **{'manual_' + str(self.active.pk): '2000'})
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn('Content-Disposition', response)
+
+    def test_verified_card_still_requires_pack_confirmation_and_new_batch_is_separate(self):
+        self.ready()
+        self.send(self.payload(600))
+        self.save_manual(our_pack='4')
+        self.assertFalse(self.page().context['eligible'])
+        self.save_manual(our_pack='4', confirm='on')
+        self.assertEqual(self.page().context['eligible'][0]['new'], 2328)
+        from repricer.manual_prices import corrections
+        other = type(self.batch).objects.create(filename='new.xlsx', seller_profile_id=self.batch.seller_profile_id, started_at=timezone.now())
+        self.assertEqual(corrections(other), {})

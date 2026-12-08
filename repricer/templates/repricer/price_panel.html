@@ -23,13 +23,14 @@
     <button class="pc-button pc-button-primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
     <a class="pc-button" href="{% url 'repricer:dashboard' %}">Обновить результаты</a>
     <div class="pc-scroll"><table class="pc-table">
-      <thead><tr><th>Товар / артикул</th><th>Наша цена, ₸</th><th>Минимум конкурента, ₸</th><th>Разница, ₸</th><th>Новая цена, ₸</th><th>Допустимый минимум, ₸</th><th>Результат проверки</th></tr></thead>
+      <thead><tr><th>Товар / артикул</th><th>Наша цена, ₸</th><th>Минимум конкурента, ₸</th><th>Разница, ₸</th><th>Комплект, шт.</th><th>Новая цена, ₸</th><th>Допустимый минимум, ₸</th><th>Результат проверки</th></tr></thead>
       <tbody>{% for item in kaspi_price_panel.plan %}<tr{% if not item.reason %} class="pc-lower"{% endif %}>
         <td><label>{% if not item.reason %}<input type="checkbox" name="selected" value="{{ item.id }}" checked aria-label="Изменить цену {{ item.sku }}">{% endif %}<span>{{ item.title }}<small>{{ item.brand }} · {{ item.article }} · SKU {{ item.sku }}</small></span></label></td>
         <td class="pc-money">{{ item.current|default_if_none:"—"|intcomma }}</td>
-        <td class="pc-money">{% if item.minimum %}{{ item.minimum|intcomma }}{% if item.match_status == 'analogue' %}<small>Аналог / другой бренд</small>{% elif item.match_status == 'unconfirmed' %}<small>Совпадение не подтверждено</small>{% endif %}{% else %}—{% endif %}</td>
+        <td class="pc-money">{% if item.minimum %}{{ item.minimum|intcomma }}{% if item.match_status == 'analogue' %}<small>Аналог / другой бренд</small>{% elif item.match_status == 'unconfirmed' %}<small>Совпадение не подтверждено</small>{% endif %}{% else %}—{% endif %}{% if item.minimum and item.our_pack != item.competitor_pack %}<small>За наш комплект: {{ item.normalized|floatformat:2|intcomma }} ₸</small>{% endif %}</td>
         <td class="pc-money">{{ item.difference|default_if_none:"—"|intcomma }}</td>
-        <td class="pc-money"><strong>{{ item.new|default_if_none:"—"|intcomma }}</strong>{% if item.new and item.reason %}<small>Расчёт · не включено в файл</small>{% endif %}</td>
+        <td><label>У нас <input name="our_pack_{{ item.id }}" type="number" min="1" max="1000" value="{{ item.our_pack|unlocalize }}" aria-label="Наш комплект {{ item.sku }}" style="width:65px"></label><label>У конкурента <input name="competitor_pack_{{ item.id }}" type="number" min="1" max="1000" value="{{ item.competitor_pack|unlocalize }}" aria-label="Комплект конкурента {{ item.sku }}" style="width:65px"></label></td>
+        <td class="pc-money"><strong>{{ item.new|default_if_none:"—"|intcomma }}</strong><input name="manual_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.manual_price|default_if_none:''|unlocalize }}" placeholder="Вручную" aria-label="Новая цена {{ item.sku }}" style="width:100px"><label><input type="checkbox" name="confirm_{{ item.id }}"{% if item.confirmed %} checked{% endif %}>Подтверждаю цену и комплектность</label>{% if item.manual_price %}<small>Ручная цена · защищена от пересчёта</small>{% endif %}{% if item.new and item.reason %}<small>Расчёт · не включено в файл</small>{% endif %}</td>
         <td><input name="floor_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.floor|default_if_none:''|unlocalize }}" aria-label="Минимальная цена {{ item.sku }}"></td>
         <td>{{ item.reason|default:"Снизить цену" }}{% if item.checked_at %}<small>{{ item.checked_at|date:"d.m.Y H:i" }}</small>{% endif %}
           {% if item.note or item.offers %}<details><summary>Подробности</summary><p>{{ item.note }}</p>{% for offer in item.offers %}<p><a href="{{ offer.url }}" target="_blank" rel="noopener">{{ offer.seller }}</a> · {{ offer.price|intcomma }} ₸{% if offer.city %} · {{ offer.city }}{% endif %}<small>{{ offer.checked_at }}</small></p>{% endfor %}</details>{% endif %}
@@ -37,8 +38,8 @@
         </td>
       </tr>{% endfor %}</tbody>
     </table></div>
-    <button class="pc-button" name="action" value="save_floors" type="submit">Сохранить допустимые минимумы</button>
-    <p class="pc-muted">Новая цена = минимум конкурента × (100 − процент) / 100, округление вниз до тенге. При наличии причины в колонке «Результат проверки» расчёт не включается в файл. Снятая отметка оставляет цену прежней. Файл содержит весь исходный ACTIVE; меняются только выбранные цены. Сохраните минимумы перед формированием файла.</p>
+    <button class="pc-button" name="action" value="save_prices" type="submit">Сохранить цены</button>
+    <p class="pc-muted">Расчёт = цена конкурента × наш комплект / комплект конкурента × (100 − процент) / 100, округление вниз до тенге. Укажите количество, если оно известно; 1 / 1 означает одинаковую комплектность. Ручное поле имеет приоритет; очистите его и сохраните для возврата к расчёту. Подтверждение разрешает использовать проверенную вами цену и комплектность. При наличии причины в колонке «Результат проверки» расчёт не включается в файл. Снятая отметка оставляет цену прежней. Файл содержит весь исходный ACTIVE; меняются только выбранные цены. Сохраните цены перед формированием файла.</p>
   </form>
   {% endif %}
 </section>

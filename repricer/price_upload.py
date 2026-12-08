@@ -46,6 +46,8 @@ def price_plan(batch, user=None):
     floors = floor_records(batch) if batch else {}
     checks = {(c.active_row_id, c.city): c.checked_at for c in KaspiActiveCityCheck.objects.filter(active_row__batch=batch)} if batch else {}
     counts = Counter(record.master_sku for record in records)
+    from .manual_prices import corrections
+    manual_rows = corrections(batch)
     plan = []
     for record in records:
         work = report.rows.get(str(record.pk)) if report else None
@@ -59,25 +61,37 @@ def price_plan(batch, user=None):
             minimum = work_best['price'] if work_best else None
         floor = price_floor(record, floors.get(str(record.pk)), user,
                             preferences=preferences)
-        proposed = int((Decimal(minimum) * (100 - percent) / 100).to_integral_value(rounding=ROUND_FLOOR)) if minimum else None
+        correction = manual_rows.get(str(record.pk), {})
+        our_pack = correction.get('our_pack', 1)
+        competitor_pack = correction.get('competitor_pack', 1)
+        confirmed = correction.get('confirmed', False)
+        manual_price = correction.get('manual_price')
+        normalized = Decimal(minimum) * our_pack / competitor_pack if minimum else None
+        calculated = int((normalized * (100 - percent) / 100).to_integral_value(rounding=ROUND_FLOOR)) if normalized else None
+        proposed = manual_price if manual_price is not None else calculated
+        manual_ready = confirmed and manual_price is not None
         reason = ''
         if not record.master_sku or counts[record.master_sku] != 1:
             reason = 'Пустой или повторяющийся SKU в ACTIVE'
         elif record.listing_id and not record.listing.is_active:
             reason = 'Связанный товар ZPT.KZ неактивен'
-        elif work and work['status'] != 'verified':
+        elif (our_pack != 1 or competitor_pack != 1) and not confirmed:
+            reason = 'Подтвердите комплектность'
+        elif manual_price is not None and not confirmed:
+            reason = 'Подтвердите ручную цену'
+        elif work and work['status'] != 'verified' and not confirmed:
             reason = {'analogue': 'Другой бренд или аналог — цена не меняется',
                       'not_found': 'Поиск завершён, подходящее предложение не найдено',
                       'unconfirmed': 'Совпадение товара не подтверждено'}[work['status']]
-        elif work and not work_best:
+        elif work and not work_best and not manual_ready:
             reason = 'Нужна свежая проверка Work'
-        elif not work and report and report.rows:
+        elif not work and report and report.rows and not manual_ready:
             reason = 'Ожидает проверки Work'
-        elif not work and (record.competitor_scan_status != 'MATCHED' or not record.competitor_min_price):
+        elif not work and not manual_ready and (record.competitor_scan_status != 'MATCHED' or not record.competitor_min_price):
             reason = 'Нет подтверждённой цены конкурента'
-        elif not work and not best:
+        elif not work and not best and not manual_ready:
             reason = 'Нет свежей цены конкурента в выбранных городах'
-        elif not work and (not cities or any(not is_fresh(checks.get((record.pk, city))) for city in cities)):
+        elif not work and not manual_ready and (not cities or any(not is_fresh(checks.get((record.pk, city))) for city in cities)):
             reason = 'Не завершена свежая проверка выбранных городов'
         elif not record.quantity or not record.price:
             reason = 'Нет положительного остатка или текущей цены'
@@ -92,11 +106,13 @@ def price_plan(batch, user=None):
         plan.append({
             'id': record.pk, 'sku': record.master_sku, 'title': record.product_name,
             'current': record.price, 'minimum': minimum, 'floor': floor,
+            'manual_price': manual_price, 'our_pack': our_pack, 'competitor_pack': competitor_pack,
+            'confirmed': confirmed, 'calculated': calculated, 'normalized': normalized,
             'new': proposed, 'delta': proposed - record.price if proposed is not None and record.price else None,
             'final': proposed if not reason else record.price,
             'discount_percent': str(percent),
             'brand': work['manufacturer'] if work else identity(record)[1], 'article': identity(record)[2],
-            'difference': record.price - minimum if minimum is not None and record.price else None,
+            'difference': Decimal(record.price) - normalized if normalized is not None and record.price else None,
             'url': work_best['url'] if work_best else best.product_url if best else record.candidate_url,
             'offers': work_offers if work else [
                 {'seller': o.seller_name or o.seller_id, 'price': o.price, 'city': o.city,
@@ -273,11 +289,21 @@ def prepare_kaspi_prices(request):
         if action == 'restore_source':
             _restore_source(request, batch)
             return _panel_result(request, batch, 'Исходный ACTIVE восстановлен. Результаты мониторинга сохранены.')
+        if action == 'save_prices':
+            from .manual_prices import save_corrections
+            save_corrections(request, batch, panel['plan'])
+            return _panel_result(request, batch, 'Цены и комплектность сохранены. Подтверждённые ручные цены защищены от пересчёта.')
         if action == 'save_floors':
             _save_floors(request, batch, panel['plan'])
             return _panel_result(request, batch, 'Минимальные цены сохранены. Расчёт обновлён.')
         if action != 'download':
             raise ValueError('Неизвестное действие.')
+        from .manual_prices import pending_corrections
+        if pending_corrections(request, panel['plan']) or any(
+                'floor_' + str(item['id']) in request.POST
+                and request.POST['floor_' + str(item['id'])].strip() != str(item['floor'] or '')
+                for item in panel['plan']):
+            raise ValueError('Сначала нажмите «Сохранить цены», затем сформируйте файл.')
         ids = set(request.POST.getlist('selected'))
         selected = [item for item in panel['eligible'] if str(item['id']) in ids]
         if not selected or ids != {str(item['id']) for item in selected}:
