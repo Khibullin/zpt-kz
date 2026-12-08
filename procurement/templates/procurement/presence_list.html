@@ -1,0 +1,15 @@
+{% extends 'procurement/base.html' %}{% load l10n %}{% block content %}
+<h1>Проверить наличие на Kaspi</h1>
+<form method="get" class="buying-filter-line">
+<input type="hidden" name="mode" value="best">
+<label>Поставщик <select name="supplier"><option value="">Все поставщики</option>{% for supplier in suppliers %}<option value="{{ supplier.pk|unlocalize }}" {% if supplier_id == supplier.pk|stringformat:'s' %}selected{% endif %}>{{ supplier.name }}</option>{% endfor %}</select></label>
+<label>Список <select name="presence"><option value="">Выгодные к закупке</option><option value="review" selected>Проверить наличие на Kaspi</option></select></label>
+<label>Проверка <select name="review_status"><option value="">Все результаты</option>{% for code,label in presence_statuses %}<option value="{{ code }}" {% if review_status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Поиск <input name="q" value="{{ q }}" placeholder="Бренд, артикул, наименование"></label><button>Найти</button>
+</form>
+<p>Найдено: <strong>{{ total }}</strong>. Поиск по артикулу не подтвердил карточку; менеджер проверяет OEM и альтернативы.</p>
+<div class="tablewrap"><table><thead><tr><th>Товар</th><th>Поставщик</th><th>Закупка, ₸</th><th>Остаток Omega</th><th>Kaspi, ₸</th><th>Прибыль / доходность</th><th>Результат</th></tr></thead>
+<tbody>{% for item in page %}<tr><td><div style="display:flex;gap:10px;align-items:start">{% if item.photo_url %}<img src="{{ item.photo_url }}" width="56" height="56" loading="lazy" style="object-fit:contain" alt="Фото товара">{% endif %}<div><a href="{% url 'procurement:presence_detail' item.pk %}">{{ item.offer.name }}</a><br>{{ item.offer.brand }} · {{ item.offer.article }}<br><small>{{ item.applicability|truncatechars:170 }}</small><br><a href="{% url 'procurement:presence_detail' item.pk %}">Подробнее</a> · <a href="{{ item.search_url }}" target="_blank" rel="noopener">Искать на Kaspi</a></div></div></td>
+<td>{{ item.offer.supplier.name }}</td><td>{{ item.cost_snapshot|floatformat:0 }}</td><td>{{ item.stock_snapshot }}</td><td>{% if item.price != None and item.status == 'found' %}{{ item.price|floatformat:0 }}{% else %}—{% endif %}</td><td>{% if item.profit != None %}{{ item.profit|floatformat:0 }} ₸ / {{ item.roi|floatformat:1 }}%{% else %}—{% endif %}</td><td>{{ item.get_status_display }}<br><small>{% if item.research.checked_on %}Источники проверены {{ item.research.checked_on }}{% else %}OEM и альтернативы ещё не проверены{% endif %}</small>{% if item.research.aliases %}<br><small>Номеров для поиска: {{ item.research.aliases|length }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="7">По выбранным условиям товаров нет.</td></tr>{% endfor %}</tbody></table></div>
+<nav class="pagination">{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Назад</a>{% endif %}<span>{{ page.number }} из {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Далее</a>{% endif %}</nav>
+{% endblock %}

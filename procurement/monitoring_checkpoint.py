@@ -47,7 +47,16 @@ def monitoring_checkpoint(request):
         with transaction.atomic():
             Supplier.objects.select_for_update().get(pk=data['supplier_id'])
             event=Activity.objects.filter(user=request.user,action='manual_monitoring_checkpoint',details__digest=digest).first()
-            if not event:event=Activity.objects.create(user=request.user,action='manual_monitoring_checkpoint',details={**data,'digest':digest})
+            if not event:
+                from .presence_review import import_presence_research
+                from django.core.exceptions import ObjectDoesNotExist
+                try:
+                    with transaction.atomic():
+                        import_presence_research(data)
+                except (ValueError, KeyError, TypeError, ObjectDoesNotExist) as error:
+                    form.add_error('observations', 'Наблюдения не сохранены: ' + str(error)[:180])
+                    return render(request,'procurement/monitoring_checkpoint.html',context(request,form=form),status=400)
+                event=Activity.objects.create(user=request.user,action='manual_monitoring_checkpoint',details={**data,'digest':digest})
         return redirect('procurement:monitoring_checkpoint_success',saved=event.pk)
     return render(request,'procurement/monitoring_checkpoint.html',context(request,form=form,saved=saved),status=400 if request.method=='POST' else 200)
 

@@ -93,7 +93,7 @@ def requirements(request, kwargs):
             section = 'kaspi'
             if name in {'retail_excel','price_review_queue'}: action = 'export'
         elif name == 'settings': section = 'settings'
-        elif name in {'dashboard','detail','favorite','verify','refresh_shared_fitments','apify_review','comparison_first_ten','comparison_next_fifty','comparison_run_one','comparison','comparison_paste_screenshot','comparison_manage_screenshot','comparison_recognize_screenshots','comparison_confirm_screenshots','comparison_review_identity','eep_comparison'}:
+        elif name in {'presence_detail','dashboard','detail','favorite','verify','refresh_shared_fitments','apify_review','comparison_first_ten','comparison_next_fifty','comparison_run_one','comparison','comparison_paste_screenshot','comparison_manage_screenshot','comparison_recognize_screenshots','comparison_confirm_screenshots','comparison_review_identity','eep_comparison'}:
             section = 'profitable'
             if name == 'dashboard' and request.GET.get('mode') not in (None, '', 'best'): section = 'suppliers'
             if name == 'comparison_paste_screenshot': action = 'add'

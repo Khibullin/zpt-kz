@@ -48,6 +48,7 @@
 <option value="today" {% if selected_upload == 'today' %}selected{% endif %}>За сегодня</option>
 <optgroup label="Выбрать загрузку">{% for entry in upload_options %}<option value="{{ entry.id|unlocalize }}" {% if selected_upload == entry.id|stringformat:'s' %}selected{% endif %}>{{ entry.uploaded_at|date:'d.m.Y H:i' }} · {{ entry.label }}</option>{% endfor %}</optgroup>
 </select></label>
+<label class="filter-field">Список <select name="presence"><option value="">Выгодные к закупке</option><option value="review">Проверить наличие на Kaspi</option></select></label>
 <label class="filter-field">Закупки <select name="purchased"><option value="">Все товары</option><option value="yes" {% if request.GET.purchased == 'yes' %}selected{% endif %}>Закупались</option><option value="no" {% if request.GET.purchased == 'no' %}selected{% endif %}>Не закупались</option>{% for choice in buying_order_choices %}<option value="{{ choice.value }}" {% if request.GET.purchased == choice.value %}selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
 <label class="filter-field">Наш склад <select name="own_stock"><option value="">Все товары</option><option value="yes" {% if request.GET.own_stock == 'yes' %}selected{% endif %}>В наличии</option><option value="no" {% if request.GET.own_stock == 'no' %}selected{% endif %}>Нет в наличии</option></select></label>
 <label class="filter-field buying-search">Поиск товара {{ filter_form.q }}</label><button type="submit">Найти</button>

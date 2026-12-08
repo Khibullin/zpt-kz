@@ -435,6 +435,9 @@ def filtered_rows(request, preferences, filters, paginate=False):
 @access()
 @never_cache
 def dashboard(request):
+    if request.GET.get("presence") == "review":
+        from .presence_review import presence_list
+        return presence_list(request)
     # Small read-only endpoint for live Apify status; skips expensive product queries.
     if request.GET.get('apify_status') == '1':
         from .apify_batch_intake import upload_status

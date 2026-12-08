@@ -486,3 +486,23 @@ class OmegaPriceList(models.Model):
 
     class Meta:
         ordering = ['-checked_on', '-pk']
+
+
+class KaspiPresenceReview(models.Model):
+    """Manual discovery queue; never an admission to the buying register."""
+    STATUS_CHOICES = [('pending', 'Ожидает проверки'), ('found', 'Найден тот же товар'),
+        ('analogue', 'Найден аналог'), ('no_sellers', 'Карточка без продавцов'),
+        ('candidate', 'Кандидат на размещение'), ('not_interested', 'Не интересен')]
+    offer = models.OneToOneField(Offer, on_delete=models.PROTECT, related_name='presence_review')
+    source_report = models.ForeignKey(Activity, on_delete=models.PROTECT)
+    source_file = models.CharField(max_length=255, blank=True)
+    cost_snapshot = models.DecimalField(max_digits=14, decimal_places=2)
+    stock_snapshot = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='pending')
+    card_url = models.URLField(max_length=2048, blank=True)
+    price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    notes = models.TextField(blank=True)
+    research = models.JSONField(default=dict, blank=True)
+    version = models.PositiveIntegerField(default=0)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT)
+    updated_at = models.DateTimeField(auto_now=True)

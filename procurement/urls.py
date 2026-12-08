@@ -22,8 +22,11 @@ from .kaspi_price_feed import price_feed
 
 from .monitoring_checkpoint import monitoring_checkpoint, monitoring_checkpoint_success
 
+from .presence_review import presence_detail
+
 app_name = 'procurement'
 urlpatterns = [
+    path('presence/<int:pk>/', presence_detail, name='presence_detail'),
     path('upload/manual-checkpoint/', monitoring_checkpoint, name='monitoring_checkpoint'),
     path('upload/manual-checkpoint/saved/<int:saved>/', monitoring_checkpoint_success, name='monitoring_checkpoint_success'),
     path('supplier-prices/', omega_prices, name='supplier_price_comparison'),
