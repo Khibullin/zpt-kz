@@ -111,7 +111,7 @@ def price_plan(batch, user=None):
             'new': proposed, 'delta': proposed - record.price if proposed is not None and record.price else None,
             'final': proposed if not reason else record.price,
             'discount_percent': str(percent),
-            'brand': work['manufacturer'] if work else identity(record)[1], 'article': identity(record)[2],
+            'brand': work['manufacturer'] if work else identity(record)[1], 'article': work['article'] if work else identity(record)[2],
             'difference': Decimal(record.price) - normalized if normalized is not None and record.price else None,
             'url': work_best['url'] if work_best else best.product_url if best else record.candidate_url,
             'offers': work_offers if work else [
@@ -125,6 +125,9 @@ def price_plan(batch, user=None):
             'outcome': 'lower' if not reason else 'unchanged' if reason in (
                 'Подтверждённый конкурент не дешевле нашей цены', 'Цена не требует снижения') else 'review',
         })
+    from .review_display import review_details
+    for item in plan:
+        item.update(review_details(item))
     return plan
 
 

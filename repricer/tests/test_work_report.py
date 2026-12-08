@@ -266,3 +266,23 @@ class WorkReportTests(TestCase):
         response = self.client.post(reverse('repricer:prepare_prices'), {
             'plan_token': page.context['plan_token'], 'action': 'download_source'})
         self.assertNotIn('Content-Disposition', response)
+
+    def test_compact_review_keeps_controls_collapsed_and_names_missing_evidence(self):
+        self.ready()
+        payload = self.payload()
+        payload['rows'][0]['status'] = 'unconfirmed'
+        payload['rows'][0]['note'] = 'Производитель не подтверждён. Минимальное наблюдаемое предложение: Other filter ABC — 2201 ₸, Other shop. Проверено карточек: 2.'
+        self.send(payload)
+        page = self.page()
+        item = page.context['plan'][0]
+        self.assertEqual(item['review_title'], 'Совпадение не подтверждено')
+        self.assertIn('Other filter ABC', item['candidate'])
+        self.assertIn('полный артикул', item['review_action'])
+        self.assertContains(page, '<details class="pc-row-settings">')
+        self.assertNotContains(page, '<details class="pc-row-settings" open')
+        self.assertContains(page, 'Проблема / что проверить')
+        self.assertNotContains(page, '<th>Комплект, шт.</th>')
+        self.assertNotContains(page, '<th>Допустимый минимум, ₸</th>')
+        payload['rows'][0]['offers'] = []
+        self.send(payload)
+        self.assertEqual(self.page().context['plan'][0]['review_title'], 'Нет подтверждённой цены конкурента')
