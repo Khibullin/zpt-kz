@@ -2,7 +2,7 @@ from django.urls import path
 from django.contrib.auth.views import LogoutView
 from . import views
 from .employee_views import employees
-from .supplier_price_comparison import supplier_price_comparison
+from .omega_price_comparison import omega_prices
 from . import eep_comparison
 from . import apify_review
 from . import comparison_views
@@ -26,7 +26,7 @@ app_name = 'procurement'
 urlpatterns = [
     path('upload/manual-checkpoint/', monitoring_checkpoint, name='monitoring_checkpoint'),
     path('upload/manual-checkpoint/saved/<int:saved>/', monitoring_checkpoint_success, name='monitoring_checkpoint_success'),
-    path('supplier-prices/', supplier_price_comparison, name='supplier_price_comparison'),
+    path('supplier-prices/', omega_prices, name='supplier_price_comparison'),
     path('selection-rules/', selection_rule_views.selection_rules, name='selection_rules'),
     path('selection-rules/rules/', selection_rule_views.omega_selection_rules_help, name='omega_selection_rules_help'),
     path('selection-rules/export/excel/', selection_exports.selection_excel, name='selection_excel'),

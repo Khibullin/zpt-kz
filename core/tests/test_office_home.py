@@ -62,7 +62,7 @@ class OfficeHomeTests(TestCase):
             response = self.client.get(reverse(route))
             self.assertEqual(response.status_code, 200, route)
             self.assertContains(response, 'aria-label="ZPT.KZ — служебное меню"')
-            for label in ['Поставщики и прайсы', 'Выгодные к закупке', 'Список закупки',
+            for label in ['Прайсы Omega', 'Выгодные к закупке', 'Список закупки',
                           'Учёт закупок', 'Товары и остатки', 'Сверка остатков',
                           'Репрайсинг']:
                 self.assertContains(response, label)
