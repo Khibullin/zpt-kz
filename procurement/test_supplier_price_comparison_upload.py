@@ -44,9 +44,13 @@ class ComparisonMathTests(SimpleTestCase):
         result=compare_rows([row('A-1'),row('A1',brand='CTR')],[row('A1')])
         self.assertEqual(len(result),3)
 
-    def test_invalid_duplicate_does_not_choose_cheapest(self):
-        with self.assertRaisesMessage(ValueError, 'дубликат'):
-            parse_file(price_file([['NGK','A','Свеча',100,2],['NGK','A','Свеча',90,3]]))
+    def test_duplicate_does_not_choose_cheapest_or_block_upload(self):
+        parsed=parse_file(price_file([['NGK','A','Свеча',100,2],['NGK','A','Свеча',90,3]]))
+        self.assertEqual(len(parsed),2)
+        comparison=compare_rows([row('A')],parsed)[0]
+        self.assertEqual(comparison['tags'],['conflict'])
+        self.assertIsNone(comparison['delta'])
+        self.assertEqual(comparison['new_price_text'],'100 / 90')
 
 
 class OmegaWorkspaceTests(TestCase):

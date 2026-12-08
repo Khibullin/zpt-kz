@@ -22,7 +22,7 @@ from .views import access, context
 FILTERS = [('changed', 'Все изменения'), ('new', 'Новые товары'),
            ('cheaper', 'Подешевели'), ('dearer', 'Подорожали'),
            ('available', 'Появились в наличии'), ('unavailable', 'Пропали из наличия'),
-           ('removed', 'Нет в новом прайсе'), ('all', 'Все')]
+           ('removed', 'Нет в новом прайсе'), ('conflict', 'Дубликаты'), ('all', 'Все')]
 
 
 def identity(row):
@@ -32,7 +32,7 @@ def identity(row):
 
 def parse_file(file):
     raw = load_rows(file, max_rows=150000)
-    rows = {}
+    rows = []
     for number, record in raw:
         item = {k: str(record.get(k) or '').strip() for k in ('brand', 'article', 'name')}
         if not all(item.values()):
@@ -42,19 +42,32 @@ def parse_file(file):
         if record.get('cost') is None or not str(record['cost']).strip():
             raise ValueError(f'Строка {number}: не указана цена.')
         item.update(cost=str(money(record['cost'])), stock=str(record['stock'] if record['stock'] is not None else '').strip())
-        key = identity(item)
-        if key in rows and rows[key] != item:
-            raise ValueError(f'Строка {number}: разные данные для {item["brand"]} {item["article"]}. Уточните дубликат.')
-        rows[key] = item
-    return list(rows.values())
+        rows.append(item)
+    return rows
 
 
 def compare_rows(old_rows, new_rows):
-    old, new = ({identity(r): r for r in rows} for rows in (old_rows, new_rows))
+    def indexed(rows):
+        result = {}
+        for item in rows:
+            group = result.setdefault(identity(item), [])
+            if item not in group: group.append(item)
+        return result
+    old, new = indexed(old_rows), indexed(new_rows)
     result = []
     for key in old.keys() | new.keys():
-        before, after = old.get(key), new.get(key)
+        old_group, new_group = old.get(key, []), new.get(key, [])
+        before, after = (old_group[0] if old_group else None), (new_group[0] if new_group else None)
         source = after or before
+        if len(old_group) > 1 or len(new_group) > 1:
+            def values(group, field):
+                return ' / '.join(dict.fromkeys(item.get(field) or 'Не указан' for item in group)) if group else None
+            result.append(dict(brand=source['brand'], article=source['article'], name=source['name'],
+                old_price=None, new_price=None, old_price_text=values(old_group,'cost'),
+                new_price_text=values(new_group,'cost'), delta=None, percent=None,
+                old_stock=values(old_group,'stock'), new_stock=values(new_group,'stock'),
+                tags=['conflict'], status='Разные строки одного артикула: уточнить'))
+            continue
         previous = money(before['cost']) if before else None
         current = money(after['cost']) if after else None
         delta = current - previous if previous is not None and current is not None else None
@@ -106,7 +119,7 @@ def excel_response(rows, old, new, label, profitable):
     append(['Бренд', 'Артикул', 'Наименование', 'Старая цена, ₸', 'Новая цена, ₸',
             'Изменение, ₸', 'Изменение, %', 'Старый остаток', 'Новый остаток', 'Результат'])
     for r in rows:
-        append([r['brand'], r['article'], r['name'], r['old_price'], r['new_price'],
+        append([r['brand'], r['article'], r['name'], r.get('old_price_text',r['old_price']), r.get('new_price_text',r['new_price']),
                 r['delta'], round(r['percent'], 2) if r['percent'] is not None else None,
                 r['old_stock'], r['new_stock'], r['status']])
     output = BytesIO(); book.save(output)

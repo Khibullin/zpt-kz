@@ -35,7 +35,7 @@
 <thead><tr><th>Бренд / артикул</th><th>Наименование</th><th>Старая цена, ₸</th><th>Новая цена, ₸</th><th>Изменение, ₸</th><th>Изменение, %</th><th>Старый остаток</th><th>Новый остаток</th><th>Результат</th></tr></thead>
 <tbody>{% for row in page %}<tr>
 <td><strong>{{ row.brand }}</strong><br>{{ row.article }}</td><td>{{ row.name }}</td>
-<td class="money">{{ row.old_price|default_if_none:'—' }}</td><td class="money">{{ row.new_price|default_if_none:'—' }}</td>
+<td class="money">{% if row.old_price_text %}{{ row.old_price_text }}{% else %}{{ row.old_price|default_if_none:'—' }}{% endif %}</td><td class="money">{% if row.new_price_text %}{{ row.new_price_text }}{% else %}{{ row.new_price|default_if_none:'—' }}{% endif %}</td>
 <td class="money {% if row.delta < 0 %}omega-down{% elif row.delta > 0 %}omega-up{% endif %}">{{ row.delta|default_if_none:'—' }}</td>
 <td class="money">{% if row.percent != None %}{{ row.percent|floatformat:1 }}%{% else %}—{% endif %}</td>
 <td>{{ row.old_stock|default_if_none:'—'|default:'Не указан' }}</td><td>{{ row.new_stock|default_if_none:'—'|default:'Не указан' }}</td><td>{{ row.status }}</td>
