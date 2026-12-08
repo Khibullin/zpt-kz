@@ -18,6 +18,7 @@ from .analysis import stock_status
 from .importing import load_rows, money
 from .models import OmegaPriceList, PermanentBuyingItem
 from .views import access, context
+from .omega_monitoring_report import attach_monitoring, monitoring_filters, RESULTS
 
 FILTERS = [('changed', 'Все изменения'), ('new', 'Новые товары'),
            ('cheaper', 'Подешевели'), ('dearer', 'Подорожали'),
@@ -99,7 +100,7 @@ def compare_rows(old_rows, new_rows):
     return sorted(result, key=lambda r: (r['brand'].casefold(), r['article'].casefold()))
 
 
-def excel_response(rows, old, new, label, profitable, mode):
+def excel_response(rows, old, new, label, profitable, mode, monitoring=None):
     from openpyxl import Workbook
     book = Workbook(write_only=True)
     sheet = book.create_sheet('Сравнение Omega')
@@ -117,7 +118,8 @@ def excel_response(rows, old, new, label, profitable, mode):
     append(['Новый', new.checked_on.isoformat(), new.filename])
     append(['Фильтр', label, 'Только выгодные' if profitable else 'Все товары'])
     if mode == 'new':
-        append(['Бренд', 'Артикул', 'Наименование', 'Новая цена, ₸', 'Остаток'])
+        append(['Бренд', 'Артикул', 'Наименование', 'Новая цена, ₸', 'Остаток'] +
+               (['Результат проверки', 'Kaspi, ₸', 'Прибыль, ₸', 'Доходность, %', 'Причина', 'Карточка Kaspi'] if monitoring else []))
     elif mode == 'cheaper':
         append(['Бренд', 'Артикул', 'Наименование', 'Старая цена, ₸', 'Новая цена, ₸',
                 'Снижение, ₸', 'Снижение, %', 'Остаток'])
@@ -128,6 +130,9 @@ def excel_response(rows, old, new, label, profitable, mode):
         values = [r['brand'], r['article'], r['name']]
         if mode == 'new':
             values += [r['new_price'], r['new_stock']]
+            if monitoring:
+                m = r['monitoring']
+                values += [m['label'], m.get('price'), m.get('profit'), m.get('roi'), m.get('reason'), m.get('url')]
         elif mode == 'cheaper':
             values += [r['old_price'], r['new_price'], -r['delta'],
                        round(-r['percent'], 2), r['new_stock']]
@@ -194,6 +199,9 @@ def omega_prices(request):
     mode = request.GET.get('mode', 'new')
     if mode not in dict(FILTERS): mode = 'new'
     q = request.GET.get('q', '').strip()[:120]
+    monitoring = attach_monitoring([r for r in rows if 'new' in r['tags']], old, new) if valid_pair and mode == 'new' else None
+    result_filter = request.GET.get('result', '') if monitoring else ''
+    if result_filter not in dict(RESULTS): result_filter = ''
     profitable = mode == 'cheaper' and request.GET.get('profitable') == '1'
     if q:
         rows = [r for r in rows if q.casefold() in f'{r["brand"]} {r["article"]} {r["name"]}'.casefold()]
@@ -205,23 +213,28 @@ def omega_prices(request):
     if profitable:
         counts['cheaper'] = sum('cheaper' in r['tags'] for r in rows)
     rows = [r for r in rows if mode == 'all' or (bool(r['tags']) if mode == 'changed' else mode in r['tags'])]
+    result_filters = monitoring_filters(rows) if monitoring else []
+    if result_filter:
+        rows = [r for r in rows if r.get('monitoring', {}).get('code') == result_filter]
     if request.GET.get('export') == '1' and valid_pair:
-        return excel_response(rows, old, new, dict(FILTERS)[mode] + (f'; поиск: {q}' if q else ''), profitable, mode)
+        return excel_response(rows, old, new, dict(FILTERS)[mode] + (f'; поиск: {q}' if q else ''), profitable, mode, monitoring)
     page = Paginator(rows, 50).get_page(request.GET.get('page'))
     params = request.GET.copy(); params.pop('page', None); params.pop('export', None)
     if old: params['old'] = old.pk
     if new: params['new'] = new.pk
     params['mode'] = mode
     if not profitable: params.pop('profitable', None)
+    if not result_filter: params.pop('result', None)
     tabs = []
     for code, label in [('new', 'Новые товары'), ('cheaper', 'Подешевели')]:
         query = params.copy(); query['mode'] = code
         if code == 'new': query.pop('profitable', None)
+        query.pop('result', None)
         tabs.append(dict(code=code, label=label, count=counts[code], query=query.urlencode()))
     for item in rows:
         if 'cheaper' in item['tags']:
             item['reduction'], item['reduction_percent'] = -item['delta'], -item['percent']
     return render(request, 'procurement/omega_prices.html', context(request,
         history=history, old=old, new=new, valid_pair=valid_pair, page=page, q=q, mode=mode,
-        profitable=profitable, tabs=tabs, filters=[(code, label, counts[code]) for code, label in FILTERS if code not in ('new', 'cheaper')],
+        profitable=profitable, tabs=tabs, monitoring=monitoring, result_filters=result_filters, result_filter=result_filter, filters=[(code, label, counts[code]) for code, label in FILTERS if code not in ('new', 'cheaper')],
         page_query=params.urlencode(), today=timezone.localdate().isoformat(), total=len(rows)))

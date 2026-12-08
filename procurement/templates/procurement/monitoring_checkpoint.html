@@ -2,5 +2,5 @@
 <h1>Черновик ручного мониторинга</h1>
 <p>Сохраняются наблюдения браузера. Цены товаров, расчёты закупки и список выгодных обновляются отдельной проверенной загрузкой.</p>
 {% if saved %}<p role="status">Черновик сохранён: {{ saved }} · записей: {{ saved_count }}</p>{% endif %}
-<form method="post" action="{% url 'procurement:monitoring_checkpoint' %}">{% csrf_token %}{{ form.as_p }}<button type="submit">Сохранить наблюдения</button></form>
+<form method="post" enctype="multipart/form-data" action="{% url 'procurement:monitoring_checkpoint' %}">{% csrf_token %}{{ form.as_p }}<button type="submit">Сохранить наблюдения</button></form>
 {% endblock %}

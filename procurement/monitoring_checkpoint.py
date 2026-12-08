@@ -10,12 +10,18 @@ from .views import access, context
 
 
 class CheckpointForm(forms.Form):
-    observations = forms.CharField(label='Наблюдения браузера (JSON)', max_length=800000,
+    file = forms.FileField(label='Файл наблюдений (JSON)', required=False, widget=forms.ClearableFileInput(attrs={'accept':'.json'}))
+    observations = forms.CharField(label='Наблюдения браузера (JSON)', max_length=800000, required=False,
         widget=forms.Textarea(attrs={'rows':8}))
 
     def clean_observations(self):
         raw=self.cleaned_data['observations']
         try:
+            uploaded = self.files.get('file')
+            if uploaded:
+                if raw or uploaded.size > 800000 or not uploaded.name.lower().endswith('.json'):
+                    raise ValueError()
+                raw = uploaded.read().decode('utf-8')
             data=json.loads(raw)
             if not isinstance(data,dict) or data.get('kind') not in ('search','cards'):
                 raise ValueError()
@@ -25,7 +31,7 @@ class CheckpointForm(forms.Form):
                 raise ValueError()
             if not all(isinstance(r,dict) for r in data['records']):raise ValueError()
             supplier=Supplier.objects.get(pk=data['supplier_id'])
-        except (ValueError,TypeError,KeyError,Supplier.DoesNotExist):
+        except (ValueError,TypeError,KeyError,UnicodeError,Supplier.DoesNotExist):
             raise forms.ValidationError('Нужны job, supplier_id, kind=search/cards и 1–200 записей records.')
         return {**data,'supplier_id':supplier.pk}
 
@@ -33,7 +39,7 @@ class CheckpointForm(forms.Form):
 @access('admin')
 @require_http_methods(['GET','POST'])
 def monitoring_checkpoint(request):
-    form=CheckpointForm(request.POST or None)
+    form=CheckpointForm(request.POST or None, request.FILES or None)
     saved=request.GET.get('saved','')
     if request.method=='POST' and form.is_valid():
         data=form.cleaned_data['observations']

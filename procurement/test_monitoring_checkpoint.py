@@ -18,3 +18,16 @@ class MonitoringCheckpointTests(TestCase):
         self.assertEqual(Activity.objects.filter(action='manual_monitoring_checkpoint').count(),1)
         self.assertEqual(KaspiPriceAudit.objects.count(),0)
         self.assertEqual(self.client.post(url,{'observations':'{}'}).status_code,400)
+
+    def test_json_file_uses_same_validation_and_does_not_change_prices(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        user=get_user_model().objects.create_superuser('upload-checkpoint','','test')
+        supplier=Supplier.objects.create(name='Omega')
+        self.client.force_login(user)
+        data={'job':'test-report','supplier_id':supplier.pk,'kind':'search','records':[{'article':'A'}]}
+        url=reverse('procurement:monitoring_checkpoint')
+        response=self.client.post(url,{'file':SimpleUploadedFile('report.json',json.dumps(data).encode())})
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(Activity.objects.get().details['records'],data['records'])
+        self.assertFalse(KaspiPriceAudit.objects.exists())
+        self.assertEqual(self.client.post(url,{'file':SimpleUploadedFile('report.json',b'invalid')}).status_code,400)

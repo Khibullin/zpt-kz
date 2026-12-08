@@ -4,6 +4,7 @@
 {% block content %}
 <h1>Прайсы Omega</h1>
 <style>
+.omega-results{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.omega-results span{background:#f1f5f8;padding:6px 10px;border-radius:5px}.omega-result{min-width:235px}.omega-result small{display:block;margin-top:5px;max-width:350px;color:#52616d}.omega-table .eligible{color:#078446;font-weight:600}.omega-report-table{min-width:1150px}
 .omega-panel{background:white;border:1px solid var(--border);border-radius:8px;padding:16px;margin:16px 0}.omega-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.omega-controls label{display:flex;flex-direction:column;gap:6px}.omega-controls select{max-width:420px}.omega-table th,.omega-table td{padding:8px 10px}.omega-main-table{min-width:650px}.omega-tabs{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.omega-tabs a[aria-current="page"]{background:var(--teal,#008f87);color:white;border-color:var(--teal,#008f87)}.omega-other{margin-top:12px}.omega-other summary{cursor:pointer}.omega-down{color:#078446}.omega-up{color:#a13e26}.omega-history{margin-top:22px}.omega-history li{margin:10px 0}.omega-controls .check{flex-direction:row;align-items:center;padding:10px 0}.omega-controls .check input{width:auto}
 </style>
 <form method="post" enctype="multipart/form-data" class="omega-panel omega-controls">
@@ -23,11 +24,17 @@
 {% if valid_pair %}<nav class="omega-tabs" aria-label="Результаты сравнения прайсов">
 {% for tab in tabs %}<a class="button" href="?{{ tab.query }}" {% if mode == tab.code %}aria-current="page"{% endif %}>{{ tab.label }} · {{ tab.count }}</a>{% endfor %}
 </nav>{% endif %}
+{% if monitoring %}<section class="omega-panel" aria-label="Итог проверки Kaspi">
+<strong>Результат проверки Kaspi · {{ monitoring.checked_on }}</strong>
+<div class="omega-results">{% for result in result_filters %}{% if result.count %}<span>{{ result.label }}: <strong>{{ result.count }}</strong></span>{% endif %}{% endfor %}</div>
+<p style="margin-bottom:0;color:#52616d">{{ monitoring.scope }}</p>
+</section>{% endif %}
 <form method="get" class="omega-panel">
 <input type="hidden" name="old" value="{{ old.pk|default:'' }}"><input type="hidden" name="new" value="{{ new.pk|default:'' }}">
 <input type="hidden" name="mode" value="{{ mode }}">
 <div class="omega-controls">
 
+{% if monitoring %}<label>Результат проверки<select name="result"><option value="">Все результаты</option>{% for result in result_filters %}{% if result.count %}<option value="{{ result.code }}" {% if result_filter == result.code %}selected{% endif %}>{{ result.label }} · {{ result.count }}</option>{% endif %}{% endfor %}</select></label>{% endif %}
 <label>Поиск<input name="q" value="{{ q }}" placeholder="Бренд, артикул, название"></label>
 {% if mode == "cheaper" %}<label class="check"><input type="checkbox" name="profitable" value="1" {% if profitable %}checked{% endif %}>Из «Выгодных к закупке»</label>{% endif %}
 <button>Показать</button>
@@ -47,14 +54,17 @@
 {% if valid_pair %}
 <p>Найдено: <strong>{{ total }}</strong> · {{ old.checked_on|date:'d.m.Y' }} → {{ new.checked_on|date:'d.m.Y' }}</p>
 {% if mode == 'new' or mode == 'cheaper' %}
-<div class="tablewrap"><table class="omega-table omega-main-table">
-<thead><tr><th>Бренд / артикул</th><th>Наименование</th>{% if mode == 'cheaper' %}<th>Старая цена, ₸</th>{% endif %}<th>Новая цена, ₸</th>{% if mode == 'cheaper' %}<th>Снижение, ₸</th><th>Снижение, %</th>{% endif %}<th>Остаток</th></tr></thead>
+<div class="tablewrap"><table class="omega-table omega-main-table {% if monitoring %}omega-report-table{% endif %}">
+<thead><tr><th>Бренд / артикул</th><th>Наименование</th>{% if mode == 'cheaper' %}<th>Старая цена, ₸</th>{% endif %}<th>Новая цена, ₸</th>{% if mode == 'cheaper' %}<th>Снижение, ₸</th><th>Снижение, %</th>{% endif %}<th>Остаток</th>{% if monitoring %}<th>Kaspi, ₸</th><th>Прибыль, ₸ / доходность</th><th>Результат проверки</th>{% endif %}</tr></thead>
 <tbody>{% for row in page %}<tr>
 <td><strong>{{ row.brand }}</strong><br>{{ row.article }}</td><td>{{ row.name }}</td>
 {% if mode == 'cheaper' %}<td class="money">{{ row.old_price }}</td>{% endif %}<td class="money">{{ row.new_price }}</td>
 {% if mode == 'cheaper' %}<td class="money omega-down">{{ row.reduction }}</td><td class="money omega-down">{{ row.reduction_percent|floatformat:1 }}%</td>{% endif %}
 <td>{{ row.new_stock|default:'Не указан' }}</td>
-</tr>{% empty %}<tr><td colspan="{% if mode == 'new' %}4{% else %}7{% endif %}">{% if mode == 'new' %}Новых товаров по выбранным условиям нет.{% else %}Подешевевших товаров по выбранным условиям нет.{% endif %}</td></tr>{% endfor %}</tbody>
+{% if monitoring %}<td class="money">{% if row.monitoring.price != None %}{% if row.monitoring.url %}<a href="{{ row.monitoring.url }}" target="_blank" rel="noopener">{{ row.monitoring.price|floatformat:0 }}</a>{% else %}{{ row.monitoring.price|floatformat:0 }}{% endif %}{% else %}—{% endif %}</td>
+<td class="money">{% if row.monitoring.profit != None %}{{ row.monitoring.profit|floatformat:0 }} ₸<br>{{ row.monitoring.roi|floatformat:1 }}%{% else %}—{% endif %}</td>
+<td class="omega-result"><span class="{{ row.monitoring.code }}">{{ row.monitoring.label }}</span><small>{{ row.monitoring.reason }}</small></td>{% endif %}
+</tr>{% empty %}<tr><td colspan="{% if monitoring %}7{% elif mode == 'new' %}4{% else %}7{% endif %}">{% if mode == 'new' %}Новых товаров по выбранным условиям нет.{% else %}Подешевевших товаров по выбранным условиям нет.{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% else %}
 <div class="tablewrap"><table class="omega-table">

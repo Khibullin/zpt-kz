@@ -172,6 +172,47 @@ class OmegaWorkspaceTests(TestCase):
         self.assertEqual(sheet['H6'].value,'3')
 
 
+    def publish_monitoring(self, rows):
+        from .models import Activity
+        old, new = list(OmegaPriceList.objects.order_by('checked_on', 'id'))
+        return Activity.objects.create(user=self.user, action='manual_monitoring_checkpoint', details={
+            'job':'omega_price_monitoring_report', 'supplier_id':self.supplier.pk, 'kind':'search',
+            'records':[{'pricelist_sha256':new.sha256, 'old_pricelist_sha256':old.sha256,
+                        'checked_on':'08.12.2026', 'scope':'Проверено по артикулу', 'rows':rows}]})
+
+    def test_published_results_filter_and_export_keep_all_matching_rows(self):
+        self.upload([['NGK','OLD','Свеча',100,2]])
+        self.upload([['NGK',f'N{i}','Новинка',150,5] for i in range(61)],'2026-12-04')
+        self.publish_monitoring([dict(brand='NGK',article=f'N{i}',cost='150',code='not_found',
+            reason='Нет точного артикула') for i in range(61)])
+        response=self.client.get(self.url,{'result':'not_found','page':2})
+        self.assertEqual(response.context['total'],61)
+        self.assertEqual(len(response.context['page']),11)
+        self.assertContains(response,'Нет точного артикула')
+        self.assertContains(response,'Не найдено точное совпадение артикула:')
+        self.assertIn('result=not_found',response.context['page_query'])
+        sheet=load_workbook(BytesIO(self.client.get(self.url,{'result':'not_found','export':'1'}).content)).active
+        self.assertEqual(sheet.max_row,66)
+        self.assertEqual(sheet['F6'].value,'Не найдено точное совпадение артикула')
+        self.assertEqual(sheet['J6'].value,'Нет точного артикула')
+        response=self.client.get(self.url,{'result':'eligible'})
+        self.assertEqual(response.context['total'],0)
+
+    def test_report_is_scoped_to_exact_file_pair_and_cost(self):
+        self.upload([['NGK','OLD','Свеча',100,2]])
+        self.upload([['NGK','NEW','Новинка',150,5]],'2026-12-04')
+        event=self.publish_monitoring([dict(brand='NGK',article='NEW',cost='151',code='eligible',reason='Подходит')])
+        response=self.client.get(self.url)
+        self.assertEqual(response.context['page'][0]['monitoring']['code'],'unchecked')
+        event.details['records'][0]['pricelist_sha256']='other-file'
+        event.save()
+        self.assertIsNone(self.client.get(self.url).context['monitoring'])
+        self.assertIsNone(self.client.get(self.url,{'mode':'cheaper'}).context['monitoring'])
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.cost,123)
+        self.assertFalse(PermanentBuyingItem.objects.exists())
+
+
 from importlib import import_module
 from django.db import connection
 from django.db.migrations.loader import MigrationLoader
