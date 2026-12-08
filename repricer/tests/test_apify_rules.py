@@ -126,8 +126,8 @@ class RepricerApifyRulesTests(TestCase):
         self.assertEqual(payload["cities"], ["Almaty", "Astana", "Shymkent"])
         saved = KaspiRepricerSearchSettings.objects.get(pk=1)
         self.assertEqual(saved.cities, payload["cities"])
-        self.assertContains(self.client.get(reverse("repricer:dashboard")),
-                            'form="repricer-rules-form"')
+        self.assertNotContains(self.client.get(reverse("repricer:dashboard")),
+                               'form="repricer-rules-form"')
 
     def test_one_click_requires_one_city(self):
         self.client.force_login(self.staff)

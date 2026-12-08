@@ -10,6 +10,7 @@
       if (node) node.textContent = text;
     };
     const data = new FormData(form);
+    if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
     const downloading = data.get('action') === 'download';
     if (button) button.disabled = true;
     setStatus(downloading ? 'Подготавливается файл…' : 'Сохраняется. Пересчитываем цены…');

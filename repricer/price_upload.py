@@ -3,6 +3,7 @@ from collections import Counter
 from hashlib import sha256
 from io import BytesIO
 import json
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 from zipfile import BadZipFile, ZipFile
 from xml.etree.ElementTree import ParseError
 from openpyxl.utils.exceptions import InvalidFileException
@@ -14,11 +15,13 @@ from django.shortcuts import redirect
 from django.template.loader import render_to_string
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_http_methods
 from openpyxl import load_workbook
 
-from .models import KaspiActiveExportRow, KaspiActiveSourceFile
+from .models import KaspiActiveExportRow, KaspiActiveSourceFile, KaspiWorkReport
 from .views import _latest_active_batch
+from .identity import identity
 
 HEADERS = ('SKU', 'model', 'brand', 'price', 'PP1', 'PP2', 'PP3', 'PP4', 'PP5', 'preorder')
 SALT = 'repricer.kaspi-price-upload.v1'
@@ -30,7 +33,7 @@ def price_plan(batch, user=None):
     from .apify_json import saved_rules
     from .models import KaspiActiveCityCheck
     records = list(KaspiActiveExportRow.objects.filter(batch=batch).select_related(
-        'listing__product', 'listing__repricer_rule'
+        'listing__product__brand', 'listing__repricer_rule'
     ).prefetch_related('verified_competitor_offers')) if batch else []
     from procurement.models import Preferences
     preferences = (Preferences.objects.filter(user=user).first()
@@ -38,45 +41,70 @@ def price_plan(batch, user=None):
                        r.listing_id and r.listing.product.cost_price
                        for r in records) else None)
     cities = set(saved_rules().cities)
+    report = KaspiWorkReport.objects.filter(batch=batch).first() if batch else None
+    percent = report.discount_percent if report else Decimal('3')
     floors = floor_records(batch) if batch else {}
     checks = {(c.active_row_id, c.city): c.checked_at for c in KaspiActiveCityCheck.objects.filter(active_row__batch=batch)} if batch else {}
     counts = Counter(record.master_sku for record in records)
     plan = []
     for record in records:
+        work = report.rows.get(str(record.pk)) if report else None
         offers = [offer for offer in record.verified_competitor_offers.all() if offer.city in cities and is_fresh(offer.checked_at)]
         best = min(offers, key=lambda offer: offer.price) if offers else None
         minimum = best.price if best else None
+        work_offers = work.get('offers', []) if work else []
+        fresh_work = [o for o in work_offers if is_fresh(parse_datetime(o['checked_at']))]
+        work_best = min(fresh_work, key=lambda o: o['price']) if fresh_work else None
+        if work:
+            minimum = work_best['price'] if work_best else None
         floor = price_floor(record, floors.get(str(record.pk)), user,
                             preferences=preferences)
+        proposed = int((Decimal(minimum) * (100 - percent) / 100).to_integral_value(rounding=ROUND_FLOOR)) if minimum else None
         reason = ''
         if not record.master_sku or counts[record.master_sku] != 1:
             reason = 'Пустой или повторяющийся SKU в ACTIVE'
         elif record.listing_id and not record.listing.is_active:
             reason = 'Связанный товар ZPT.KZ неактивен'
-        elif record.competitor_scan_status != 'MATCHED' or not record.competitor_min_price:
+        elif work and work['status'] != 'verified':
+            reason = {'analogue': 'Другой бренд или аналог — цена не меняется',
+                      'not_found': 'Поиск завершён, подходящее предложение не найдено',
+                      'unconfirmed': 'Совпадение товара не подтверждено'}[work['status']]
+        elif work and not work_best:
+            reason = 'Нужна свежая проверка Work'
+        elif not work and report and report.rows:
+            reason = 'Ожидает проверки Work'
+        elif not work and (record.competitor_scan_status != 'MATCHED' or not record.competitor_min_price):
             reason = 'Нет подтверждённой цены конкурента'
-        elif not best:
+        elif not work and not best:
             reason = 'Нет свежей цены конкурента в выбранных городах'
-        elif not cities or any(not is_fresh(checks.get((record.pk, city))) for city in cities):
+        elif not work and (not cities or any(not is_fresh(checks.get((record.pk, city))) for city in cities)):
             reason = 'Не завершена свежая проверка выбранных городов'
         elif not record.quantity or not record.price:
             reason = 'Нет положительного остатка или текущей цены'
-        elif minimum >= record.price:
-            reason = 'Подтверждённый конкурент не дешевле нашей цены'
+        elif proposed is not None and proposed >= record.price:
+            reason = 'Цена не требует снижения'
         elif floor is None:
             reason = 'Укажите минимальную допустимую цену с расходами'
-        proposed = minimum * 97 // 100 if minimum else None
         if not reason and proposed < floor:
-            reason = 'Цена −3% ниже допустимого минимума'
+            reason = f'Цена −{percent:g}% ниже допустимого минимума'
         if not reason and not (1 <= proposed <= 999999999):
             reason = 'Расчётная цена вне допустимого диапазона'
-        if not reason and proposed >= record.price:
-            reason = 'Цена не требует снижения'
         plan.append({
             'id': record.pk, 'sku': record.master_sku, 'title': record.product_name,
             'current': record.price, 'minimum': minimum, 'floor': floor,
             'new': proposed, 'delta': proposed - record.price if proposed is not None and record.price else None,
-            'checked_at': best.checked_at if best else record.competitor_checked_at, 'reason': reason,
+            'final': proposed if not reason else record.price,
+            'discount_percent': str(percent),
+            'brand': work['manufacturer'] if work else identity(record)[1], 'article': identity(record)[2],
+            'difference': record.price - minimum if minimum is not None and record.price else None,
+            'url': work_best['url'] if work_best else best.product_url if best else record.candidate_url,
+            'offers': work_offers if work else [
+                {'seller': o.seller_name or o.seller_id, 'price': o.price, 'city': o.city,
+                 'url': o.product_url, 'checked_at': o.checked_at.isoformat()}
+                for o in record.verified_competitor_offers.all()],
+            'note': work['note'] if work else record.competitor_scan_note,
+            'match_status': work['status'] if work else '',
+            'checked_at': parse_datetime(work_best['checked_at']) if work_best else best.checked_at if best else record.competitor_checked_at, 'reason': reason,
             'needs_floor': reason == 'Укажите минимальную допустимую цену с расходами',
             'outcome': 'lower' if not reason else 'unchanged' if reason in (
                 'Подтверждённый конкурент не дешевле нашей цены', 'Цена не требует снижения') else 'review',
@@ -141,11 +169,14 @@ def price_panel(request, batch):
     counts = Counter(item['outcome'] for item in plan)
     source = KaspiActiveSourceFile.objects.filter(batch=batch).defer('content').first() if batch else None
     has_source = bool(source and source.sha256 == batch.file_sha256 and source.filename.lower().endswith('.xlsx'))
-    monitored = bool(batch and KaspiActiveExportRow.objects.filter(batch=batch).exclude(competitor_scan_status='').exists())
+    report = KaspiWorkReport.objects.filter(batch=batch).first() if batch else None
+    monitored = bool((report and report.rows) or (batch and KaspiActiveExportRow.objects.filter(batch=batch).exclude(competitor_scan_status='').exists()))
     digest = plan_digest(batch, plan)
     downloaded = request.session.get('repricer_download_result', {})
     return {
         'plan': plan, 'eligible': eligible, 'skipped': len(plan) - len(eligible),
+        'percent': report.discount_percent if report else Decimal('3'),
+        'work_checked': len(report.rows) if report else 0,
         'lower': counts['lower'], 'unchanged': counts['unchanged'], 'review': counts['review'],
         'floor_rows': [item for item in plan if item['needs_floor']],
         'reasons': [{'reason': reason, 'count': count} for reason, count in Counter(
@@ -199,7 +230,7 @@ def _restore_source(request, batch):
     data = upload.read()
     digest = sha256(data).hexdigest()
     if digest != batch.file_sha256:
-        raise ValueError('Это другой файл ACTIVE. Выберите тот же оригинал, который загружался ранее. Для нового ассортимента используйте левый блок.')
+        raise ValueError('Это другой файл ACTIVE. Выберите тот же оригинал, который загружался ранее. Для нового ассортимента загрузите новый ACTIVE.')
     KaspiActiveSourceFile.objects.get_or_create(batch=batch, defaults={
         'filename': upload.name, 'sha256': digest, 'content': data})
 
@@ -218,8 +249,27 @@ def prepare_kaspi_prices(request):
         if payload != {'digest': digest, 'user': request.user.pk}:
             raise ValueError('Данные контроля цен изменились. Проверьте обновлённый расчёт и повторите скачивание.')
         if not batch:
-            raise ValueError('Сначала загрузите ACTIVE в левом блоке.')
+            raise ValueError('Сначала загрузите ACTIVE.')
         action = request.POST.get('action', 'download')
+        if action == 'save_percent':
+            try:
+                raw = request.POST.get('discount_percent', '').strip().replace(',', '.')
+                percent = Decimal(raw)
+                if not percent.is_finite() or not Decimal('0') <= percent <= Decimal('99.99') or percent != percent.quantize(Decimal('.01')):
+                    raise ValueError
+            except (ValueError, InvalidOperation):
+                raise ValueError('Укажите процент от 0 до 99,99, максимум два знака после запятой.')
+            from django.db import transaction
+            from procurement.models import Activity
+            with transaction.atomic():
+                report, _ = KaspiWorkReport.objects.select_for_update().get_or_create(batch=batch)
+                previous = str(report.discount_percent)
+                report.discount_percent = percent
+                report.save(update_fields=['discount_percent', 'updated_at'])
+                Activity.objects.create(user=request.user, action='repricer_discount_percent', details={
+                    'batch_id': batch.pk, 'previous': previous, 'percent': str(percent)})
+            request.session.pop('repricer_download_result', None)
+            return _panel_result(request, batch, 'Процент сохранён. Проверьте новые цены в таблице.')
         if action == 'restore_source':
             _restore_source(request, batch)
             return _panel_result(request, batch, 'Исходный ACTIVE восстановлен. Результаты мониторинга сохранены.')

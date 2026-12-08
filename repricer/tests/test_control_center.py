@@ -27,26 +27,23 @@ class PriceControlCenterTests(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(self.dashboard).status_code, 200)
 
-    def test_table_links_to_separate_details(self):
+    def test_no_catalog_assortment_without_active_and_legacy_details_available(self):
         self.client.force_login(self.user)
         response = self.client.get(self.dashboard)
-        self.assertContains(response, "Тормозной диск")
-        self.assertContains(response, self.detail)
+        self.assertNotContains(response, "Тормозной диск")
+        self.assertNotContains(response, self.detail)
         self.assertNotContains(response, "Предложения конкурентов на Kaspi")
         self.assertContains(self.client.get(self.detail), "Предложения конкурентов на Kaspi")
 
     def test_inline_input_and_output_workflow_is_present(self):
         self.client.force_login(self.user)
         response = self.client.get(self.dashboard)
-        self.assertContains(response, "Ассортимент и мониторинг Kaspi")
-        self.assertContains(response, "Результаты мониторинга")
+        self.assertContains(response, "Таблица репрайсинга")
         self.assertContains(response, 'name="kaspi_file"')
-        self.assertContains(response, 'name="apify_output"')
-        self.assertNotContains(response, "Полный мониторинг — JSON для")
-        self.assertNotContains(response, "Карточек на запрос")
+        self.assertNotContains(response, 'name="apify_output"')
+        self.assertNotContains(response, 'name="cities"')
         self.assertContains(response, "Правила")
-        self.assertContains(response, reverse("repricer:rules"))
-        self.assertContains(response, "Сохранить изменения")
+        self.assertContains(response, "Work")
 
     def test_manual_draft_does_not_change_live_price(self):
         self.client.force_login(self.user)
@@ -63,16 +60,16 @@ class PriceControlCenterTests(TestCase):
                          {"price": "-100"})
         self.assertFalse(KaspiManualPriceDraft.objects.exists())
 
-    def test_price_control_pagination_links(self):
+    def test_legacy_catalog_pages_do_not_replace_active(self):
         self.client.force_login(self.user)
         ProductKaspiListing.objects.bulk_create([
             ProductKaspiListing(product=self.product, master_sku=f"extra-{i}")
             for i in range(45)
         ])
         response = self.client.get(self.dashboard + "?page=1")
-        self.assertContains(response, "page=2")
-        self.assertContains(response, "page=3")
-        self.assertContains(response, "Первая страница" if False else "Вперёд")
+        self.assertNotContains(response, "page=2")
+        self.assertNotContains(response, "page=3")
+        self.assertContains(response, "Загрузите ACTIVE")
 
     def test_active_file_defines_all_rows_including_unmapped_sku(self):
         from io import BytesIO
@@ -99,8 +96,8 @@ class PriceControlCenterTests(TestCase):
         dashboard = self.client.get(self.dashboard)
         self.assertContains(dashboard, "Неизвестный товар")
         self.assertContains(dashboard, "NOT-MAPPED-777")
-        self.assertEqual(dashboard.context["summary"]["total"], 2)
-        self.assertEqual(dashboard.context["summary"]["unmatched"], 1)
+        self.assertEqual(len(dashboard.context["kaspi_price_panel"]["plan"]), 2)
+        self.assertEqual(KaspiActiveExportRow.objects.filter(listing__isnull=True).count(), 1)
         from repricer.models import KaspiActiveExportRow
         self.assertEqual(KaspiActiveExportRow.objects.get(master_sku="NOT-MAPPED-777").product_name, "Неизвестный товар")
         self.assertNotContains(dashboard, "extra-unrelated-listing")
@@ -143,7 +140,7 @@ class PriceControlCenterTests(TestCase):
         self.assertEqual(bytes(source.content), data.getvalue())
         self.assertEqual(source.sha256, sha256(data.getvalue()).hexdigest())
         self.assertEqual(source.sha256, source.batch.file_sha256)
-        self.assertContains(self.client.get(self.dashboard), "Обновить ассортимент ACTIVE.xlsx")
+        self.assertContains(self.client.get(self.dashboard), "Загрузить ACTIVE")
 
     def test_xlsx_download_contains_saved_draft(self):
         self.client.force_login(self.user)

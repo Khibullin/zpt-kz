@@ -35,7 +35,7 @@ def navigation_access(request):
         ('sales','Продажи и возвраты','inventory:selling'),
         ('money','Деньги и расчёты','inventory:money'),
         ('kaspi','Товары для Kaspi','procurement:kaspi_products'),
-        ('repricing','Контроль цен Kaspi','repricer:dashboard'),
+        ('repricing','Репрайсинг','repricer:dashboard'),
         ('settings','Данные и настройки','inventory:data'),
         ('employees','Сотрудники и права','procurement:users'),
     ]

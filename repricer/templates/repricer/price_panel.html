@@ -1,61 +1,44 @@
-{% load humanize %}
-<div id="kaspi-price-panel" class="pc-inline-prices">
-  <h3>Файл для загрузки в Kaspi</h3>
-  <p id="kaspi-file-status" role="status" aria-live="polite">{% if not kaspi_price_panel.batch %}Загрузите ACTIVE в левом блоке.{% elif not kaspi_price_panel.monitored %}Ожидание результатов Apify. ACTIVE и сохранённые минимальные цены доступны.{% elif kaspi_price_panel.lower %}Расчёт завершён. Можно снизить цены: {{ kaspi_price_panel.lower }}.{% elif kaspi_price_panel.review %}Расчёт завершён. Цен к изменению нет. Нужна проверка: {{ kaspi_price_panel.review }}.{% else %}Расчёт завершён. Цены менять не требуется.{% endif %}
-  {% if kaspi_price_panel.downloaded %} Файл подготовлен для скачивания: {{ kaspi_price_panel.downloaded.at }}, изменений: {{ kaspi_price_panel.downloaded.count }}. Загрузка в Kaspi не подтверждена.{% endif %}</p>
+{% load humanize l10n %}
+<section id="kaspi-price-panel" class="pc-card">
+  <h2>Таблица репрайсинга</h2>
+  <p id="kaspi-file-status" class="pc-file-status" role="status" aria-live="polite">{% if not kaspi_price_panel.batch %}Загрузите ACTIVE для мониторинга.{% elif not kaspi_price_panel.monitored %}ACTIVE загружен. Ожидается проверка цен в Work.{% else %}Результаты сохранены. Проверьте расчёт перед формированием файла.{% endif %}{% if kaspi_price_panel.downloaded %} Файл подготовлен: {{ kaspi_price_panel.downloaded.at }}, изменений: {{ kaspi_price_panel.downloaded.count }}.{% endif %}</p>
   {% if kaspi_price_panel.batch %}
-  <div class="pc-output-stats">
-    <div><small>Снизить цену</small><strong>{{ kaspi_price_panel.lower }}</strong></div>
-    <div><small>Оставить прежнюю</small><strong>{{ kaspi_price_panel.unchanged }}</strong></div>
-    <div><small>Нужна проверка</small><strong>{{ kaspi_price_panel.review }}</strong></div>
-  </div>
-  <p class="pc-file-hint">Источник: {{ kaspi_price_panel.batch.filename }}. Только снижение: минимум конкурента −3%, с защитой допустимой цены. Остальные товары и склады сохраняются. Файл загружаете в Kaspi самостоятельно.</p>
-  {% if kaspi_price_panel.needs_source %}
-  <div class="pc-output-note">
-    <strong>Нужно один раз восстановить оригинал прежнего ACTIVE.</strong>
-    <p>Раньше импорт сохранял только строки. Выберите тот же исходный файл: мониторинг и минимальные цены сохранятся. Для следующих загрузок оригинал будет сохраняться автоматически.</p>
-    <form method="post" enctype="multipart/form-data" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
-      <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
-      <input type="hidden" name="action" value="restore_source">
-      <input type="file" name="active_source" accept=".xlsx" aria-label="Восстановить оригинал прежнего ACTIVE" required>
-      <button class="pc-button" type="submit">Восстановить исходный ACTIVE</button>
-    </form>
-  </div>
-  {% elif kaspi_price_panel.unsupported_source %}
-  <p class="pc-output-note">Для сохранения всех складов и листов нужен исходный прайс-лист Kaspi в формате XLSX. Обновите ACTIVE в левом блоке.</p>
-  {% endif %}
-  <form id="kaspi-inline-download" method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
+  <form method="post" action="{% url 'repricer:prepare_prices' %}" class="pc-controls">{% csrf_token %}
     <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
-    <input type="hidden" name="action" value="download">
-    <button class="pc-button pc-button-primary" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Скачать файл для Kaspi{% if kaspi_price_panel.lower %} · {{ kaspi_price_panel.lower }} цен{% endif %}</button>
-    <a class="pc-text-link" href="{% url 'repricer:dashboard' %}#kaspi-output">Обновить расчёт</a>
-    {% if kaspi_price_panel.eligible %}
-    <details><summary>Выбрать товары для файла · {{ kaspi_price_panel.lower }}</summary>
-      {% for item in kaspi_price_panel.eligible %}<label class="pc-price-choice"><input type="checkbox" name="selected" value="{{ item.id }}" checked> {{ item.sku }} · {{ item.title }}: {{ item.current|intcomma }} → {{ item.new|intcomma }} ₸</label>{% endfor %}
-    </details>
-    {% endif %}
+    <input type="hidden" name="action" value="save_percent">
+    <label for="discount-percent">Ниже минимальной цены конкурента на</label>
+    <input id="discount-percent" name="discount_percent" type="text" inputmode="decimal" value="{{ kaspi_price_panel.percent|unlocalize }}" size="5" maxlength="5" required><span>%</span>
+    <button class="pc-button" type="submit">Пересчитать</button>
   </form>
-  {% if kaspi_price_panel.reasons %}
-  <details class="pc-output-diagnostics"><summary>Почему остальные цены не меняются · {{ kaspi_price_panel.skipped }}</summary>
-    {% for item in kaspi_price_panel.reasons %}<p>{{ item.reason }} — <strong>{{ item.count }}</strong></p>{% endfor %}
-  </details>
+  <p class="pc-summary">Проверено в Work: {{ kaspi_price_panel.work_checked }} / {{ kaspi_price_panel.plan|length }} · Снизить: <strong>{{ kaspi_price_panel.lower }}</strong> · Без изменения: {{ kaspi_price_panel.unchanged }} · Нужны данные: {{ kaspi_price_panel.review }}</p>
+  {% if kaspi_price_panel.needs_source %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'repricer:prepare_prices' %}" class="pc-note">{% csrf_token %}
+    <p>Для старой загрузки нужно один раз восстановить тот же оригинал ACTIVE. Результаты сохранятся.</p>
+    <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}"><input type="hidden" name="action" value="restore_source">
+    <input type="file" name="active_source" accept=".xlsx" required><button class="pc-button" type="submit">Восстановить оригинал</button>
+  </form>
+  {% elif kaspi_price_panel.unsupported_source %}<p>Загрузите ACTIVE в формате XLSX для формирования файла.</p>{% endif %}
+  <form method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
+    <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
+    <button class="pc-button pc-button-primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
+    <a class="pc-button" href="{% url 'repricer:dashboard' %}">Обновить результаты</a>
+    <div class="pc-scroll"><table class="pc-table">
+      <thead><tr><th>Товар / артикул</th><th>Наша цена, ₸</th><th>Минимум конкурента, ₸</th><th>Разница, ₸</th><th>Новая цена, ₸</th><th>Допустимый минимум, ₸</th><th>Результат проверки</th></tr></thead>
+      <tbody>{% for item in kaspi_price_panel.plan %}<tr{% if not item.reason %} class="pc-lower"{% endif %}>
+        <td><label>{% if not item.reason %}<input type="checkbox" name="selected" value="{{ item.id }}" checked aria-label="Изменить цену {{ item.sku }}">{% endif %}<span>{{ item.title }}<small>{{ item.brand }} · {{ item.article }} · SKU {{ item.sku }}</small></span></label></td>
+        <td class="pc-money">{{ item.current|default_if_none:"—"|intcomma }}</td>
+        <td class="pc-money">{% if item.minimum %}{{ item.minimum|intcomma }}{% if item.match_status == 'analogue' %}<small>Аналог / другой бренд</small>{% endif %}{% else %}—{% endif %}</td>
+        <td class="pc-money">{{ item.difference|default_if_none:"—"|intcomma }}</td>
+        <td class="pc-money"><strong>{{ item.final|default_if_none:"—"|intcomma }}</strong></td>
+        <td><input name="floor_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.floor|default_if_none:''|unlocalize }}" aria-label="Минимальная цена {{ item.sku }}"></td>
+        <td>{{ item.reason|default:"Снизить цену" }}{% if item.checked_at %}<small>{{ item.checked_at|date:"d.m.Y H:i" }}</small>{% endif %}
+          {% if item.note or item.offers %}<details><summary>Подробности</summary><p>{{ item.note }}</p>{% for offer in item.offers %}<p><a href="{{ offer.url }}" target="_blank" rel="noopener">{{ offer.seller }}</a> · {{ offer.price|intcomma }} ₸{% if offer.city %} · {{ offer.city }}{% endif %}<small>{{ offer.checked_at }}</small></p>{% endfor %}</details>{% endif %}
+          {% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener">Карточка Kaspi</a>{% endif %}
+        </td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <button class="pc-button" name="action" value="save_floors" type="submit">Сохранить допустимые минимумы</button>
+    <p class="pc-muted">Снятая отметка оставляет цену прежней. Файл содержит весь исходный ACTIVE; меняются только выбранные цены. Сохраните минимумы перед формированием файла.</p>
+  </form>
   {% endif %}
-  <details class="pc-output-diagnostics"><summary>Проверить расчёт и минимальные цены{% if kaspi_price_panel.floor_rows %} · без MIN: {{ kaspi_price_panel.floor_rows|length }}{% endif %}</summary>
-    <form method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
-      <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
-      <input type="hidden" name="action" value="save_floors">
-      <p>Укажите допустимый минимум с комиссией и расходами. Известная закупочная стоимость защищена.</p>
-      <div class="pc-price-scroll"><table>
-        <thead><tr><th>SKU / товар</th><th>Сейчас / новая, ₸</th><th>MIN, ₸</th><th>Результат</th></tr></thead>
-        <tbody>{% for item in kaspi_price_panel.plan %}<tr>
-          <td>{{ item.sku }}<small>{{ item.title }}</small></td>
-          <td>{{ item.current|default_if_none:"—"|intcomma }} / {% if not item.reason %}{{ item.new|intcomma }}{% else %}—{% endif %}</td>
-          <td><input type="number" name="floor_{{ item.id }}" value="{{ item.floor|default_if_none:'' }}" min="1" max="999999999" step="1" aria-label="Минимальная цена {{ item.sku }}"></td>
-          <td>{{ item.reason|default:"Снизить цену" }}</td>
-        </tr>{% endfor %}</tbody>
-      </table></div>
-      <button class="pc-button" type="submit">Сохранить и пересчитать</button>
-    </form>
-  </details>
-  {% endif %}
-</div>
+</section>

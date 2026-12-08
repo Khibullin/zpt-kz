@@ -313,15 +313,10 @@ class ApifyOutputTests(TestCase):
         }])
         page = self.client.get(reverse("repricer:dashboard"))
         self.assertEqual(page.status_code, 200)
-        self.assertEqual(page.context["apify_scan_our_prices"], 2)
-        self.assertEqual(page.context["apify_scan_only_own"], 1)
-        self.assertEqual(page.context["apify_scan_unconfirmed"], 1)
-        self.assertContains(page, "Только AG Parts в Output")
-        self.assertContains(page, "Не подтверждена карточка")
-        filtered = self.client.get(reverse("repricer:dashboard") + "?status=only_own")
-        self.assertEqual(filtered.context["page"].paginator.count, 1)
-        unconfirmed = self.client.get(reverse("repricer:dashboard") + "?status=unconfirmed")
-        self.assertEqual(unconfirmed.context["page"].paginator.count, 1)
+        self.assertEqual(len(page.context['kaspi_price_panel']['plan']), 2)
+        self.assertFalse(page.context['kaspi_price_panel']['eligible'])
+        self.assertContains(page, 'Только предложения нашего продавца AG Parts')
+        self.assertContains(page, 'Нет подтверждённой цены конкурента')
 
     def test_followup_output_does_not_erase_existing_confirmed_minimum(self):
         self._upload([{
@@ -404,5 +399,6 @@ class ApifyOutputTests(TestCase):
         self.assertEqual(empty.status_code, 200)
         self.assertEqual(load_workbook(BytesIO(empty.content)).active.max_row, 1)
         dashboard = self.client.get(reverse("repricer:dashboard") + "?status=unmatched&q=UNMAPPED")
-        self.assertContains(dashboard, url + "?status=unmatched&amp;q=UNMAPPED")
+        self.assertContains(dashboard, "UNMAPPED")
+        self.assertContains(dashboard, '<table', count=1)
 

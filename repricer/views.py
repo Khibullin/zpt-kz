@@ -276,138 +276,15 @@ def _filter_legacy_rows(request, listings_qs, all_states):
 
 @repricer_access
 def repricer_dashboard(request):
-    active_batch = _latest_active_batch()
-    active_context = _active_assortment(request, active_batch) if active_batch else {}
-    if active_batch:
-        # ACTIVE supplies the entire visible table and KPIs. Do not build a
-        # second legacy table only to overwrite it in the render context.
-        display_context = active_context
-    else:
-        listings_qs, search, supplier = _filtered_listings(request)
-        # The KPI values represent all active listings, regardless of page/filter.
-        total = ProductKaspiListing.objects.filter(is_active=True).count()
-        all_ids = list(ProductKaspiListing.objects.filter(is_active=True).values_list("id", flat=True))
-        all_states = competitor_states_for_listings(all_ids)
-        found = sum(1 for st in all_states.values() if st.competitor_count > 0)
-        drafted = KaspiManualPriceDraft.objects.filter(listing__is_active=True).count()
-        listings_qs, city, status = _filter_legacy_rows(request, listings_qs, all_states)
-
-        pagesize = 20
-        paginator = Paginator(listings_qs, pagesize)
-        page = paginator.get_page(request.GET.get("page"))
-        current = list(page.object_list.prefetch_related("manual_price_draft"))
-        start_page = max(1, min(page.number - 2, paginator.num_pages - 4))
-        end_page = min(paginator.num_pages, start_page + 4)
-        page_numbers = list(range(start_page, end_page + 1))
-        monitored = [
-            _row(l, _listing_state(l, all_states), CITY_BY_ID.get(city, ""))
-            for l in current
-        ]
-        display_context = {
-            "monitored": monitored, "page": page, "page_numbers": page_numbers,
-            "search": search, "supplier": supplier, "status": status,
-            "selected_city": city,
-            "summary": {"total": total, "found": found, "missing": total-found, "drafted": drafted},
-        }
-
-    public_snapshots = KaspiCompetitorOfferSnapshot.objects.filter(source__in=PUBLIC_SOURCES)
-    latest_public_snapshot = public_snapshots.order_by("-captured_at").first()
-    fresh_minutes = competitor_fresh_minutes()
-    fresh_cutoff = timezone.now() - timedelta(minutes=fresh_minutes)
-    city_rows = (
-        KaspiCompetitorIngestBatch.objects.filter(source="office_collector")
-        .exclude(city_id="").values("city_id")
-        .annotate(last_collected=Max("captured_at"), articles=Count("listing_id", distinct=True))
-    )
-    city_stats = {r["city_id"]: r for r in city_rows}
-    city_coverage = [
-        {"name": name, "city_id": code,
-         "articles": city_stats.get(code, {}).get("articles", 0),
-         "last_collected": city_stats.get(code, {}).get("last_collected")}
-        for code, name in KASPI_KZ_CITIES
-    ]
-    from .apify_json import saved_rules
-    from procurement.apify_cities import APIFY_CITIES, CITY_NAMES_RU
-    rules = saved_rules()
-    scan_rows = KaspiActiveExportRow.objects.filter(batch=active_batch) if active_batch else KaspiActiveExportRow.objects.none()
-    scan_summary = scan_rows.aggregate(
-        found=Count('pk', filter=Q(competitor_min_price__isnull=False)),
-        processed=Count('pk', filter=Q(competitor_scan_status__in=['MATCHED', 'NO_OFFERS'])),
-        only_own=Count('pk', filter=Q(competitor_scan_note='Только предложения нашего продавца AG Parts')),
-        unconfirmed=Count('pk', filter=Q(competitor_scan_status='NOT_CONFIRMED')),
-        review=Count('pk', filter=Q(candidate_price__isnull=False)),
-        our_prices=Count('pk', filter=Q(price__isnull=False)),
-        last=Max('competitor_checked_at'),
-    )
-    scan_count = scan_summary['found']
-    scan_processed = scan_summary['processed']
-    from .apify_json import export_units, remaining_input_and_mapping, input_and_mapping
-    input_rows = export_units(active_batch) if active_batch and settings.APIFY_ENABLED else []
-    scan_remaining = len(remaining_input_and_mapping(input_rows, rules.cities, rules.cards_per_product)[1]) if input_rows else 0
-    input_mapping = input_and_mapping(input_rows, rules.cities, rules.cards_per_product)[1] if input_rows else []
-    input_missing = [row for row in input_mapping if not row['verified_url'] and not row['searches']]
-    scan_only_own = scan_summary['only_own']
-    scan_unconfirmed = scan_summary['unconfirmed']
-    scan_review = scan_summary['review']
-    scan_our_prices = scan_summary['our_prices']
-    scan_date = scan_summary['last']
-    scan_reasons = list(
-        scan_rows.exclude(competitor_scan_note="")
-        .values("competitor_scan_note")
-        .annotate(total=Count("pk"))
-        .order_by("-total", "competitor_scan_note")
-    )
-    from .models import KaspiActiveCityCheck
-    apify_coverage = {row['city']: row for row in KaspiActiveCityCheck.objects.filter(
-        active_row__batch=active_batch).values('city').annotate(
-            checked=Count('active_row_id', distinct=True), last=Max('checked_at'))}
     from .price_upload import price_panel
-    response = render(request, "repricer/dashboard.html", {
-        "apify_enabled": settings.APIFY_ENABLED,
-        "kaspi_price_panel": price_panel(request, active_batch),
-        **display_context,
-        "cities": KASPI_KZ_CITIES,
-        "suppliers": ProductKaspiListing._meta.get_field("product").related_model.SUPPLIER_CHOICES,
-        "last_collection": latest_public_snapshot,
-        "latest_public_snapshot": latest_public_snapshot,
-        "fresh_minutes": fresh_minutes,
-        "fresh_snapshot_count": public_snapshots.filter(captured_at__gte=fresh_cutoff).count(),
-        "public_snapshot_count": public_snapshots.count(),
-        "city_coverage": city_coverage, "city_total": len(KASPI_KZ_CITIES),
-        "covered_city_count": sum(bool(x["last_collected"]) for x in city_coverage),
-        "cityless_legacy_count": KaspiCompetitorIngestBatch.objects.filter(
-            source="office_collector", city_id=""
-        ).count(),
-        "collection_cities": KASPI_KZ_CITIES,
-        "manual_run": KaspiManualCollectionRun.objects.filter(created_by=request.user).first(),
-        "apify_rules": rules,
-        "apify_input_ready": len(input_rows) - len(input_missing),
-        "apify_input_missing": input_missing,
-        "apify_saved_city_count": sum(bool(apify_coverage.get(city, {}).get('checked')) for city in rules.cities),
-        "apify_cities": [
-            {"code": code, "name": CITY_NAMES_RU[code], "checked": code in rules.cities}
-            for code in APIFY_CITIES
-        ],
-        "apify_cards": str(rules.cards_per_product),
-        'apify_city_coverage': [{'name': CITY_NAMES_RU[city],
-            'checked': apify_coverage.get(city, {}).get('checked', 0),
-            'last': apify_coverage.get(city, {}).get('last')}
-            for city in rules.cities if city in CITY_NAMES_RU],
-        "apify_scan_count": scan_count,
-        "apify_scan_processed": scan_processed,
-        "apify_scan_only_own": scan_only_own,
-        "apify_scan_remaining": scan_remaining,
-        "apify_scan_unconfirmed": scan_unconfirmed,
-        "apify_scan_review": scan_review,
-        "apify_scan_our_prices": scan_our_prices,
-        "apify_scan_reasons": scan_reasons,
-        "apify_scan_date": scan_date,
-        "apify_scan_missing": max(0, (active_context.get("summary", {}).get("total", 0) - scan_count)),
-        "kaspi_upload_result": request.session.get("kaspi_upload_result"),
-        "apify_result": request.session.get("repricer_apify_result"),
-        **active_context,
+    batch = _latest_active_batch()
+    panel = price_panel(request, batch)
+    response = render(request, 'repricer/dashboard.html', {
+        'kaspi_price_panel': panel,
+        'active_batch': batch,
     })
-    response["X-Robots-Tag"] = "noindex, nofollow"
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    response['Cache-Control'] = 'private, no-store'
     return response
 
 
@@ -560,7 +437,7 @@ def repricer_export(request):
                        "K": 14, "L": 36, "M": 22, "N": 20, "O": 36, "P": 55}.items():
         ws.column_dimensions[col].width = width
     info = wb.create_sheet("Инструкция")
-    info.append(["Контроль цен Kaspi · ZPT.KZ"])
+    info.append(["Репрайсинг · ZPT.KZ"])
     info.append(["Дата выгрузки", timezone.localtime().isoformat()])
     info.append(["Источник", batch.filename if batch else "Активные товары ZPT.KZ"])
     info.append(["Фильтры", request.GET.urlencode()])

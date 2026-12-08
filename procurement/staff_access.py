@@ -7,7 +7,7 @@ ACTIONS = (('view', 'Просмотр'), ('add', 'Добавление / заг�
 SECTIONS = (
     ('stock', 'Товары и остатки'), ('suppliers', 'Поставщики и прайсы'),
     ('preparation', 'Подготовка товаров к закупке'), ('profitable', 'Выгодные к закупке'),
-    ('basket', 'Список закупки'), ('kaspi', 'Товары для Kaspi'), ('repricing', 'Контроль цен Kaspi'),
+    ('basket', 'Список закупки'), ('kaspi', 'Товары для Kaspi'), ('repricing', 'Репрайсинг'),
     ('reconciliation', 'Сверка остатков'), ('purchases', 'Учёт закупок'),
     ('receipts', 'Поступления и документы'), ('transfers', 'Перемещения'),
     ('sales', 'Продажи и возвраты'), ('money', 'Деньги и расчёты'),
@@ -60,12 +60,13 @@ def requirements(request, kwargs):
     action = 'view' if request.method in ('GET', 'HEAD', 'OPTIONS') else 'change'
     section = None
     if ns == 'repricer':
-        section = 'repricing' if name in {'dashboard','rules','apify_export','apify_output','apify_clear','apify_diagnostics','apify_api','apify_attach','apify_start','apify_step','product','save_price','save_prices','export','prepare_prices','upload_kaspi','manual_start','manual_step','manual_pause','manual_resume'} else None
+        section = 'repricing' if name in {'work_report','dashboard','rules','apify_export','apify_output','apify_clear','apify_diagnostics','apify_api','apify_attach','apify_start','apify_step','product','save_price','save_prices','export','prepare_prices','upload_kaspi','manual_start','manual_step','manual_pause','manual_resume'} else None
         if name in {'export', 'apify_export', 'apify_diagnostics'}: action = 'export'
         elif name in {'upload_kaspi', 'apify_output'}: action = 'add'
         elif name == 'apify_clear': action = 'delete'
         elif name == 'prepare_prices' and request.method == 'POST' and request.POST.get('action','download') == 'download':
             return [('repricing','view'),('repricing','change'),('repricing','export')]
+        elif name == 'work_report' and request.method == 'POST': action = 'change'
         elif name in {'manual_start','manual_step','manual_pause','manual_resume','apify_start','apify_step','apify_attach','prepare_prices','save_price','save_prices'}: action = 'change'
     elif ns == 'procurement':
         if name in {'users', 'invite_manager'}:

@@ -147,20 +147,18 @@ class MonitoringPolicyFlowTests(TestCase):
         self.assertIn('городов',next(x for x in plan if x['id']==self.active.pk)['reason'])
 
     @override_settings(APIFY_ENABLED=True)
-    def test_dashboard_counts_current_input_and_selected_cities(self):
+    def test_dashboard_shows_work_without_city_controls(self):
         self.ready()
         page=self.client.get(reverse('repricer:dashboard'))
-        self.assertEqual(page.context['apify_saved_city_count'],2)
-        self.assertEqual(page.context['apify_input_ready'],1)
-        self.assertEqual(page.context['apify_input_missing'][0]['sku'],'UNMAPPED')
-        self.assertContains(page,'Городов с сохранёнными проверками: 2 из 2')
-        self.assertContains(page,'Не включены в INPUT:')
+        self.assertEqual(len(page.context['kaspi_price_panel']['plan']), 2)
+        self.assertNotContains(page, 'name="cities"')
+        self.assertContains(page, 'Work')
 
     def test_stale_rows_are_included_in_followup_and_tagged_in_dashboard(self):
-        self.ready();old=timezone.now()-timedelta(days=2)
+        self.ready();self.active.refresh_from_db();old=timezone.now()-timedelta(days=2)
         self.active.competitor_checked_at=old;self.active.save()
         KaspiActiveCompetitorOffer.objects.filter(active_row=self.active).update(checked_at=old)
         data,mapping=remaining_input_and_mapping([self.active],['Almaty'],20)
         self.assertTrue(data['startUrls'])
-        self.assertContains(self.client.get(reverse('repricer:dashboard')),'Устарело')
+        self.assertContains(self.client.get(reverse('repricer:dashboard')),'Нет свежей цены конкурента')
 

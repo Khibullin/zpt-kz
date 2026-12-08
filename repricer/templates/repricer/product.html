@@ -1,6 +1,6 @@
 {% extends "inventory/base.html" %}
 {% load humanize %}
-{% block title %}{{ row.listing.product.title }} — Контроль цен Kaspi{% endblock %}
+{% block title %}{{ row.listing.product.title }} — Репрайсинг{% endblock %}
 
 {% block content %}
 
@@ -28,7 +28,7 @@
 </style>
 
 <div class="pc-detail">
-<a class="back" href="{% url 'repricer:dashboard' %}">← Контроль цен Kaspi</a>
+<a class="back" href="{% url 'repricer:dashboard' %}">← Репрайсинг</a>
 <h1>{{ row.listing.product.title }}</h1>
 <p class="muted">Сравнение нашей карточки с предложениями конкурентов на Kaspi. Ручной режим, без автоматического изменения цен.</p>
 {% if messages %}{% for message in messages %}<p class="message" role="status">{{ message }}</p>{% endfor %}{% endif %}
