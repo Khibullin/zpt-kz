@@ -186,7 +186,10 @@ class KaspiPriceAudit(models.Model):
             fields=['offer', 'source_filename'], name='proc_kaspi_audit_offer_file')]
         indexes = [models.Index(fields=['offer', '-observed_at'],
                                 name='proc_audit_offer_latest'),
-                   models.Index(fields=['source_filename'], name='proc_audit_source_file')]
+                   models.Index(fields=['source_filename'], name='proc_audit_source_file'),
+                   models.Index(fields=['offer', '-observed_at', '-id'],
+                                include=['roi', 'profit', 'cost_snapshot'],
+                                name='proc_audit_display_cover')]
 
 
 class PermanentBuyingItem(models.Model):
