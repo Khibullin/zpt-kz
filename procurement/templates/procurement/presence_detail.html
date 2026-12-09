@@ -18,7 +18,4 @@
 <tr><th>Доходность, %</th><td colspan="2">{% if selected_economics.roi != None %}{{ selected_economics.roi|floatformat:2 }}%{% else %}—{% endif %}</td></tr>
 </tbody></table></div>
 {% if selected.exclusion %}<p>Не используется в расчёте: {{ selected.exclusion }}.</p>{% endif %}
-{% if selected.specifications or item.research.source_text %}<details><summary>Технические характеристики</summary><div class="tablewrap"><table class="presence-compare"><thead><tr><th>Omega</th><th>Kaspi</th></tr></thead><tbody><tr><td>{{ item.research.source_text|default:'—' }}</td><td>{{ selected.specifications|default:'—' }}</td></tr></tbody></table></div></details>{% endif %}
-<details><summary>OEM и альтернативные номера Omega</summary>{% for alias in item.aliases %}<p><a href="{{ alias.source_url }}" target="_blank" rel="noopener">{{ alias.article }}</a> · {{ alias.kind }} · <a href="{{ alias.search_url }}" target="_blank" rel="noopener">Искать на Kaspi</a></p>{% empty %}<p>—</p>{% endfor %}</details>
-<details{% if form.errors %} open{% endif %}><summary>Решение менеджера</summary>{% if can_edit_presence %}<form method="post" class="decision">{% csrf_token %}{{ form.as_p }}<button class="primary">Подтвердить и сохранить</button></form>{% else %}<p>{{ item.notes|default:'—' }}</p>{% endif %}</details>
 </div>{% endblock %}
