@@ -316,7 +316,7 @@ class ApifyOutputTests(TestCase):
         self.assertEqual(len(page.context['kaspi_price_panel']['plan']), 2)
         self.assertFalse(page.context['kaspi_price_panel']['eligible'])
         self.assertContains(page, 'Только предложения нашего продавца AG Parts')
-        self.assertContains(page, 'Нет подтверждённой цены конкурента')
+        self.assertContains(page, 'Нет предложений конкурента для сравнения')
 
     def test_followup_output_does_not_erase_existing_confirmed_minimum(self):
         self._upload([{

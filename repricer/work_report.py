@@ -17,6 +17,31 @@ from .models import KaspiWorkReport
 from .permissions import repricer_access
 
 
+def card_facts(raw):
+    """Optional observed card content, never copied from the opposing product."""
+    if not isinstance(raw, dict):
+        raise ValueError('Данные карточки должны быть объектом.')
+    result = {}
+    for key, limit in (('title', 500), ('manufacturer', 150), ('article', 150),
+                       ('pack', 100), ('characteristics', 3000), ('url', 500), ('photo', 1000)):
+        value = raw.get(key, '')
+        if not isinstance(value, str) or len(value) > limit:
+            raise ValueError('Некорректные сведения карточки: ' + key)
+        if key in raw:
+            result[key] = value
+    if result.get('url'):
+        from .manager_review import card_url
+        result['url'] = card_url(result['url'])
+        if not result['url']:
+            raise ValueError('Нужна публичная ссылка на карточку Kaspi.')
+    if result.get('photo'):
+        parsed = urlsplit(result['photo'])
+        if parsed.scheme != 'https' or not (parsed.hostname == 'kaspi.kz' or
+                (parsed.hostname or '').endswith('.kaspi.kz') or parsed.hostname == 'kaspi.cdn.kz'):
+            raise ValueError('Фото должно происходить из карточки Kaspi.')
+    return result
+
+
 def validated_report(payload, batch):
     from .apify_output import own_merchant_ids
     from .services import configured_own_merchants
@@ -77,7 +102,7 @@ def validated_report(payload, batch):
             checked = parse_datetime(str(offer.get('checked_at', '')))
             if not checked or timezone.is_naive(checked) or checked > timezone.now() + timedelta(minutes=5):
                 raise ValueError('Нужна фактическая дата проверки с часовым поясом.')
-            cleaned.append({'price': price, 'seller': seller[:255], 'seller_id': str(offer.get('seller_id', ''))[:128], 'url': url[:500],
+            cleaned.append({**card_facts(offer), 'price': price, 'seller': seller[:255], 'seller_id': str(offer.get('seller_id', ''))[:128], 'url': url[:500],
                             'city': str(offer.get('city', ''))[:80], 'checked_at': checked.isoformat()})
         if status in ('verified', 'analogue') and not cleaned:
             raise ValueError('Для найденного товара нужны предложения продавцов.')
@@ -85,6 +110,8 @@ def validated_report(payload, batch):
             raise ValueError('Найденные предложения не могут иметь статус «не найдено».')
         result[key] = {'status': status, 'note': note, 'article': article[:150],
                        'manufacturer': manufacturer[:150], 'offers': cleaned}
+        if 'own_card' in item:
+            result[key]['own_card'] = card_facts(item['own_card'])
     return result
 
 
@@ -119,6 +146,19 @@ def work_report(request):
                 raise ValueError('ACTIVE изменился. Обновите исходные данные Work.')
             rows = validated_report(payload, batch)
             report, _ = KaspiWorkReport.objects.select_for_update().get_or_create(batch=batch)
+            from .manager_review import card_url
+            def source_key(offer):
+                return (card_url(offer.get('url')), offer.get('seller_id') or offer.get('seller'), offer.get('city', ''))
+            for key, row in rows.items():
+                previous = report.rows.get(key, {})
+                if 'own_card' not in row and 'own_card' in previous:
+                    row['own_card'] = previous['own_card']
+                previous_offers = {source_key(o): o for o in previous.get('offers', [])}
+                for offer in row['offers']:
+                    facts = previous_offers.get(source_key(offer), {})
+                    for field in ('title', 'manufacturer', 'article', 'pack', 'characteristics', 'photo'):
+                        if field not in offer and field in facts:
+                            offer[field] = facts[field]
             report.rows = {**report.rows, **rows}
             report.save(update_fields=['rows', 'updated_at'])
             from procurement.models import Activity

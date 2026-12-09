@@ -13,6 +13,18 @@ from repricer.price_upload import HEADERS
 from repricer.tests import test_apify_output as output_tests
 
 
+def approve_row(case, row):
+    """Fixture includes the manager's explicit decision, separate from observation."""
+    from repricer.price_upload import price_plan
+    item = next(i for i in price_plan(case.batch, case.staff) if i['id'] == row.pk)
+    if not item['offers']:
+        return
+    offer = min(item['offers'], key=lambda o: o['price'])
+    Activity.objects.create(user=case.staff, action='repricer_manager_review', details={
+        'batch_id': case.batch.pk, 'row_id': row.pk, 'decision': 'confirmed',
+        'own_identity': item['own_identity'], 'offer_key': offer['key'], 'rejected': []})
+
+
 class KaspiPriceUploadTests(TestCase):
     setUp = output_tests.ApifyOutputTests.setUp
 
@@ -20,7 +32,7 @@ class KaspiPriceUploadTests(TestCase):
         now = timezone.now()
         for city in ('Almaty', 'Astana'):
             KaspiActiveCompetitorOffer.objects.update_or_create(active_row=row, city=city,
-                seller_id='test-other', defaults={'price':price,'checked_at':now})
+                seller_id='test-other', defaults={'price':price,'checked_at':now,'product_url':'https://kaspi.kz/shop/p/filter-123456789/'})
             KaspiActiveCityCheck.objects.update_or_create(active_row=row, city=city,defaults={'checked_at':now})
         row.competitor_checked_at = now
         row.competitor_scan_status = 'MATCHED'
@@ -28,6 +40,7 @@ class KaspiPriceUploadTests(TestCase):
         row.save()
         Activity.objects.create(user=self.staff,action='repricer_price_floor',
             details={'batch_id':self.batch.pk,'row_id':row.pk,'price':1500})
+        approve_row(self, row)
 
     def ready(self):
         self.verified(self.active, 2201)
@@ -92,6 +105,7 @@ class KaspiPriceUploadTests(TestCase):
         response = self.ready()
         self.assertEqual(len(response.context['eligible']), 1)
         self.assertEqual(response.context['skipped'], 1)
+        Activity.objects.filter(action='repricer_manager_review').delete()
         self.active.competitor_scan_status = 'NOT_CONFIRMED'
         self.active.save()
         response = self.page()
@@ -239,7 +253,7 @@ class KaspiPriceUploadTests(TestCase):
             'floor_' + str(self.active.pk): '1500'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(result.status_code, 200)
         self.assertNotIn('Location', result)
-        self.assertIn('Снизить цену', result.json()['panel'])
+        self.assertIn('В файл', result.json()['panel'])
         self.assertEqual(len(self.page().context['eligible']), 1)
 
 

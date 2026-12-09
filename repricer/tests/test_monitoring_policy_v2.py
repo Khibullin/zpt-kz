@@ -91,6 +91,8 @@ class MonitoringPolicyFlowTests(TestCase):
         now=timezone.now()
         import_apify_result([self.card(),self.card('Astana',2100)],self.batch,filename='fresh',captured_at=now)
         Activity.objects.create(user=self.staff,action='repricer_price_floor',details={'batch_id':self.batch.pk,'row_id':self.active.pk,'price':1500})
+        from .test_price_upload import approve_row
+        approve_row(self, self.active)
 
     def test_fresh_verified_quotes_and_floor_allow_only_safe_reduction(self):
         self.ready();p=next(x for x in price_plan(self.batch,self.staff) if x['id']==self.active.pk)

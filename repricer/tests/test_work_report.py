@@ -34,7 +34,10 @@ class WorkReportTests(TestCase):
                                       'checked_at': timezone.now().isoformat()}]}]}
 
     def send(self, payload):
-        return self.client.post(reverse('repricer:work_report'), payload, content_type='application/json')
+        response = self.client.post(reverse('repricer:work_report'), payload, content_type='application/json')
+        if response.status_code == 200 and payload['rows'][0]['status'] == 'verified':
+            legacy.approve_row(self, self.active)
+        return response
 
     def test_work_prices_do_not_require_selected_cities_and_only_prices_change(self):
         self.ready()
@@ -78,7 +81,7 @@ class WorkReportTests(TestCase):
         payload['rows'][0]['status'] = 'analogue'
         self.send(payload)
         self.assertFalse(self.page().context['eligible'])
-        self.assertContains(self.client.get(reverse('repricer:dashboard')), 'Аналог / другой бренд')
+        self.assertContains(self.client.get(reverse('repricer:dashboard')), 'Другой бренд или аналог')
         payload = self.payload()
         payload['rows'][0]['offers'][0]['checked_at'] = (timezone.now() - timedelta(days=4)).isoformat()
         self.send(payload)
@@ -159,7 +162,7 @@ class WorkReportTests(TestCase):
         page = self.page()
         self.assertEqual(page.context['plan'][0]['new'], 1769)
         self.assertContains(page, '<strong>1\xa0769</strong>', html=True)
-        self.assertContains(page, 'Расчёт · не включено в файл')
+        self.assertContains(page, 'Предварительно')
         self.assertFalse(page.context['eligible'])
         self.assertEqual(self.download(page).status_code, 302)
         self.active.refresh_from_db()
@@ -172,6 +175,10 @@ class WorkReportTests(TestCase):
                 'our_pack_' + str(self.active.pk): '1',
                 'competitor_pack_' + str(self.active.pk): '1'}
         data.update({name + '_' + str(self.active.pk): value for name, value in values.items()})
+        if values.get('confirm') == 'on' and not values.get('manual'):
+            data['action'] = 'review_confirm'
+            data['row_id'] = self.active.pk
+            data['offer_' + str(self.active.pk)] = page.context['plan'][0]['selected_offer_key']
         return self.client.post(reverse('repricer:prepare_prices'), data)
 
     def test_pack_normalization_and_confirmation_are_required_for_unknown_identity(self):
@@ -244,8 +251,8 @@ class WorkReportTests(TestCase):
         self.save_manual(manual='2700', confirm='on')
         page = self.page()
         self.assertFalse(page.context['eligible'])
-        self.assertContains(page, 'Цены, равные исходным, изменений не создают.')
-        self.assertContains(page, 'Скачать ACTIVE без изменения цен')
+        self.assertContains(page, 'В файл входят только подтверждённые изменения и сохранённые ручные цены.')
+        self.assertContains(page, 'Скачать исходный ACTIVE')
         response = self.client.post(reverse('repricer:prepare_prices'), {
             'plan_token': page.context['plan_token'], 'action': 'download_source'})
         from repricer.models import KaspiActiveSourceFile
@@ -275,12 +282,12 @@ class WorkReportTests(TestCase):
         self.send(payload)
         page = self.page()
         item = page.context['plan'][0]
-        self.assertEqual(item['review_title'], 'Совпадение не подтверждено')
+        self.assertEqual(item['review_title'], '')
         self.assertIn('Other filter ABC', item['candidate'])
-        self.assertIn('полный артикул', item['review_action'])
-        self.assertContains(page, '<details class="pc-row-settings">')
-        self.assertNotContains(page, '<details class="pc-row-settings" open')
-        self.assertContains(page, 'Проблема / что проверить')
+        self.assertIn('производителя', item['review_hint'])
+        self.assertContains(page, 'class="pc-comparison-row"')
+        self.assertContains(page, 'data-comparison-row="' + str(self.active.pk) + '" hidden')
+        self.assertContains(page, '<th>Решение</th>', html=True)
         self.assertNotContains(page, '<th>Комплект, шт.</th>')
         self.assertNotContains(page, '<th>Допустимый минимум, ₸</th>')
         payload['rows'][0]['offers'] = []

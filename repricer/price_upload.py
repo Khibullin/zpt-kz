@@ -10,6 +10,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from .permissions import repricer_access
 from django.core import signing
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
@@ -40,25 +41,38 @@ def price_plan(batch, user=None):
                    if user is not None and any(
                        r.listing_id and r.listing.product.cost_price
                        for r in records) else None)
-    cities = set(saved_rules().cities)
     report = KaspiWorkReport.objects.filter(batch=batch).first() if batch else None
     percent = report.discount_percent if report else Decimal('3')
     floors = floor_records(batch) if batch else {}
-    checks = {(c.active_row_id, c.city): c.checked_at for c in KaspiActiveCityCheck.objects.filter(active_row__batch=batch)} if batch else {}
+    legacy_rows = [r for r in records if not report or str(r.pk) not in report.rows]
+    cities = set(saved_rules().cities) if legacy_rows else set()
+    checks = {(c.active_row_id, c.city): c.checked_at for c in KaspiActiveCityCheck.objects.filter(active_row__batch=batch)} if legacy_rows else {}
     counts = Counter(record.master_sku for record in records)
     from .manual_prices import corrections
     manual_rows = corrections(batch)
+    from .manager_review import decisions, prepare_offers, card_url
+    manager_rows = decisions(batch)
     plan = []
     for record in records:
         work = report.rows.get(str(record.pk)) if report else None
-        offers = [offer for offer in record.verified_competitor_offers.all() if offer.city in cities and is_fresh(offer.checked_at)]
-        best = min(offers, key=lambda offer: offer.price) if offers else None
-        minimum = best.price if best else None
-        work_offers = work.get('offers', []) if work else []
-        fresh_work = [o for o in work_offers if is_fresh(parse_datetime(o['checked_at']))]
-        work_best = min(fresh_work, key=lambda o: o['price']) if fresh_work else None
-        if work:
-            minimum = work_best['price'] if work_best else None
+        work_offers = work.get('offers', []) if work else [
+            {'seller': o.seller_name or o.seller_id, 'seller_id': o.seller_id,
+             'price': o.price, 'city': o.city, 'url': o.product_url,
+             'checked_at': o.checked_at.isoformat()}
+            for o in record.verified_competitor_offers.all()]
+        name, own_brand, own_article = identity(record)
+        own_card = work.get('own_card', {}) if work else {}
+        own_url = card_url(own_card.get('url') or (record.listing.public_url if record.listing_id else ''))
+        own_identity = [name, own_brand, own_article, own_url, own_card]
+        decision = manager_rows.get(str(record.pk), {})
+        decision_valid = decision.get('own_identity') == own_identity
+        display_offers = prepare_offers(own_identity, work_offers, decision)
+        fresh_work = [o for o in display_offers if not o['rejected'] and (work or o.get('city') in cities) and is_fresh(parse_datetime(o['checked_at']))]
+        approved_offer = next((o for o in display_offers if not o['rejected']
+                               and o['key'] == decision.get('offer_key')), None) if decision_valid else None
+        manager_confirmed = bool(decision.get('decision') == 'confirmed' and approved_offer)
+        work_best = (approved_offer if approved_offer in fresh_work else None) if manager_confirmed else min(fresh_work, key=lambda o: o['price'], default=None)
+        minimum = work_best['price'] if work_best else None
         floor = price_floor(record, floors.get(str(record.pk)), user,
                             preferences=preferences)
         correction = manual_rows.get(str(record.pk), {})
@@ -68,35 +82,33 @@ def price_plan(batch, user=None):
         manual_price = correction.get('manual_price')
         normalized = Decimal(minimum) * our_pack / competitor_pack if minimum else None
         calculated = int((normalized * (100 - percent) / 100).to_integral_value(rounding=ROUND_FLOOR)) if normalized else None
-        proposed = manual_price if manual_price is not None else calculated
+        proposed = manual_price if manual_price is not None else min(record.price, calculated) if record.price and calculated is not None else calculated
         manual_ready = confirmed and manual_price is not None
         reason = ''
         if not record.master_sku or counts[record.master_sku] != 1:
             reason = 'Пустой или повторяющийся SKU в ACTIVE'
         elif record.listing_id and not record.listing.is_active:
             reason = 'Связанный товар ZPT.KZ неактивен'
+        elif decision_valid and decision.get('decision') == 'keep':
+            reason = 'Наша цена сохранена менеджером'
         elif (our_pack != 1 or competitor_pack != 1) and not confirmed:
             reason = 'Подтвердите комплектность'
         elif manual_price is not None and not confirmed:
             reason = 'Подтвердите ручную цену'
-        elif work and work['status'] != 'verified' and not confirmed:
-            reason = {'analogue': 'Другой бренд или аналог — цена не меняется',
-                      'not_found': 'Поиск завершён, подходящее предложение не найдено',
-                      'unconfirmed': 'Совпадение товара не подтверждено'}[work['status']]
-        elif work and not work_best and not manual_ready:
-            reason = 'Нужна свежая проверка Work'
-        elif not work and report and report.rows and not manual_ready:
-            reason = 'Ожидает проверки Work'
+        elif not manager_confirmed and not manual_ready:
+            reason = 'Откройте сравнение и подтвердите товар' if display_offers else 'Нет предложений конкурента для сравнения'
+        elif not work_best and not manual_ready:
+            reason = 'Нет свежей цены конкурента — обновите мониторинг'
         elif not work and not manual_ready and (record.competitor_scan_status != 'MATCHED' or not record.competitor_min_price):
             reason = 'Нет подтверждённой цены конкурента'
-        elif not work and not best and not manual_ready:
-            reason = 'Нет свежей цены конкурента в выбранных городах'
         elif not work and not manual_ready and (not cities or any(not is_fresh(checks.get((record.pk, city))) for city in cities)):
             reason = 'Не завершена свежая проверка выбранных городов'
         elif not record.quantity or not record.price:
             reason = 'Нет положительного остатка или текущей цены'
         elif proposed is not None and proposed >= record.price:
             reason = 'Цена не требует снижения'
+        elif proposed is None:
+            reason = 'Нет цены для расчёта'
         elif floor is None:
             reason = 'Укажите минимальную допустимую цену с расходами'
         if not reason and proposed < floor:
@@ -106,29 +118,37 @@ def price_plan(batch, user=None):
         plan.append({
             'id': record.pk, 'sku': record.master_sku, 'title': record.product_name,
             'current': record.price, 'minimum': minimum, 'floor': floor,
-            'competitor_seller': work_best['seller'] if work_best else best.seller_name if not work and best else '',
+            'competitor_seller': work_best['seller'] if work_best else '',
             'manual_price': manual_price, 'our_pack': our_pack, 'competitor_pack': competitor_pack,
             'confirmed': confirmed, 'calculated': calculated, 'normalized': normalized,
             'new': proposed, 'delta': proposed - record.price if proposed is not None and record.price else None,
             'final': proposed if not reason else record.price,
             'discount_percent': str(percent),
-            'brand': work['manufacturer'] if work else identity(record)[1], 'article': work['article'] if work else identity(record)[2],
+            'brand': own_brand, 'article': own_article,
             'difference': Decimal(record.price) - normalized if normalized is not None and record.price else None,
-            'url': work_best['url'] if work_best else best.product_url if best else record.candidate_url,
-            'offers': work_offers if work else [
-                {'seller': o.seller_name or o.seller_id, 'price': o.price, 'city': o.city,
-                 'url': o.product_url, 'checked_at': o.checked_at.isoformat()}
-                for o in record.verified_competitor_offers.all()],
+            'url': work_best['url'] if work_best else '',
+            'offers': display_offers, 'own_url': own_url, 'own_identity': own_identity,
+            'own_photo': own_card.get('photo', '') or (record.listing.product.main_image.url if record.listing_id and record.listing.product.main_image else ''),
+            'own_card': own_card,
+            'manager_decision': decision, 'manager_confirmed': manager_confirmed,
+            'manual_ready': manual_ready,
+            'decision_label': 'Наша цена сохранена' if decision_valid and decision.get('decision') == 'keep' else 'Ручная цена сохранена' if manual_ready else 'Подтверждено' if manager_confirmed else 'Проверить' if display_offers else 'Без конкурентов',
+            'filter_confirmed': manager_confirmed or manual_ready or (decision_valid and decision.get('decision') == 'keep'),
+            'filter_review': not (manager_confirmed or manual_ready or (decision_valid and decision.get('decision') == 'keep')),
             'note': work['note'] if work else record.competitor_scan_note,
             'match_status': work['status'] if work else '',
-            'checked_at': parse_datetime(work_best['checked_at']) if work_best else best.checked_at if best else record.competitor_checked_at, 'reason': reason,
+            'checked_at': parse_datetime(work_best['checked_at']) if work_best else record.competitor_checked_at, 'reason': reason,
             'needs_floor': reason == 'Укажите минимальную допустимую цену с расходами',
             'outcome': 'lower' if not reason else 'unchanged' if reason in (
-                'Подтверждённый конкурент не дешевле нашей цены', 'Цена не требует снижения') else 'review',
+                'Подтверждённый конкурент не дешевле нашей цены', 'Цена не требует снижения', 'Наша цена сохранена менеджером') else 'review',
         })
     from .review_display import review_details
     for item in plan:
         item.update(review_details(item))
+        for offer in item['offers']:
+            offer['observed_at'] = parse_datetime(offer['checked_at'])
+        item['selected_offer_key'] = (item['manager_decision'].get('offer_key') if any(o['key'] == item['manager_decision'].get('offer_key') and not o['rejected'] for o in item['offers']) else '') or next((o['key'] for o in sorted(item['offers'], key=lambda o: o['price']) if not o['rejected']), '')
+        item['review_hint'] = ('Уточните производителя, исполнение и комплектность по двум карточкам.' if item['match_status'] == 'unconfirmed' else 'Другой бренд или аналог — проверьте производителя.' if item['match_status'] == 'analogue' else '')
     return plan
 
 
@@ -198,6 +218,7 @@ def price_panel(request, batch):
         'percent': report.discount_percent if report else Decimal('3'),
         'work_checked': len(report.rows) if report else 0,
         'lower': counts['lower'], 'unchanged': counts['unchanged'], 'review': counts['review'],
+        'manager_counts': {'all': len(plan), 'review': sum(i['filter_review'] for i in plan), 'confirmed': sum(i['filter_confirmed'] for i in plan), 'no_competitors': sum(not i['offers'] for i in plan), 'changes': len(eligible)},
         'floor_rows': [item for item in plan if item['needs_floor']],
         'reasons': [{'reason': reason, 'count': count} for reason, count in Counter(
             item['reason'] for item in plan if item['reason']).items()],
@@ -257,11 +278,14 @@ def _restore_source(request, batch):
 
 @repricer_access
 @require_http_methods(['GET', 'POST'])
+@transaction.atomic
 def prepare_kaspi_prices(request):
     # Old bookmarks lead back to the same block, never a second preparation page.
     if request.method == 'GET':
         return _dashboard_redirect()
     batch = _latest_active_batch()
+    if batch:
+        batch.__class__.objects.select_for_update().get(pk=batch.pk)
     panel = price_panel(request, batch)
     try:
         payload = signing.loads(request.POST.get('plan_token', ''), salt=SALT, max_age=3600)
@@ -271,6 +295,9 @@ def prepare_kaspi_prices(request):
         if not batch:
             raise ValueError('Сначала загрузите ACTIVE.')
         action = request.POST.get('action', 'download')
+        if action.startswith('review_'):
+            from .manager_review import save_decision
+            return _panel_result(request, batch, save_decision(request, batch, panel['plan']))
         if action == 'save_percent':
             try:
                 raw = request.POST.get('discount_percent', '').strip().replace(',', '.')

@@ -1,61 +1,89 @@
 {% load humanize l10n %}
 <section id="kaspi-price-panel" class="pc-card">
   <h2>Таблица репрайсинга</h2>
-  <p id="kaspi-file-status" class="pc-file-status" role="status" aria-live="polite">{% if not kaspi_price_panel.batch %}Загрузите ACTIVE для мониторинга.{% elif not kaspi_price_panel.monitored %}ACTIVE загружен. Ожидается проверка цен в Work.{% else %}Результаты сохранены. Проверьте расчёт перед формированием файла.{% endif %}{% if kaspi_price_panel.downloaded %} Файл подготовлен: {{ kaspi_price_panel.downloaded.at }}, изменений: {{ kaspi_price_panel.downloaded.count }}.{% endif %}</p>
+  <p id="kaspi-file-status" class="pc-file-status" role="status" aria-live="polite">{% if not kaspi_price_panel.batch %}Загрузите ACTIVE для мониторинга.{% elif not kaspi_price_panel.monitored %}ACTIVE загружен. Ожидается проверка цен в Work.{% else %}Откройте «Подробнее», сравните карточки и сохраните решение.{% endif %}{% if kaspi_price_panel.downloaded %} Файл подготовлен: {{ kaspi_price_panel.downloaded.at }}, изменений: {{ kaspi_price_panel.downloaded.count }}.{% endif %}</p>
   {% if kaspi_price_panel.batch %}
   <form method="post" action="{% url 'repricer:prepare_prices' %}" class="pc-controls">{% csrf_token %}
     <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
     <input type="hidden" name="action" value="save_percent">
-    <label for="discount-percent">Ниже минимальной цены конкурента на</label>
+    <label for="discount-percent">Ниже цены выбранного конкурента на</label>
     <input id="discount-percent" name="discount_percent" type="text" inputmode="decimal" value="{{ kaspi_price_panel.percent|unlocalize }}" size="5" maxlength="5" required><span>%</span>
-    <button class="pc-button" type="submit">Пересчитать</button>
+    <button class="pc-button pc-button-primary" type="submit">Пересчитать</button>
   </form>
-  <p class="pc-summary">Проверено в Work: {{ kaspi_price_panel.work_checked }} / {{ kaspi_price_panel.plan|length }} · Снизить: <strong>{{ kaspi_price_panel.lower }}</strong> · Без изменения: {{ kaspi_price_panel.unchanged }} · Нужны данные: {{ kaspi_price_panel.review }}</p>
+  <div class="pc-filters" role="group" aria-label="Фильтр решений">
+    <button type="button" class="pc-button" data-review-filter="all" aria-pressed="true">Все · {{ kaspi_price_panel.manager_counts.all }}</button>
+    <button type="button" class="pc-button" data-review-filter="review" aria-pressed="false">Проверить · {{ kaspi_price_panel.manager_counts.review }}</button>
+    <button type="button" class="pc-button" data-review-filter="confirmed" aria-pressed="false">Подтверждены · {{ kaspi_price_panel.manager_counts.confirmed }}</button>
+    <button type="button" class="pc-button" data-review-filter="no_competitors" aria-pressed="false">Без конкурентов · {{ kaspi_price_panel.manager_counts.no_competitors }}</button>
+    <button type="button" class="pc-button" data-review-filter="changes" aria-pressed="false">Цена изменится · {{ kaspi_price_panel.manager_counts.changes }}</button>
+  </div>
   {% if kaspi_price_panel.needs_source %}
   <form method="post" enctype="multipart/form-data" action="{% url 'repricer:prepare_prices' %}" class="pc-note">{% csrf_token %}
-    <p>Для старой загрузки нужно один раз восстановить тот же оригинал ACTIVE. Результаты сохранятся.</p>
+    <p>Восстановите тот же оригинал ACTIVE для формирования файла.</p>
     <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}"><input type="hidden" name="action" value="restore_source">
     <input type="file" name="active_source" accept=".xlsx" required><button class="pc-button" type="submit">Восстановить оригинал</button>
   </form>
   {% elif kaspi_price_panel.unsupported_source %}<p>Загрузите ACTIVE в формате XLSX для формирования файла.</p>{% endif %}
-  <form method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
+  <form id="kaspi-export-form" method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
     <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
-    {% if not kaspi_price_panel.eligible %}
-    <details class="pc-help pc-muted"><summary>Почему файл с изменёнными ценами пока недоступен</summary>
-      <p>Цены, равные исходным, изменений не создают.</p>
-      {% for item in kaspi_price_panel.reasons %}<div>{{ item.reason }}: {{ item.count }}</div>{% endfor %}
-      <p>Сохранение ручных правок не означает готовность всех строк к выгрузке. Можно скачать исходный ACTIVE без изменения цен и остатков.</p>
-    </details>
-    {% endif %}
     <div class="pc-actions"><button class="pc-button pc-button-primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
-    {% if not kaspi_price_panel.eligible and kaspi_price_panel.has_source %}<button class="pc-button" name="action" value="download_source" type="submit">Скачать ACTIVE без изменения цен</button>{% endif %}
-    <button class="pc-button pc-button-primary" name="action" value="save_prices" type="submit">Сохранить цены</button>
+    {% if kaspi_price_panel.has_source %}<button class="pc-button" name="action" value="download_source" type="submit">Скачать исходный ACTIVE</button>{% endif %}
     <a class="pc-button" href="{% url 'repricer:dashboard' %}">Обновить результаты</a></div>
-    <div class="pc-scroll"><table class="pc-table">
-      <thead><tr><th>Товар / артикул</th><th>Наша цена, ₸</th><th>Минимум конкурента, ₸</th><th>Разница, ₸</th><th>Новая цена, ₸</th><th>Проблема / что проверить</th></tr></thead>
-      <tbody>{% for item in kaspi_price_panel.plan %}<tr{% if not item.reason %} class="pc-lower"{% endif %}>
-        <td><label class="pc-product">{% if not item.reason %}<input type="checkbox" name="selected" value="{{ item.id }}" checked aria-label="Изменить цену {{ item.sku }}">{% endif %}<span>{{ item.title }}<small>{{ item.brand }} · {{ item.article }} · SKU {{ item.sku }}</small></span></label></td>
-        <td class="pc-money">{{ item.current|default_if_none:"—"|intcomma }}</td>
-        <td class="pc-money">{% if item.minimum %}{{ item.minimum|intcomma }}{% if item.competitor_seller %}<small>{{ item.competitor_seller }}</small>{% endif %}{% if item.match_status == 'analogue' %}<small>Аналог / другой бренд</small>{% endif %}{% else %}—{% endif %}{% if item.minimum and item.our_pack != item.competitor_pack %}<small>За наш комплект: {{ item.normalized|floatformat:2|intcomma }} ₸</small>{% endif %}</td>
-        <td class="pc-money">{{ item.difference|default_if_none:"—"|intcomma }}</td>
-        <td><strong>{{ item.new|default_if_none:"—"|intcomma }}</strong>{% if item.manual_price %}<small>Ручная цена</small>{% endif %}
-          <details class="pc-row-settings"><summary>Изменить</summary><div class="pc-editor">
-            <label>Новая цена, ₸ <input name="manual_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.manual_price|default_if_none:''|unlocalize }}" placeholder="Вручную" aria-label="Новая цена {{ item.sku }}"></label>
-            <div class="pc-pack"><label><span>Комплект у нас</span><input name="our_pack_{{ item.id }}" type="number" min="1" max="1000" value="{{ item.our_pack|unlocalize }}" aria-label="Наш комплект {{ item.sku }}"></label><label><span>У конкурента</span><input name="competitor_pack_{{ item.id }}" type="number" min="1" max="1000" value="{{ item.competitor_pack|unlocalize }}" aria-label="Комплект конкурента {{ item.sku }}"></label></div>
-            <label class="pc-floor">Допустимый минимум, ₸ <input name="floor_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.floor|default_if_none:''|unlocalize }}" aria-label="Минимальная цена {{ item.sku }}"></label>
-            <label class="pc-confirm"><input type="checkbox" name="confirm_{{ item.id }}"{% if item.confirmed %} checked{% endif %}><span>Подтверждаю цену и комплектность</span></label>
-            {% if item.manual_price %}<small>Ручная цена защищена от пересчёта</small>{% endif %}
-            {% if item.new and item.reason %}<small>Расчёт · не включено в файл</small>{% endif %}
-          </div></details>
-        </td>
-        <td><span class="pc-review-title">{{ item.review_title }}</span>{% if item.review_action %}<small>{{ item.review_action }}</small>{% endif %}{% if item.candidate and not item.confirmed %}<small>Найдено: {{ item.candidate }}</small>{% endif %}
-          {% if item.note or item.offers %}<details><summary>Предложения и проверка</summary>{% if item.checked_at %}<small>{{ item.checked_at|date:"d.m.Y H:i" }}</small>{% endif %}<p>{{ item.note }}</p>{% for offer in item.offers %}<p><a href="{{ offer.url }}" target="_blank" rel="noopener">{{ offer.seller }}</a> · {{ offer.price|intcomma }} ₸{% if offer.city %} · {{ offer.city }}{% endif %}<small>{{ offer.checked_at }}</small></p>{% endfor %}</details>{% endif %}
-          {% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener">Карточка Kaspi</a>{% endif %}
-        </td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-    <button class="pc-button" name="action" value="save_prices" type="submit">Сохранить цены</button>
-    <details class="pc-help pc-muted"><summary>Как рассчитать и сохранить цену</summary><p>Расчёт = цена конкурента × наш комплект / комплект конкурента × (100 − процент) / 100, округление вниз до тенге. Укажите количество, если оно известно; 1 / 1 означает одинаковую комплектность. Ручное поле имеет приоритет; очистите его и сохраните для возврата к расчёту. Подтверждение разрешает использовать проверенную вами цену и комплектность. При наличии причины в колонке «Результат проверки» расчёт не включается в файл. Снятая отметка оставляет цену прежней. Файл содержит весь исходный ACTIVE; меняются только выбранные цены. Сохраните цены перед формированием файла.</p></details>
   </form>
+  <p class="pc-muted">В файл входят только подтверждённые изменения и сохранённые ручные цены. Остальные цены и остатки сохраняются.</p>
+  <div class="pc-scroll"><table class="pc-table">
+    <thead><tr><th>Товар / артикул</th><th>Наша цена, ₸</th><th>Конкурент, ₸</th><th>Компания конкурента</th><th>Новая цена, ₸</th><th>Решение</th></tr></thead>
+    <tbody>{% for item in kaspi_price_panel.plan %}
+      <tr data-review-row="{{ item.id }}" data-review="{{ item.filter_review|yesno:'1,0' }}" data-confirmed="{{ item.filter_confirmed|yesno:'1,0' }}" data-no_competitors="{{ item.offers|yesno:'0,1' }}" data-changes="{% if not item.reason %}1{% else %}0{% endif %}"{% if not item.reason %} class="pc-lower"{% endif %}>
+        <td><div class="pc-product">{% if item.own_photo %}<img src="{{ item.own_photo }}" alt="{{ item.title }}" width="48" height="48" loading="lazy">{% else %}<span class="pc-no-photo">Нет фото</span>{% endif %}<div>{{ item.title }}<small>{{ item.brand|default:'Производитель не указан' }} · {{ item.article }} · SKU {{ item.sku }}</small><button type="button" class="pc-link" data-open-review="{{ item.id }}" aria-expanded="false" aria-controls="comparison-{{ item.id }}">Подробнее</button></div></div></td>
+        <td class="pc-money">{{ item.current|default_if_none:'—'|intcomma }}</td>
+        <td class="pc-money">{{ item.minimum|default_if_none:'—'|intcomma }}{% if item.minimum and item.our_pack != item.competitor_pack %}<small>За наш комплект: {{ item.normalized|floatformat:2|intcomma }} ₸</small>{% endif %}</td>
+        <td>{{ item.competitor_seller|default:'—' }}</td>
+        <td class="pc-money"><strong>{{ item.new|default_if_none:'—'|intcomma }}</strong>{% if item.manual_ready %}<small>Ручная цена</small>{% elif item.reason and item.new %}<small>Предварительно</small>{% endif %}</td>
+        <td>{{ item.decision_label }}{% if not item.reason %}<label class="pc-export"><input type="checkbox" name="selected" form="kaspi-export-form" value="{{ item.id }}" checked aria-label="Включить цену {{ item.sku }}"> В файл</label>{% endif %}{% if item.manager_decision.reviewed_by %}<small>{{ item.manager_decision.reviewed_by }} · {{ item.manager_decision.reviewed_at|date:'d.m.Y H:i' }}</small>{% endif %}</td>
+      </tr>
+      <tr id="comparison-{{ item.id }}" class="pc-comparison-row" data-comparison-row="{{ item.id }}" hidden><td colspan="6">
+        <form method="post" action="{% url 'repricer:prepare_prices' %}" data-review-form="{{ item.id }}" data-current="{{ item.current|unlocalize }}" data-percent="{{ kaspi_price_panel.percent|unlocalize }}">{% csrf_token %}
+          <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}"><input type="hidden" name="row_id" value="{{ item.id }}">
+          <div class="pc-compare-grid">
+            <section class="pc-compare-card"><h3>Наш товар</h3>
+              {% if item.own_photo %}<a href="{{ item.own_photo }}" target="_blank" rel="noopener"><img src="{{ item.own_photo }}" alt="{{ item.title }}" width="100" height="100" loading="lazy"></a>{% endif %}
+              <strong>{{ item.title }}</strong><dl><dt>Производитель</dt><dd>{{ item.brand|default:'Не указан' }}</dd><dt>Артикул</dt><dd>{{ item.article|default:'Не указан' }}</dd><dt>Комплектность по карточке</dt><dd>{{ item.own_card.pack|default:'Не указана' }}</dd><dt>Цена ACTIVE</dt><dd>{{ item.current|intcomma }} ₸</dd></dl>
+              {% if item.own_card.characteristics %}<p class="pc-facts">{{ item.own_card.characteristics|linebreaksbr }}</p>{% endif %}
+              {% if item.own_url %}<a href="{{ item.own_url }}" target="_blank" rel="noopener">Открыть нашу карточку Kaspi</a>{% else %}<small>Ссылка на нашу карточку не сохранена.</small>{% endif %}
+            </section>
+            <section class="pc-compare-card"><h3>Товар конкурента</h3>
+              {% if item.offers %}<label>Выберите предложение <select name="offer_{{ item.id }}" data-offer-select="{{ item.id }}" aria-label="Конкурент {{ item.sku }}">{% for offer in item.offers %}<option value="{{ offer.key }}"{% if offer.key == item.selected_offer_key %} selected{% endif %}{% if offer.rejected %} disabled{% endif %}>{{ offer.seller }} · {{ offer.price|intcomma }} ₸{% if offer.rejected %} · исключено{% endif %}</option>{% endfor %}</select></label>
+              {% for offer in item.offers %}<div data-offer-card="{{ offer.key }}" data-offer-price="{{ offer.price|unlocalize }}"{% if offer.key != item.selected_offer_key %} hidden{% endif %}>
+                {% if offer.photo %}<a href="{{ offer.photo }}" target="_blank" rel="noopener"><img src="{{ offer.photo }}" alt="{{ offer.title }}" width="100" height="100" loading="lazy"></a>{% endif %}
+                <strong>{{ offer.title|default:'Название карточки не сохранено' }}</strong><dl><dt>Производитель</dt><dd>{{ offer.manufacturer|default:'Не указан' }}</dd><dt>Артикул</dt><dd>{{ offer.article|default:'Не указан' }}</dd><dt>Комплектность по карточке</dt><dd>{{ offer.pack|default:'Не указана' }}</dd><dt>Продавец</dt><dd>{{ offer.seller }}</dd><dt>Цена</dt><dd>{{ offer.price|intcomma }} ₸</dd><dt>Проверено</dt><dd>{{ offer.observed_at|date:"d.m.Y H:i" }}</dd></dl>
+                {% if offer.characteristics %}<p class="pc-facts">{{ offer.characteristics|linebreaksbr }}</p>{% endif %}<a href="{{ offer.url }}" target="_blank" rel="noopener">Открыть карточку конкурента Kaspi</a>
+              </div>{% endfor %}{% else %}<p>Предложений конкурента для сравнения нет.</p>{% endif %}
+            </section>
+          </div>
+          {% if item.review_hint %}<p class="pc-note">{{ item.review_hint }}</p>{% endif %}
+          {% if item.reason %}<p class="pc-muted">{{ item.reason }}</p>{% endif %}
+          <div class="pc-review-editor">
+            <label>Ручная цена, ₸ <input name="manual_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.manual_price|default_if_none:''|unlocalize }}" placeholder="По расчёту" aria-label="Новая цена {{ item.sku }}"></label>
+            <label>Единиц у нас <input name="our_pack_{{ item.id }}" type="number" min="1" max="1000" value="{{ item.our_pack|unlocalize }}" aria-label="Наш комплект {{ item.sku }}"></label>
+            <label>У конкурента <input name="competitor_pack_{{ item.id }}" type="number" min="1" max="1000" value="{{ item.competitor_pack|unlocalize }}" aria-label="Комплект конкурента {{ item.sku }}"></label>
+            <label>Допустимый минимум, ₸ <input name="floor_{{ item.id }}" type="number" min="1" max="999999999" value="{{ item.floor|default_if_none:''|unlocalize }}" aria-label="Минимальная цена {{ item.sku }}"></label>
+          </div>
+          <p class="pc-price-preview" aria-live="polite"></p>
+          <small>1 / 1 в расчёте означает одинаковую комплектность. Проверьте количество по карточкам. Пустая ручная цена — расчёт по выбранному предложению.</small>
+          <div class="pc-actions pc-review-actions">
+            <button class="pc-button pc-button-primary" name="action" value="review_confirm" type="submit"{% if not item.offers %} disabled{% endif %}>Подтвердить товар и сохранить цену</button>
+            <button class="pc-button" name="action" value="review_keep" type="submit">Оставить нашу цену</button>
+            <button class="pc-button" name="action" value="review_reject" type="submit"{% if not item.offers %} disabled{% endif %}>Другой товар</button>
+            <button class="pc-button" name="action" value="review_manual" type="submit">Сохранить ручную цену</button>
+            {% if item.filter_confirmed %}<button class="pc-button" name="action" value="review_reset" type="submit">Вернуть на проверку</button>{% endif %}
+          </div>
+          <p class="pc-row-status" role="status" aria-live="polite"></p>
+          {% if item.note %}<details class="pc-help"><summary>Результат мониторинга</summary><p>{{ item.note }}</p></details>{% endif %}
+        </form>
+      </td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p id="pc-empty-filter" class="pc-muted" hidden>В этом фильтре товаров нет.</p>
   {% endif %}
 </section>

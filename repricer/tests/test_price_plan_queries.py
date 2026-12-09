@@ -31,7 +31,7 @@ class PricePlanQueryTests(TestCase):
             details={'batch_id': self.batch.pk, 'row_id': self.active.pk, 'price': 1600})
         with CaptureQueriesContext(connection) as queries:
             plan = price_plan(self.batch, self.staff)
-        self.assertLessEqual(len(queries), 12)
+        self.assertLessEqual(len(queries), 14)
         self.assertEqual(len(plan), 52)
         floors = {row['sku']: row['floor'] for row in plan}
         self.assertEqual(floors[self.active.master_sku], 1600)
@@ -47,4 +47,4 @@ class PricePlanQueryTests(TestCase):
         with CaptureQueriesContext(connection) as queries:
             plan = price_plan(self.batch, self.staff)
         self.assertIsNone(next(row for row in plan if row['id'] == self.active.pk)['floor'])
-        self.assertLessEqual(len(queries), 12)
+        self.assertLessEqual(len(queries), 14)

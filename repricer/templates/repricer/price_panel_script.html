@@ -1,5 +1,54 @@
 <script>
 (function () {
+  let activeFilter = 'all';
+  function applyFilter() {
+    const rows = document.querySelectorAll('[data-review-row]');
+    let visible = 0;
+    rows.forEach(row => {
+      const show = activeFilter === 'all' || row.dataset[activeFilter] === '1';
+      row.hidden = !show;
+      const detail = document.getElementById('comparison-' + row.dataset.reviewRow);
+      const button = row.querySelector('[data-open-review]');
+      if (detail) detail.hidden = !show || button.getAttribute('aria-expanded') !== 'true';
+      if (show) visible++;
+    });
+    document.querySelectorAll('[data-review-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.reviewFilter === activeFilter)));
+    const empty = document.getElementById('pc-empty-filter');
+    if (empty) empty.hidden = visible > 0;
+  }
+  document.addEventListener('click', event => {
+    const filter = event.target.closest('[data-review-filter]');
+    if (filter) { activeFilter = filter.dataset.reviewFilter; applyFilter(); }
+    const button = event.target.closest('[data-open-review]');
+    if (button) {
+      const open = button.getAttribute('aria-expanded') !== 'true';
+      button.setAttribute('aria-expanded', String(open));
+      document.getElementById('comparison-' + button.dataset.openReview).hidden = !open;
+      if (open) preview(document.querySelector('[data-review-form="' + button.dataset.openReview + '"]'));
+    }
+  });
+  function preview(form) {
+    const select = form.querySelector('[data-offer-select]');
+    const card = select && [...form.querySelectorAll('[data-offer-card]')].find(node => node.dataset.offerCard === select.value);
+    const id = form.dataset.reviewForm;
+    const manual = form.elements.namedItem('manual_' + id).value;
+    const ours = Number(form.elements.namedItem('our_pack_' + id).value);
+    const theirs = Number(form.elements.namedItem('competitor_pack_' + id).value);
+    const calculated = card && ours > 0 && theirs > 0 ? Math.min(Number(form.dataset.current), Math.floor(Number(card.dataset.offerPrice) * ours / theirs * (100 - Number(form.dataset.percent)) / 100)) : null;
+    const value = manual ? Number(manual) : calculated;
+    const target = form.querySelector('.pc-price-preview');
+    if (target) target.textContent = value > 0 ? 'Предварительная цена: ' + value.toLocaleString('ru-RU') + ' ₸' : '';
+  }
+  document.addEventListener('change', event => {
+    const select = event.target.closest('[data-offer-select]');
+    if (select) select.closest('form').querySelectorAll('[data-offer-card]').forEach(card => { card.hidden = card.dataset.offerCard !== select.value; });
+    const form = event.target.closest('[data-review-form]');
+    if (form) { form.dataset.dirty = '1'; preview(form); }
+  });
+  document.addEventListener('input', event => {
+    const form = event.target.closest('[data-review-form]');
+    if (form) { form.dataset.dirty = '1'; preview(form); }
+  });
   document.addEventListener('submit', async function (event) {
     const form = event.target;
     if (!form.closest('#kaspi-price-panel')) return;
@@ -8,12 +57,22 @@
     const setStatus = text => {
       const node = document.getElementById('kaspi-file-status');
       if (node) node.textContent = text;
+      const row = form.querySelector('.pc-row-status');
+      if (row) row.textContent = text;
     };
     const data = new FormData(form);
     if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
     const downloading = ['download', 'download_source'].includes(data.get('action'));
+    if ((downloading || data.get('action') === 'save_percent') && document.querySelector('[data-review-form][data-dirty="1"]')) {
+      setStatus('Сначала сохраните решение в открытом сравнении.');
+      return;
+    }
+    const opened = [...document.querySelectorAll('[data-open-review][aria-expanded="true"]')].map(node => node.dataset.openReview);
+    const drafts = [...document.querySelectorAll('[data-review-form][data-dirty="1"]')].filter(node => node !== form).map(node => ({id: node.dataset.reviewForm, values: [...new FormData(node)].filter(([key]) => !['csrfmiddlewaretoken', 'plan_token', 'row_id'].includes(key))}));
+    const unchecked = [...document.querySelectorAll('input[name="selected"]:not(:checked)')].map(node => node.value);
+    const offset = window.scrollY;
     if (button) button.disabled = true;
-    setStatus(downloading ? 'Подготавливается файл…' : 'Сохраняется. Пересчитываем цены…');
+    setStatus(downloading ? 'Подготавливается файл…' : 'Сохраняется решение…');
     try {
       const response = await fetch(form.getAttribute('action'), {
         method: 'POST', body: data, credentials: 'same-origin',
@@ -21,16 +80,35 @@
       });
       if ((response.headers.get('Content-Type') || '').includes('application/json')) {
         const result = await response.json();
+        if (result.error && form.dataset.reviewForm) drafts.push({id: form.dataset.reviewForm, values: [...data].filter(([key]) => !['csrfmiddlewaretoken', 'plan_token', 'row_id', 'action'].includes(key))});
         if (result.panel) document.getElementById('kaspi-price-panel').outerHTML = result.panel;
-        if (result.error) setStatus(result.error);
-        else if (result.status) {
-          const node = document.getElementById('kaspi-file-status');
-          if (node) node.textContent = result.status + ' ' + node.textContent;
-        }
+        opened.forEach(id => {
+          const trigger = document.querySelector('[data-open-review="' + id + '"]');
+          if (trigger) trigger.setAttribute('aria-expanded', 'true');
+        });
+        drafts.forEach(draft => {
+          const target = document.querySelector('[data-review-form="' + draft.id + '"]');
+          if (!target) return;
+          target.dataset.dirty = '1';
+          draft.values.forEach(([name, value]) => {
+            const field = target.elements.namedItem(name);
+            if (field) field.value = value;
+          });
+          const select = target.querySelector('[data-offer-select]');
+          if (select) target.querySelectorAll('[data-offer-card]').forEach(card => { card.hidden = card.dataset.offerCard !== select.value; });
+        });
+        document.querySelectorAll('input[name="selected"]').forEach(node => { if (unchecked.includes(node.value)) node.checked = false; });
+        applyFilter();
+        const message = result.error || result.status || '';
+        const status = document.getElementById('kaspi-file-status');
+        if (status) status.textContent = message;
+        const newForm = document.querySelector('[data-review-form="' + (form.dataset.reviewForm || '') + '"]');
+        if (newForm) newForm.querySelector('.pc-row-status').textContent = message;
+        window.scrollTo(0, offset);
         return;
       }
       if (!response.ok || !(response.headers.get('Content-Type') || '').includes('spreadsheetml.sheet')) {
-        throw new Error('Не удалось получить файл. Обновите расчёт или страницу и повторите действие.');
+        throw new Error('Не удалось получить файл. Обновите расчёт и повторите действие.');
       }
       const blob = await response.blob();
       const match = (response.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
@@ -42,9 +120,9 @@
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      setStatus('Файл подготовлен. Скачивание началось. Изменений: ' + response.headers.get('X-Kaspi-Changed') + '. Загрузите файл в Kaspi самостоятельно.');
+      setStatus('Файл подготовлен. Изменений: ' + response.headers.get('X-Kaspi-Changed') + '. Загрузите файл в Kaspi самостоятельно.');
     } catch (error) {
-      setStatus(error.message || 'Ошибка подготовки файла. Повторите действие.');
+      setStatus(error.message || 'Ошибка сохранения. Повторите действие.');
     } finally {
       if (button && button.isConnected) button.disabled = false;
     }

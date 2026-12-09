@@ -12,14 +12,15 @@ async function submit(action, response) {
   const button = {disabled: false, isConnected: true, name: 'action', value: action};
   // An input named "action" shadows HTMLFormElement.action in real browsers.
   const form = {action: {toString: () => '[object HTMLInputElement]'}, actionValue: action,
-    closest: () => panel, getAttribute: name => name === 'action' ? '/office/repricer/prepare-kaspi-prices/' : null};
+    dataset: {}, querySelector: () => null, closest: () => panel, getAttribute: name => name === 'action' ? '/office/repricer/prepare-kaspi-prices/' : null};
   const document = {
     addEventListener: (_event, callback) => {handler = callback;},
     getElementById: id => id === 'kaspi-file-status' ? status : panel,
+    querySelector: () => null, querySelectorAll: () => [],
     createElement: () => ({click: () => {clicked = true;}, remove: () => {}}),
     body: {appendChild: () => {}},
   };
-  vm.runInNewContext(source, {document, FormData: class {constructor() {this.action = undefined;} get() {return this.action;} set(_name, value) {this.action = value;}},
+  vm.runInNewContext(source, {document, window: {scrollY: 0, scrollTo: () => {}}, FormData: class {constructor() {this.action = undefined;} get() {return this.action;} set(_name, value) {this.action = value;}},
     fetch: async (url, options) => {fetched = {url, options}; return response;},
     URL: {createObjectURL: () => 'blob:result', revokeObjectURL: () => {}}, setTimeout: () => {}});
   await handler({target: form, submitter: button, preventDefault: () => {prevented = true;}});
