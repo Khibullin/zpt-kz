@@ -1,0 +1,3 @@
+{% for brand_row in brand_rows %}
+<tr class="brand-fact"><th scope="row">{{ brand_row.label }}</th><td>{% if brand_row.supplier_source %}<a href="{{ brand_row.supplier_source }}" target="_blank" rel="noopener noreferrer" title="Источник сведений о бренде">{{ brand_row.supplier }}</a>{% else %}{{ brand_row.supplier }}{% endif %}</td><td>{% if brand_row.kaspi_source %}<a href="{{ brand_row.kaspi_source }}" target="_blank" rel="noopener noreferrer" title="Источник сведений о бренде">{{ brand_row.kaspi }}</a>{% else %}{{ brand_row.kaspi }}{% endif %}</td></tr>
+{% endfor %}

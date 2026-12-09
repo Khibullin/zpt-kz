@@ -326,8 +326,10 @@ def _comparison_impl(request, pk):
     notes = (audit.price_evidence or {}).get('monitoring_notes') or [] if audit else []
     if isinstance(notes, str):
         notes = [notes]
+    from .brand_profiles import brand_comparison_rows
     return render(request, "procurement/eep_comparison.html",
                   context(request, offer=offer, rows=rows, comparison_upload=upload_entry,
+                          brand_rows=brand_comparison_rows(supplier_data['brand'], kaspi_data['brand']),
                           pending_review=pending,
                           comparison_identity_confirmed=bool(audit and audit.identity_status == 'verified'),
                           monitoring_notes=notes,

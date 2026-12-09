@@ -19,6 +19,40 @@ class PresenceReviewTests(TestCase):
         self.url=reverse('procurement:presence_detail',args=[self.item.pk])
         Preferences.objects.create(user=self.user,commission=Decimal('12.5'),expenses=250)
 
+    def test_brand_facts_follow_selected_card_without_borrowing_warranty(self):
+        self.item.research={'cards':[
+            dict(title='SRR опора BJ-53047',url='https://kaspi.kz/shop/p/srr-123/',offers=[dict(price=5000)]),
+            dict(title='Неизвестная опора',url='https://kaspi.kz/shop/p/other-456/') ]}
+        self.item.save()
+        response=self.client.get(self.url,{'card':'0'})
+        self.assertContains(response,'class="brand-fact"',count=4)
+        rows=response.context['brand_rows']
+        self.assertIn('Solid Prof Group',rows[1]['supplier'])
+        self.assertIn('Xinjiang Situo',rows[1]['kaspi'])
+        self.assertIn('1 год',rows[3]['supplier'])
+        self.assertEqual(rows[3]['kaspi'],'Нет данных')
+        other=self.client.get(self.url,{'card':'1'})
+        self.assertTrue(all(row['kaspi']=='Нет данных' for row in other.context['brand_rows']))
+        self.assertNotContains(other,'Xinjiang Situo')
+        self.offer.refresh_from_db();self.assertEqual(self.offer.kaspi_price,99999)
+        self.item.refresh_from_db();self.assertEqual(self.item.status,'pending')
+
+    def test_main_comparison_uses_its_own_saved_brands(self):
+        from .models import BuyingComparisonMaterial
+        PermanentBuyingItem.objects.create(offer=self.offer,source='apify',title='Рычаг',
+            cost_snapshot=2100,kaspi_price_snapshot=7000,commission_snapshot=12.5,
+            expenses_snapshot=250,profit_snapshot=3775,roi_snapshot=179)
+        BuyingComparisonMaterial.objects.create(offer=self.offer,source_filename='',kaspi_product_id='',
+            supplier_data={'brand':'SRR OE'},kaspi_data={'brand':'FORGA'})
+        response=self.client.get(reverse('procurement:comparison',args=[self.offer.pk]))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'class="brand-fact"',count=4)
+        rows=response.context['brand_rows']
+        self.assertIn('Xinjiang Situo',rows[1]['supplier'])
+        self.assertIn('Solid Prof Group',rows[1]['kaspi'])
+        self.assertEqual(rows[3]['supplier'],'Нет данных')
+        self.assertIn('1 год',rows[3]['kaspi'])
+
     def test_queue_does_not_inherit_old_price_and_search_keeps_full_article(self):
         response=self.client.get(reverse('procurement:dashboard'),{'mode':'best','presence':'review','q':'F123'})
         self.assertEqual(response.status_code,200)

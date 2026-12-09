@@ -36,4 +36,6 @@ def comparison_context(item, selected_key, preferences):
     economics = preliminary_economics(item.cost_snapshot, dict(item.research, cards=[selected] if selected else []),
                                     preferences.commission, preferences.expenses, preferences.best_min_profit)
     selected['exclusion'] = contradiction(item.research.get('source_text',''), selected) if selected else ''
-    return dict(alternatives=cards, selected=selected, selected_economics=economics)
+    from .brand_profiles import brand_comparison_rows
+    return dict(alternatives=cards, selected=selected, selected_economics=economics,
+                brand_rows=brand_comparison_rows(item.offer.brand, selected.get('brand', '')))

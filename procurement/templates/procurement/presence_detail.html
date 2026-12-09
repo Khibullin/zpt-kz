@@ -7,6 +7,7 @@
 <div class="tablewrap"><table class="presence-compare"><thead><tr><th>Параметр</th><th>Omega</th><th>Kaspi — выбранная альтернатива</th></tr></thead><tbody>
 <tr class="match-field"><th>Наименование товара</th><td>{{ offer.name }}</td><td>{{ selected.title|default:'—' }}</td></tr>
 <tr><th>Производитель / бренд</th><td>{{ offer.brand }}</td><td>{{ selected.brand|default:'—' }}</td></tr>
+{% include 'procurement/brand_comparison_rows.html' %}
 <tr class="match-field"><th>Артикул</th><td>{{ offer.article }}</td><td>{{ selected.article|default:'—' }}</td></tr>
 <tr><th>Цена товара</th><td><span class="price">{{ item.cost_snapshot|floatformat:0 }} ₸</span></td><td>{% if selected_economics.price != None %}<span class="price">{{ selected_economics.price|floatformat:0 }} ₸</span><br>{{ selected_economics.seller }}{% else %}—{% endif %}</td></tr>
 <tr><th>Оригинальные номера (OEM)</th><td>{{ item.oem|default:'—' }}</td><td>{{ selected.oem|default:'—' }}</td></tr>
