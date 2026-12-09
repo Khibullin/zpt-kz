@@ -1,18 +1,15 @@
 """Human decisions and sourced alternatives, independent of financial admission."""
 from decimal import Decimal, InvalidOperation
-from time import perf_counter
 from urllib.parse import urlencode, urlsplit
 from django import forms
 from django.contrib import messages
-from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q, prefetch_related_objects
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
-from .models import Activity, KaspiPresenceReview, Preferences, Supplier, VehicleFitment
+from .models import Activity, KaspiPresenceReview, Preferences
 from .views import access, context
 from .staff_access import allowed
 from .catalog_paging import net_buying_profit
@@ -72,65 +69,12 @@ def decorate(item, preferences):
 
 
 @access('sales', 'admin')
-@require_http_methods(['GET'])
-def presence_list(request):
-    started = perf_counter()
-    # Do not load the original offer's unrelated monitoring/characteristics fields.
-    query = KaspiPresenceReview.objects.select_related('offer','offer__supplier').only(
-        'id','offer_id','cost_snapshot','stock_snapshot','status','price','research',
-        'offer__id','offer__supplier','offer__brand','offer__article','offer__name',
-        'offer__photo_url','offer__applicability','offer__supplier__name')
-    supplier = request.GET.get('supplier','')
-    if supplier.isdecimal(): query = query.filter(offer__supplier_id=int(supplier))
-    term = request.GET.get('q','').strip()[:120]
-    if term: query = query.filter(Q(offer__brand__icontains=term)|Q(offer__article__icontains=term)|Q(offer__name__icontains=term))
-    status = request.GET.get('review_status','')
-    if status in dict(KaspiPresenceReview.STATUS_CHOICES): query = query.filter(status=status)
-    else: status = ''
-    preferences, _ = Preferences.objects.get_or_create(user=request.user)
-    items = list(query.order_by('offer__brand','offer__article','pk'))
-    from .presence_economics import preliminary_economics
-    for item in items:
-        item.preliminary = preliminary_economics(item.cost_snapshot, item.research, preferences.commission, preferences.expenses, preferences.best_min_profit)
-    calculation_counts = {code:sum(item.preliminary['code'] == code for item in items) for code in ('interesting','below','no_price','settings')}
-    calculation_total = len(items)
-    calc_filter = request.GET.get('calculation','')
-    if calc_filter in calculation_counts:
-        items = [item for item in items if item.preliminary['code'] == calc_filter]
-    else: calc_filter = ''
-    sort = request.GET.get('sort','roi')
-    if sort in ('roi','profit'):
-        items.sort(key=lambda item:(item.preliminary[sort] is not None, item.preliminary[sort] or Decimal(0)), reverse=True)
-    else: sort = 'article'
-    page = Paginator(items,40).get_page(request.GET.get('page'))
-    # Expand aliases, fitments and comparison fields for this page only.
-    visible = list(page.object_list)
-    prefetch_related_objects([i for i in visible if not (i.research.get('applicability') or i.offer.applicability)], 'offer__fitments')
-    from .buying_history_display import buying_history, product_key
-    history, stock, _ = buying_history(request.user)
-    for item in visible:
-        decorate(item, preferences)
-        key = product_key(item.offer.brand, item.offer.article)
-        item.purchase_history = history.get(key, [])
-        item.own_stock = stock.get(key)
-    page.object_list = visible
-    data_finished = perf_counter()
-    response = render(request,'procurement/presence_list.html',context(request,page=page,total=page.paginator.count,
-        suppliers=Supplier.objects.filter(pk__in=KaspiPresenceReview.objects.values('offer__supplier_id')),
-        presence_statuses=KaspiPresenceReview.STATUS_CHOICES,review_status=status,q=term,
-        calculation_counts=calculation_counts,calculation_total=calculation_total,calculation=calc_filter,sort=sort,preferences=preferences,
-        supplier_id=supplier, can_edit_presence=allowed(request.user,'profitable','change')))
-    response['Server-Timing'] = f'data;dur={(data_finished-started)*1000:.1f}, render;dur={(perf_counter()-data_finished)*1000:.1f}'
-    return response
-
-
-@access('sales', 'admin')
 @require_http_methods(['GET','POST'])
 def presence_detail(request, pk):
     item = get_object_or_404(KaspiPresenceReview.objects.select_related('offer','offer__supplier').prefetch_related('offer__fitments'), pk=pk)
     return_url = request.GET.get('next', '')
     if not (return_url.startswith('/office/procurement/') and url_has_allowed_host_and_scheme(return_url, allowed_hosts=set(), require_https=True)):
-        return_url = reverse('procurement:dashboard') + '?mode=best&presence=review'
+        return_url = reverse('procurement:dashboard') + '?mode=best'
     can_edit = allowed(request.user,'profitable','change')
     if request.method == 'POST' and not can_edit:
         return HttpResponse('Нет права изменять результат проверки.', status=403)

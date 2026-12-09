@@ -16,7 +16,7 @@ def card_facts(card):
     # Kaspi's saved title names these manufacturers explicitly. Generic part
     # titles do not establish a brand and stay blank.
     title_brand = card.get('title', '').split(' ', 1)[0]
-    known_brands = {'Superzing','WXQP','Rameder','SRR','EEP','SAT','TMG','Stellox','SOFRET',
+    known_brands = {'FORGA','Superzing','WXQP','Rameder','SRR','EEP','SAT','TMG','Stellox','SOFRET',
                     'A.D.A.L','FREY','CHECKSTAR','R-POWER','RTL-DSN','LEV','ESCE','MAFF',
                     'LEON','KYD','ATHOS','CNAB','AA-TOP','Engliian','ESEE','CCL','MTP',
                     'RTS','SENBOOM','555','NTY','HDK','NKN','CTR','MEYLE','GSP','Lemforder'}

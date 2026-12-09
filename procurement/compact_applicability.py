@@ -86,6 +86,12 @@ def populate_compact_applicability(rows):
     for row in rows:
         offer = row['offer']
         models = pairs.get(offer.pk, [])
+        if row.get('is_presence'):
+            # Research has its own source; do not fetch deferred historical
+            # Offer characteristics or borrow a different Kaspi card's fitment.
+            row['applicability_short'], row['applicability_full'], row['applicability_conflict'] = compact_summary(
+                models, row.get('upload_application', ''), '')
+            continue
         key = keys.get(offer.pk)
         sf, sa, kf, ka = materials.get(key, (None, None, None, None))
         supplier = _text(sf) or _text(sa) or '; '.join(models) or _text(offer.applicability)

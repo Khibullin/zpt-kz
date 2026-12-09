@@ -10,6 +10,13 @@ def product_key(brand, article):
     return (str(brand or '').strip().casefold(), str(article or '').strip().casefold())
 
 
+def request_buying_history(request):
+    """Share a single read across index building and visible-page decoration."""
+    if not hasattr(request, '_buying_history_display'):
+        request._buying_history_display = buying_history(request.user)
+    return request._buying_history_display
+
+
 def buying_history(user):
     orders = defaultdict(list)
     choices = []

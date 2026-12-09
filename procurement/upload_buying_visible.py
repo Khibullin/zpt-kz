@@ -8,7 +8,7 @@ from django.core.paginator import Paginator
 from django.db.models import OuterRef, Q, Subquery
 
 from .analysis import evaluate, stock_status
-from .buying_history_display import buying_history, product_key
+from .buying_history_display import request_buying_history, product_key
 from .buying_visible import filtered_offer_ids
 from .models import Favorite, KaspiPreparedCard, KaspiPriceAudit
 from .request_snapshot_import import supplier_snapshot_date
@@ -55,7 +55,7 @@ def audit_display_row(audit, preferences):
     return row
 
 
-def visible_upload_rows(request, preferences, filters):
+def visible_upload_rows(request, preferences, filters, *, index_only=False, offer_ids=None):
     sources = request.buying_upload_sources
     audits = KaspiPriceAudit.objects.filter(source_filename__in=sources)
     # For "today", show the newest observation of each product WITHIN this scope.
@@ -98,7 +98,7 @@ def visible_upload_rows(request, preferences, filters):
     if filters.get('availability'):
         audits = audits.filter(pk__in=[a.pk for a in audits.iterator(chunk_size=500)
             if stock_status(str((a.price_evidence or {}).get('supplier_stock', a.offer.stock))) == filters['availability']])
-    history, stock, choices = buying_history(request.user)
+    history, stock, choices = request_buying_history(request)
     request.buying_order_choices = choices
     purchased, own = request.GET.get('purchased'), request.GET.get('own_stock')
     order = next((c['value'] for c in choices if c['value'] == purchased), None)
@@ -118,6 +118,19 @@ def visible_upload_rows(request, preferences, filters):
     ordering = ('-profit', '-roi', 'pk') if request.GET.get('sort') == 'profit' else ('-roi', '-profit', 'pk')
     audits = audits.order_by(*ordering)
     pending = pending_display_rows(request, preferences, filters, list(pending_latest.values()), history, stock, choices)
+    if offer_ids is not None:
+        audits = audits.filter(offer_id__in=offer_ids)
+        pending = [row for row in pending if row['offer'].pk in offer_ids]
+    if index_only:
+        from django.db.models.fields.json import KeyTextTransform
+        result = list(audits.annotate(_supplier_stock=KeyTextTransform('supplier_stock', 'price_evidence')).values(
+            'offer_id', 'offer__brand', 'offer__article', 'offer__stock', '_supplier_stock',
+            'cost_snapshot', 'profit', 'roi', 'min_price'))
+        for row in pending:
+            result.append(dict(offer_id=row['offer'].pk, offer__brand=row['offer'].brand,
+                offer__article=row['offer'].article, offer__stock=row['offer'].stock,
+                cost_snapshot=row['display_cost'], profit=None, roi=None, min_price=None))
+        return result
     count = audits.count()
     total = count + len(pending)
     paginator = Paginator(range(total), max(total, 1) if request.GET.get('download') in ('csv', 'apify') else 40)

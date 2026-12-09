@@ -54,12 +54,12 @@ class PresenceReviewTests(TestCase):
         self.assertIn('1 год',rows[3]['kaspi'])
 
     def test_queue_does_not_inherit_old_price_and_search_keeps_full_article(self):
-        response=self.client.get(reverse('procurement:dashboard'),{'mode':'best','presence':'review','q':'F123'})
+        response=self.client.get(reverse('procurement:dashboard'),{'mode':'best','calculation':'all','q':'F123'})
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.context['total'],1)
         self.assertNotContains(response,'99999')
         self.assertContains(response,'text=F123')
-        self.assertIsNone(response.context['page'][0].profit)
+        self.assertIsNone(response.context['page'][0]['profit'])
         self.assertFalse(PermanentBuyingItem.objects.exists())
 
     def test_manager_save_survives_research_and_stale_form_is_rejected(self):
@@ -100,12 +100,12 @@ class PresenceReviewTests(TestCase):
         self.item.research={'source_text':'Рычаг передний','cards':[dict(title='WXQP рычаг 123',url='https://kaspi.kz/shop/p/test-123/',offers=[dict(seller='Store',price=7000)])]}
         self.item.save()
         url=reverse('procurement:dashboard')
-        response=self.client.get(url,{'mode':'best','presence':'review','calculation':'interesting','sort':'profit'})
+        response=self.client.get(url,{'mode':'best','calculation':'interesting','sort':'profit'})
         self.assertEqual(response.context['total'],1)
-        self.assertEqual(response.context['calculation_counts']['interesting'],1)
-        self.assertContains(response,'Kaspi — аналог')
-        self.assertContains(response,'Предв. прибыль')
-        self.assertEqual(self.client.get(url,{'mode':'best','presence':'review','calculation':'below'}).context['total'],0)
+        self.assertEqual(response.context['unified_buying']['calculation_counts']['interesting'],1)
+        self.assertContains(response,'Аналог')
+        self.assertContains(response,'Предв.')
+        self.assertEqual(self.client.get(url,{'mode':'best','calculation':'below'}).context['total'],0)
         self.item.refresh_from_db();self.assertIsNone(self.item.price)
         self.assertEqual(self.item.status,'pending')
         self.assertFalse(PermanentBuyingItem.objects.exists())
@@ -127,7 +127,7 @@ class PresenceReviewTests(TestCase):
         self.assertTrue(other.context['return_url'].startswith('/office/'))
         invalid=self.client.get(self.url,{'card':'999'})
         self.assertEqual(invalid.context['selected']['article'],'B2')
-        listing=self.client.get(reverse('procurement:dashboard'),{'mode':'best','presence':'review'})
+        listing=self.client.get(reverse('procurement:dashboard'),{'mode':'best','calculation':'all'})
         self.assertContains(listing,'OEM-B');self.assertContains(listing,'OEM-OMEGA')
         self.assertContains(listing,'Доходность, %')
         self.assertNotContains(listing,'Ожидает проверки')

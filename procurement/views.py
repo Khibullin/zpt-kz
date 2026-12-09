@@ -438,8 +438,11 @@ def filtered_rows(request, preferences, filters, paginate=False):
 @never_cache
 def dashboard(request):
     if request.GET.get("presence") == "review":
-        from .presence_review import presence_list
-        return presence_list(request)
+        params = request.GET.copy()
+        params.pop('presence', None)
+        params['mode'] = 'best'
+        params.setdefault('calculation', 'all')
+        return redirect(reverse('procurement:dashboard') + '?' + params.urlencode())
     # Small read-only endpoint for live Apify status; skips expensive product queries.
     if request.GET.get('apify_status') == '1':
         from .apify_batch_intake import upload_status
@@ -477,12 +480,8 @@ def dashboard(request):
         from .upload_history import resolve_upload_filter
         upload_options, selected_uploads = resolve_upload_filter(request, supplier)
     if valid and request.GET.get('mode') == 'best':
-        from .permanent_buying_visible import visible_permanent_buying_rows
-        if request.buying_upload_sources is not None:
-            from .upload_buying_visible import visible_upload_rows
-            rows = visible_upload_rows(request, preferences, form.cleaned_data)
-        else:
-            rows = visible_permanent_buying_rows(request, preferences, form.cleaned_data)
+        from .unified_buying import unified_buying_rows
+        rows = unified_buying_rows(request, preferences, form.cleaned_data)
     else:
         rows = filtered_rows(request, preferences, form.cleaned_data, paginate=request.GET.get('download') != 'csv') if valid else []
     rows_finished = perf_counter()
@@ -525,7 +524,8 @@ def dashboard(request):
             writer.writerow([safe_csv(x) for x in [offer.article, offer.brand, offer.name, offer.supplier.name,
                 exported_number(row.get('display_cost', offer.cost)), exported_number(row['kaspi_price']) if request.GET.get('mode') != 'no_sellers' else None, exported_number(row['difference']),
                 exported_number(row['markup']), exported_number(row['profit']), row['signal'], offer.sales_30,
-                offer.recent_reviews, offer.checked_on, offer.evidence_date, offer.kaspi_url,
+                offer.recent_reviews, offer.checked_on, offer.evidence_date,
+                (row.get('candidate') or {}).get('url', offer.kaspi_url) if request.GET.get('mode') == 'best' else offer.kaspi_url,
                 exported_number(row['commission_rate']), exported_number(row['commission_amount']),
                 exported_number(row['kaspi_after_commission']), exported_number(row['expenses']), row.get('best_status', 'Сохранённая цена Kaspi — проверка требуется' if request.GET.get('mode') == 'kaspi_prices' else 'Устаревшая цена Kaspi' if request.GET.get('mode') == 'stale_prices' else 'Общий каталог'), row.get('display_supplier_date', offer.supplier_checked_on), row.get('processed_at'), row.get('display_kaspi_date', offer.kaspi_price_checked_on)]])
         return response
@@ -557,7 +557,7 @@ def dashboard(request):
                   page_numbers=page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1), basic_filters=[form[name] for name in (('brand', 'category', 'kaspi_seller_count') if request.GET.get('mode') == 'best' else ('brand', 'category', 'vehicle_country', 'vehicle_make', 'vehicle_model', 'vehicle_generation', 'vehicle_year', 'kaspi_seller_count'))],
                   advanced_filters=[form[name] for name in (('fitment', 'availability', 'demand', 'max_cost', 'favorites') if request.GET.get('mode') == 'kaspi_prices' else ('sort', 'fitment', 'availability', 'demand', 'max_cost', 'min_profit', 'min_markup', 'verified', 'favorites') if request.GET.get('mode') != 'best' else ('availability', 'max_cost', 'min_profit', 'min_markup', 'favorites'))],
                   kaspi_saved_total=Offer.objects.filter(kaspi_price__gt=0, **({'supplier': supplier} if supplier else {})).count() if request.GET.get('mode') != 'best' else None,
-                  mode=request.GET.get('mode', 'roi'), best_scope=request.GET.get('best_scope') or preserved_best_scope(supplier), favorites=bool(form.cleaned_data.get('favorites')) if valid else False), status=200 if valid else 400)
+                  mode=request.GET.get('mode', 'roi'), unified_buying=getattr(request, 'unified_buying', {}), best_scope=request.GET.get('best_scope') or preserved_best_scope(supplier), favorites=bool(form.cleaned_data.get('favorites')) if valid else False), status=200 if valid else 400)
     finished = perf_counter()
     durations = [(form_finished-started)*1000, (rows_finished-form_finished)*1000, (finished-rows_finished)*1000]
     response['Server-Timing'] = ', '.join(f'{name};dur={duration:.1f}' for name, duration in zip(('filters', 'catalogue', 'render'), durations))

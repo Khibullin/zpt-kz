@@ -85,8 +85,11 @@ def price_audits_for_display(offer_ids, source='', sources=None):
     return audits, previous_audit
 
 
-def visible_permanent_buying_rows(request, preferences, filters):
+def visible_permanent_buying_rows(request, preferences, filters, *, unified=False,
+                                  index_only=False, offer_ids=None):
     rows = PermanentBuyingItem.objects.select_related('offer', 'offer__supplier')
+    if offer_ids is not None:
+        rows = rows.filter(offer_id__in=offer_ids)
     # Published second batch is a view of the SAME buying register, not a
     # separate catalogue or a new permanent insertion.
     next_fifty = request.GET.get('batch') == 'next50'
@@ -155,11 +158,11 @@ def visible_permanent_buying_rows(request, preferences, filters):
                 Q(title__icontains=token) |
                 Q(offer__applicability__icontains=token)
             )
-    if filters.get('max_cost') is not None:
+    if not unified and filters.get('max_cost') is not None:
         rows = rows.filter(cost_snapshot__lte=filters['max_cost'])
-    if filters.get('min_profit') is not None:
+    if not unified and filters.get('min_profit') is not None:
         rows = rows.filter(profit_snapshot__gte=filters['min_profit'])
-    if filters.get('min_markup') is not None:
+    if not unified and filters.get('min_markup') is not None:
         rows = rows.filter(roi_snapshot__gte=filters['min_markup'])
     if filters.get('favorites'):
         rows = rows.filter(offer_id__in=Favorite.objects.filter(
@@ -192,6 +195,7 @@ def visible_permanent_buying_rows(request, preferences, filters):
         _latest_profit=Subquery(latest.values('profit')[:1]),
         _latest_roi=Subquery(latest.values('roi')[:1]),
         _latest_cost=Subquery(latest.values('cost_snapshot')[:1]),
+        _latest_price=Subquery(latest.values('min_price')[:1]),
     )
     # All visible values for audited rows are taken from this audit, including
     # purchase cost, net profit and ROI. Filtering uses those SAME values.
@@ -199,15 +203,26 @@ def visible_permanent_buying_rows(request, preferences, filters):
     # to show snapshots that have never had a recheck.
     audited = Q(_latest_roi__isnull=False)
     legacy = Q(_latest_roi__isnull=True) if request.GET.get('rechecked') == '0' and not source else Q(pk__in=[])
-    rows = rows.filter(
+    if not unified:
+        rows = rows.filter(
         (audited & Q(_latest_roi__gte=MIN_PROFITABLE_ROI) &
          Q(_latest_cost__gte=MIN_PROFITABLE_COST))
         |
         (legacy & Q(roi_snapshot__gte=MIN_PROFITABLE_ROI) &
          Q(cost_snapshot__gte=MIN_PROFITABLE_COST))
-    )
-    from .buying_history_display import buying_history, product_key
-    purchase_history, own_stock, order_choices = buying_history(request.user)
+        )
+    else:
+        rows = rows.annotate(_display_profit=Coalesce('_latest_profit', 'profit_snapshot'),
+                             _display_roi=Coalesce('_latest_roi', 'roi_snapshot'),
+                             _display_cost=Coalesce('_latest_cost', 'cost_snapshot'))
+        if filters.get('max_cost') is not None:
+            rows = rows.filter(_display_cost__lte=filters['max_cost'])
+        if filters.get('min_profit') is not None:
+            rows = rows.filter(_display_profit__gte=filters['min_profit'])
+        if filters.get('min_markup') is not None:
+            rows = rows.filter(_display_roi__gte=filters['min_markup'])
+    from .buying_history_display import request_buying_history, product_key
+    purchase_history, own_stock, order_choices = request_buying_history(request)
     request.buying_order_choices = order_choices
     selected_order = next((x['value'] for x in order_choices if x['value'] == request.GET.get('purchased')), None)
     purchased_filter = request.GET.get('purchased')
@@ -234,6 +249,10 @@ def visible_permanent_buying_rows(request, preferences, filters):
     roi_order = Coalesce('_latest_roi', 'roi_snapshot').desc()
     profit_order = Coalesce('_latest_profit', 'profit_snapshot').desc()
     rows = rows.order_by(profit_order, roi_order, 'pk') if request.GET.get('sort') == 'profit' else rows.order_by(roi_order, profit_order, 'pk')
+    if index_only:
+        return list(rows.values('offer_id', 'offer__brand', 'offer__article', 'offer__stock',
+            'cost_snapshot', 'profit_snapshot', 'roi_snapshot', 'kaspi_price_snapshot',
+            '_latest_cost', '_latest_profit', '_latest_roi', '_latest_price'))
     paginator = Paginator(rows, max(rows.count(), 1) if request.GET.get('download') in ('csv', 'apify') else 200 if eighth_two_hundred else 153 if final_remaining else 100 if (next_hundred or fourth_hundred or fifth_hundred or sixth_hundred or seventh_hundred) else 50 if next_fifty else 40)
     page = paginator.get_page(request.GET.get('page'))
     items = list(page.object_list)

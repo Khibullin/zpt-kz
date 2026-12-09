@@ -91,7 +91,7 @@ class UploadHistoryTests(TestCase):
         low = self.import_event()
         high = self.import_event(price=35000, source='other.json')
         url = reverse('procurement:dashboard')
-        response = self.client.get(url, {'mode': 'best', 'supplier': self.supplier.pk, 'upload': low.pk})
+        response = self.client.get(url, {'mode': 'best', 'calculation':'all', 'supplier': self.supplier.pk, 'upload': low.pk})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['total'], 1)
         row = response.context['page'][0]
@@ -106,7 +106,7 @@ class UploadHistoryTests(TestCase):
         comparison = self.client.get(reverse('procurement:comparison', args=[self.offer.pk]),
             {'apify_source': self.payload['source']})
         self.assertEqual(comparison.context['kaspi_price'], Decimal(19260))
-        response = self.client.get(url, {'mode': 'best', 'supplier': self.supplier.pk, 'upload': high.pk})
+        response = self.client.get(url, {'mode': 'best', 'calculation':'all', 'supplier': self.supplier.pk, 'upload': high.pk})
         self.assertEqual(response.context['total'], 1)
         self.assertEqual(response.context['page'][0]['kaspi_price'], Decimal(35000))
         self.assertContains(response, 'Загружено')
@@ -136,7 +136,7 @@ class UploadHistoryTests(TestCase):
     def test_invalid_or_other_supplier_upload_stays_empty(self):
         self.import_event(price=35000)
         response = self.client.get(reverse('procurement:dashboard'), {
-            'mode': 'best', 'supplier': self.supplier.pk, 'upload': '999999'})
+            'mode': 'best', 'calculation':'all', 'supplier': self.supplier.pk, 'upload': '999999'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['total'], 0)
         self.assertEqual(response.context['upload_summary']['total'], 0)
@@ -165,13 +165,13 @@ class UploadHistoryTests(TestCase):
             Offer.objects.get_or_create(supplier=self.supplier, brand=line['brand'], article=line['article'],
                 defaults={'name': 'Рычаг подвески', 'cost': line['cost'], 'stock': str(line['stock'])})
         event = import_manual_buying_upload(payload, self.user)
-        response = self.client.get(reverse('procurement:dashboard'), {'mode': 'best', 'upload': event.pk})
+        response = self.client.get(reverse('procurement:dashboard'), {'mode': 'best', 'calculation':'all', 'upload': event.pk})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['total'], 10)
         self.assertEqual(response.context['upload_summary']['excluded'], 10)
         self.assertNotContains(response, 'Состав загрузки и причины исключения')
         self.assertNotContains(response, 'name="offer_ids"')
-        self.assertContains(response, '>Просмотр</button>', count=10)
+        self.assertNotContains(response, '>Просмотр</button>')
         self.assertContains(response, '>Подробнее</a>', count=10)
         self.assertNotContains(response, 'Было:')
         rows = list(response.context['page'])
@@ -195,7 +195,7 @@ class UploadHistoryTests(TestCase):
         self.assertNotContains(quick, '>В список закупки</button>')
         self.assertNotContains(quick, '>Подтвердить совпадение</button>')
         searched = self.client.get(reverse('procurement:dashboard'),
-            {'mode': 'best', 'upload': event.pk, 'q': 'CTR CQ0300L'})
+            {'mode': 'best', 'calculation':'all', 'upload': event.pk, 'q': 'CTR CQ0300L'})
         self.assertEqual(searched.context['total'], 1)
         self.assertEqual(searched.context['page'][0]['offer'].pk, self.offer.pk)
         self.assertFalse(PermanentBuyingItem.objects.exists())
@@ -245,7 +245,7 @@ class UploadHistoryTests(TestCase):
         target = response.context['list_url']
         from urllib.parse import parse_qs, urlsplit
         self.assertEqual(parse_qs(urlsplit(target).query)['upload'], [str(event.pk)])
-        self.assertEqual(self.client.get(target).context['total'], 1)
+        self.assertEqual(self.client.get(target + '&calculation=all').context['total'], 1)
         # The original filter/search state remains on a valid return to this batch.
         target += '&q=CTR'
         response = self.client.get(url, {'apify_source': self.payload['source'], 'next': target})

@@ -48,7 +48,7 @@ class PermanentBuyingPageTests(TestCase):
         # These legacy fixture tests explicitly exercise the preserved archive;
         # the user-facing default is the Apify-rechecked shortlist.
         return self.client.get(reverse('procurement:dashboard'),
-                               {'mode': 'best', 'rechecked': '0', **query})
+                               {'mode': 'best', 'rechecked': '0', 'calculation':'all', **query})
 
     def test_one_buying_row_per_supplier_sku(self):
         KaspiBuyingCandidate.objects.create(
@@ -60,8 +60,7 @@ class PermanentBuyingPageTests(TestCase):
         self.assertEqual(response.context['total'], 1)
         self.assertEqual(response.context['total'], 1)
         self.assertContains(response, 'BR TEST-1 радиатор')
-        self.assertContains(response, 'Цена Kaspi не подтверждена')
-        self.assertContains(response, 'Требует проверки до заказа')
+        self.assertFalse(response.context['page'][0]['purchase_ready'])
 
     def test_old_below_50_remains_visible_without_purchase_permission(self):
         old_offer = Offer.objects.create(
@@ -75,7 +74,7 @@ class PermanentBuyingPageTests(TestCase):
             identity_status='historical')
         response = self.dashboard()
         self.assertEqual(response.context['total'], 2)
-        self.assertContains(response, 'Доходность ниже 50%')
+        self.assertLess(response.context['page'][1]['markup'], 50)
         self.assertContains(response, 'Исторический товар')
         self.assertEqual(response.context['page'].object_list[0]['offer'].pk,
                          self.offer.pk)
