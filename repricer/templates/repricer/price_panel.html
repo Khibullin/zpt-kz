@@ -22,7 +22,7 @@
   {% elif kaspi_price_panel.unsupported_source %}<p>Загрузите ACTIVE в формате XLSX для формирования файла.</p>{% endif %}
   <form id="kaspi-export-form" method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
     <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
-    <div class="results-toolbar"><strong>Найдено {{ kaspi_price_panel.plan|length }}</strong><div class="actions"><button class="button primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
+    <div class="results-toolbar"><strong>Найдено <span data-review-count>{{ kaspi_price_panel.plan|length }}</span></strong><div class="actions"><button class="button primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
     {% if kaspi_price_panel.has_source %}<button class="button" name="action" value="download_source" type="submit">Скачать исходный ACTIVE</button>{% endif %}
     <a class="button" href="{% url 'repricer:dashboard' %}">Обновить результаты</a></div></div>
   </form>

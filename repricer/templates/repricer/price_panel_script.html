@@ -17,6 +17,8 @@
     document.querySelectorAll('a[data-review-detail]').forEach(link => {
       const url = new URL(link.href); url.searchParams.set('review', activeFilter); link.href = url.href;
     });
+    const count = document.querySelector('[data-review-count]');
+    if (count) count.textContent = String(visible);
     const empty = document.getElementById('pc-empty-filter');
     if (empty) empty.hidden = visible > 0;
   }
