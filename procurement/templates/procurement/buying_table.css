@@ -1,0 +1,21 @@
+/* Buying list: dense rows. Full evidence remains behind the per-item disclosure. */
+.compact-dashboard:has(.buying-compact-product) tbody td {padding:5px 9px;vertical-align:middle}
+.compact-dashboard:has(.buying-compact-product) tbody td.product{width:33%;min-width:300px}
+.buying-compact-product{display:flex;align-items:center;gap:8px;min-height:56px}
+.buying-thumb{width:56px;height:56px;flex:0 0 56px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#fff}
+.buying-no-photo{display:flex;align-items:center;justify-content:center;font-size:10px;color:#65768a;text-align:center}
+.buying-compact-desc{min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.2}
+.buying-title{font-size:13px;font-weight:700;line-height:1.25}
+.buying-code{font-size:12px;color:#64748b}
+.buying-more{font-size:12px;line-height:1.2;align-self:flex-start;margin:0;padding:0}
+.buying-card-title{font-size:11px;color:#64748b;max-width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.buying-inline-links{display:flex;align-items:center;gap:12px;font-size:11px;margin-top:2px}
+.buying-recheck-tag{color:#0b7667;font-weight:600}
+.buying-row-details{margin:3px 0 0 66px;max-width:620px}
+.buying-row-details>summary{font-size:11px;padding:1px 0;color:#52687f}
+.buying-evidence-text{padding:8px 12px;margin-top:4px;background:#f6f9fc;border:1px solid #dfe7ef;border-radius:6px;font-size:12px}
+.buying-evidence-text p{margin:5px 0;line-height:1.4}
+.compact-dashboard:has(.buying-compact-product) .row-actions .quick-view{padding:6px 10px}
+.compact-dashboard:has(.buying-compact-product) .row-actions .preliminary-status{white-space:normal;max-width:130px;font-size:11px}
+.compact-dashboard:has(.buying-compact-product) td.money small{margin-top:3px}
+@media(max-width:650px){.buying-thumb{width:44px;height:44px;flex-basis:44px}.buying-row-details{margin-left:54px}.buying-compact-product{min-height:48px}}

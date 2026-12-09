@@ -38,7 +38,7 @@ class PriceControlCenterTests(TestCase):
     def test_inline_input_and_output_workflow_is_present(self):
         self.client.force_login(self.user)
         response = self.client.get(self.dashboard)
-        self.assertContains(response, "Таблица репрайсинга")
+        self.assertContains(response, 'id="kaspi-price-panel"')
         self.assertContains(response, 'name="kaspi_file"')
         self.assertNotContains(response, 'name="apify_output"')
         self.assertNotContains(response, 'name="cities"')

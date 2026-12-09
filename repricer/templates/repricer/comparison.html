@@ -1,0 +1,9 @@
+{% extends 'procurement/base.html' %}
+{% block title %}Сравнение товара — Репрайсинг — ZPT.KZ{% endblock %}
+{% block workspace_back %}<a class="button" href="{{ list_url }}">← Назад к списку</a>{% endblock %}
+{% block content %}
+{% include 'procurement/comparison_style.html' %}
+<style>.eep-shell [hidden]{display:none!important}.eep-shell .repricer-editor{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.eep-shell .repricer-editor label{display:grid;gap:4px;font-size:12px}.eep-shell .repricer-editor input{width:140px;padding:5px;min-height:30px}.eep-shell .eep-tools select{padding:5px;min-height:30px;max-width:100%}.eep-shell .repricer-decision{margin-top:10px}.eep-shell .repricer-decision .actions{margin-top:10px}.eep-shell .repricer-decision button{font-size:12px;padding:5px 8px;min-height:30px}</style>
+{% include 'repricer/comparison_panel.html' %}
+{% include 'repricer/price_panel_script.html' %}
+{% endblock %}

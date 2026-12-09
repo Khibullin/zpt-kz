@@ -113,7 +113,7 @@ class MonitoringPolicyFlowTests(TestCase):
         self.ready()
         from procurement.models import Activity
         Activity.objects.filter(action='repricer_price_floor').delete()
-        page=self.client.get(reverse('repricer:dashboard'))
+        page=self.client.get(reverse('repricer:comparison', args=[self.active.pk]))
         self.assertContains(page,'Укажите минимальную допустимую цену')
         response=self.client.post(reverse('repricer:prepare_prices'),dict(action='save_floors',
             plan_token=page.context['kaspi_price_panel']['plan_token'],**{'floor_'+str(self.active.pk):'1500'}))
@@ -162,5 +162,5 @@ class MonitoringPolicyFlowTests(TestCase):
         KaspiActiveCompetitorOffer.objects.filter(active_row=self.active).update(checked_at=old)
         data,mapping=remaining_input_and_mapping([self.active],['Almaty'],20)
         self.assertTrue(data['startUrls'])
-        self.assertContains(self.client.get(reverse('repricer:dashboard')),'Нет свежей цены конкурента')
+        self.assertContains(self.client.get(reverse('repricer:comparison', args=[self.active.pk])),'Нет свежей цены конкурента')
 

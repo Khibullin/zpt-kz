@@ -162,7 +162,7 @@ class ApifyApiTests(TestCase):
 
     def test_console_and_dashboard_render_honest_coverage(self):
         self.assertContains(self.client.get(reverse('repricer:apify_api')), 'Прогоны Apify')
-        self.assertContains(self.client.get(reverse('repricer:dashboard')), 'мониторинг в Work')
+        self.assertContains(self.client.get(reverse('repricer:dashboard')), 'мониторинг загруженного ACTIVE')
 
 
 class ApifyClientTests(SimpleTestCase):

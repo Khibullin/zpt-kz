@@ -145,6 +145,7 @@ class ManagerReviewTests(TestCase):
         payload['rows'][0]['offers'][0].update({'title': 'Карточка конкурента', 'manufacturer': 'OtherBrand', 'article': 'DIFFERENT', 'pack': '4 шт.'})
         self.observe(payload)
         page = self.page()
+        page = self.client.get(reverse('repricer:comparison', args=[self.active.pk]))
         self.assertContains(page, 'Карточка конкурента')
         self.assertContains(page, 'OtherBrand')
         self.assertEqual(self.item()['own_card']['pack'], '1 шт.')

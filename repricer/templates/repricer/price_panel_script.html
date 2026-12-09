@@ -1,6 +1,6 @@
 <script>
 (function () {
-  let activeFilter = 'all';
+  let activeFilter = (document.getElementById('kaspi-price-panel')?.dataset || {}).activeFilter || 'all';
   function applyFilter() {
     const rows = document.querySelectorAll('[data-review-row]');
     let visible = 0;
@@ -12,21 +12,14 @@
       if (detail) detail.hidden = !show || button.getAttribute('aria-expanded') !== 'true';
       if (show) visible++;
     });
-    document.querySelectorAll('[data-review-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.reviewFilter === activeFilter)));
+    const select = document.querySelector('[data-review-select]');
+    if (select) select.value = activeFilter;
+    document.querySelectorAll('a[data-review-detail]').forEach(link => {
+      const url = new URL(link.href); url.searchParams.set('review', activeFilter); link.href = url.href;
+    });
     const empty = document.getElementById('pc-empty-filter');
     if (empty) empty.hidden = visible > 0;
   }
-  document.addEventListener('click', event => {
-    const filter = event.target.closest('[data-review-filter]');
-    if (filter) { activeFilter = filter.dataset.reviewFilter; applyFilter(); }
-    const button = event.target.closest('[data-open-review]');
-    if (button) {
-      const open = button.getAttribute('aria-expanded') !== 'true';
-      button.setAttribute('aria-expanded', String(open));
-      document.getElementById('comparison-' + button.dataset.openReview).hidden = !open;
-      if (open) preview(document.querySelector('[data-review-form="' + button.dataset.openReview + '"]'));
-    }
-  });
   function preview(form) {
     const select = form.querySelector('[data-offer-select]');
     const card = select && [...form.querySelectorAll('[data-offer-card]')].find(node => node.dataset.offerCard === select.value);
@@ -40,6 +33,11 @@
     if (target) target.textContent = value > 0 ? 'Предварительная цена: ' + value.toLocaleString('ru-RU') + ' ₸' : '';
   }
   document.addEventListener('change', event => {
+    if (event.target.matches('[data-review-select]')) {
+      activeFilter = event.target.value; applyFilter();
+      const url = new URL(window.location.href); url.searchParams.set('review', activeFilter); window.history.replaceState(null, '', url);
+      return;
+    }
     const select = event.target.closest('[data-offer-select]');
     if (select) select.closest('form').querySelectorAll('[data-offer-card]').forEach(card => { card.hidden = card.dataset.offerCard !== select.value; });
     const form = event.target.closest('[data-review-form]');
@@ -127,5 +125,6 @@
       if (button && button.isConnected) button.disabled = false;
     }
   });
+  applyFilter();
 })();
 </script>

@@ -315,6 +315,7 @@ class ApifyOutputTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertEqual(len(page.context['kaspi_price_panel']['plan']), 2)
         self.assertFalse(page.context['kaspi_price_panel']['eligible'])
+        page = self.client.get(reverse('repricer:comparison', args=[self.active.pk]))
         self.assertContains(page, 'Только предложения нашего продавца AG Parts')
         self.assertContains(page, 'Нет предложений конкурента для сравнения')
 

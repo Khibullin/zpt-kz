@@ -213,7 +213,9 @@ def price_panel(request, batch):
     monitored = bool((report and report.rows) or (batch and KaspiActiveExportRow.objects.filter(batch=batch).exclude(competitor_scan_status='').exists()))
     digest = plan_digest(batch, plan)
     downloaded = request.session.get('repricer_download_result', {})
+    from .comparison import selected_filter
     return {
+        'active_filter': selected_filter(request),
         'plan': plan, 'eligible': eligible, 'skipped': len(plan) - len(eligible),
         'percent': report.discount_percent if report else Decimal('3'),
         'work_checked': len(report.rows) if report else 0,
@@ -235,11 +237,23 @@ def _dashboard_redirect():
     return redirect(reverse('repricer:dashboard') + '#kaspi-output')
 
 
+def _panel_html(request, batch):
+    panel = price_panel(request, batch)
+    if request.POST.get('detail_row'):
+        from .comparison import comparison_context
+        return render_to_string('repricer/comparison_panel.html', comparison_context(
+            request, panel, request.POST['detail_row']), request=request)
+    return render_to_string('repricer/price_panel.html', {'kaspi_price_panel': panel}, request=request)
+
+
 def _panel_result(request, batch, status):
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        html = render_to_string('repricer/price_panel.html', {'kaspi_price_panel': price_panel(request, batch)}, request=request)
-        return JsonResponse({'panel': html, 'status': status})
+        return JsonResponse({'panel': _panel_html(request, batch), 'status': status})
     messages.success(request, status)
+    if request.POST.get('detail_row'):
+        from django.urls import reverse
+        from .comparison import selected_filter
+        return redirect(reverse('repricer:comparison', args=[request.POST['detail_row']]) + '?review=' + selected_filter(request))
     return _dashboard_redirect()
 
 
@@ -364,7 +378,7 @@ def prepare_kaspi_prices(request):
     except (signing.BadSignature, ValueError) as exc:
         error = 'Расчёт устарел. Обновите расчёт в этом блоке.' if isinstance(exc, signing.BadSignature) else str(exc)
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            html = render_to_string('repricer/price_panel.html', {'kaspi_price_panel': price_panel(request, batch)}, request=request)
+            html = _panel_html(request, batch)
             return JsonResponse({'error': error, 'panel': html}, status=400)
         messages.error(request, error)
         return _dashboard_redirect()
