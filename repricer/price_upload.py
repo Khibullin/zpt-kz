@@ -106,6 +106,7 @@ def price_plan(batch, user=None):
         plan.append({
             'id': record.pk, 'sku': record.master_sku, 'title': record.product_name,
             'current': record.price, 'minimum': minimum, 'floor': floor,
+            'competitor_seller': work_best['seller'] if work_best else best.seller_name if not work and best else '',
             'manual_price': manual_price, 'our_pack': our_pack, 'competitor_pack': competitor_pack,
             'confirmed': confirmed, 'calculated': calculated, 'normalized': normalized,
             'new': proposed, 'delta': proposed - record.price if proposed is not None and record.price else None,

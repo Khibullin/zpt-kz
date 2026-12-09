@@ -36,7 +36,7 @@
       <tbody>{% for item in kaspi_price_panel.plan %}<tr{% if not item.reason %} class="pc-lower"{% endif %}>
         <td><label class="pc-product">{% if not item.reason %}<input type="checkbox" name="selected" value="{{ item.id }}" checked aria-label="Изменить цену {{ item.sku }}">{% endif %}<span>{{ item.title }}<small>{{ item.brand }} · {{ item.article }} · SKU {{ item.sku }}</small></span></label></td>
         <td class="pc-money">{{ item.current|default_if_none:"—"|intcomma }}</td>
-        <td class="pc-money">{% if item.minimum %}{{ item.minimum|intcomma }}{% if item.match_status == 'analogue' %}<small>Аналог / другой бренд</small>{% elif item.match_status == 'unconfirmed' %}<small>Совпадение не подтверждено</small>{% endif %}{% else %}—{% endif %}{% if item.minimum and item.our_pack != item.competitor_pack %}<small>За наш комплект: {{ item.normalized|floatformat:2|intcomma }} ₸</small>{% endif %}</td>
+        <td class="pc-money">{% if item.minimum %}{{ item.minimum|intcomma }}{% if item.competitor_seller %}<small>{{ item.competitor_seller }}</small>{% endif %}{% if item.match_status == 'analogue' %}<small>Аналог / другой бренд</small>{% endif %}{% else %}—{% endif %}{% if item.minimum and item.our_pack != item.competitor_pack %}<small>За наш комплект: {{ item.normalized|floatformat:2|intcomma }} ₸</small>{% endif %}</td>
         <td class="pc-money">{{ item.difference|default_if_none:"—"|intcomma }}</td>
         <td><strong>{{ item.new|default_if_none:"—"|intcomma }}</strong>{% if item.manual_price %}<small>Ручная цена</small>{% endif %}
           <details class="pc-row-settings"><summary>Изменить</summary><div class="pc-editor">
