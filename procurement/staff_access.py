@@ -105,7 +105,7 @@ def requirements(request, kwargs):
         groups = {
             'stock': {'items','item_detail','stock','balances_at','search','prepare_openings'},
             'reconciliation': {'updates','comparison','reconciliation','prepare_items','confirm_mapping','delete_original'},
-            'purchases': {'purchases','purchase_register_detail','purchase_action','purchase_listing','restore_order'},
+            'purchases': {'purchases','purchase_register_detail','purchase_action','purchase_listing','restore_order','supplier_statement_file'},
             'receipts': {'receipts','documents','document_action','goods_new','goods_detail','goods_edit','journal','attachment','edit','cancel_document'},
             'transfers': {'transfers','archive_transfer','warehouse_new'},
             'sales': {'selling','sales','finance','sale_link'},
@@ -133,7 +133,7 @@ def requirements(request, kwargs):
             verb = kwargs.get('action')
             if verb in {'delete','remove','restore'}: action = 'delete'
             if verb == 'payment': section = 'money'
-        if name in {'attachment','batch_file'}: action = 'export'
+        if name in {'attachment','batch_file','supplier_statement_file'}: action = 'export'
     extra = []
     if ns == 'inventory':
         from inventory.models import GoodsDocument, StockDocument, ImportBatch, DocumentAttachment, ImportPreview

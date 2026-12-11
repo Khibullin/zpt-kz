@@ -1,0 +1,6 @@
+<p><strong>Покупатель:</strong> {{ receipt.buyer|default:'Не указан' }}<br>
+<strong>{{ receipt.get_source_kind_display }}:</strong> №{{ receipt.source_number|default:receipt.number }} от {{ receipt.date|date:'d.m.Y' }}<br>
+<strong>Фактическая приёмка:</strong> {{ receipt.accepted_on|date:'d.m.Y'|default:'Не указана' }}</p>
+{% for evidence in receipt.statement_lines.all %}{% if evidence.kind == 'invoice' %}
+<p>Накладная <strong>№{{ evidence.reference }} от {{ evidence.date|date:'d.m.Y' }}</strong> · {{ evidence.amount|floatformat:2 }} ₸ — по акту сверки, оригинал не приложен.</p>
+{% endif %}{% endfor %}

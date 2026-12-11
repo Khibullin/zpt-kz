@@ -18,11 +18,12 @@ from .services import post_document
 
 
 class ReceiveForm(forms.Form):
+    source_kind = forms.ChoiceField(label='Документ-основание', choices=[('waybill','Накладная'),('order','Заказ поставщика')], initial='waybill', required=False)
     warehouse = forms.ChoiceField(label='Склад приёмки', choices=[('PP2','PP2 · Rapida'),('PP1','PP1 · Азия Грейт')], initial='PP2')
     date = forms.DateField(label='Дата фактической приёмки', initial=timezone.localdate, widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
-    waybill = forms.CharField(label='Номер накладной', max_length=100, required=False)
-    waybill_date = forms.DateField(label='Дата накладной (отдельно от приёмки)', required=False, widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
-    file = forms.FileField(label='Оригинал накладной PDF / XLSX / фото', required=False)
+    waybill = forms.CharField(label='Номер документа поставщика', max_length=100, required=False)
+    waybill_date = forms.DateField(label='Дата документа поставщика (отдельно от приёмки)', required=False, widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
+    file = forms.FileField(label='Оригинал документа PDF / XLSX / фото', required=False)
     note = forms.CharField(label='Упаковки, расхождения и примечания', required=False, widget=forms.Textarea)
     version = forms.IntegerField(widget=forms.HiddenInput)
     key = forms.UUIDField(widget=forms.HiddenInput)
@@ -58,7 +59,8 @@ def accept_purchase(pk, user, header, lines):
     received = received_quantities(order)
     if not any(line['quantity'] for line in lines):
         raise ValidationError('Укажите фактически принятое количество хотя бы в одной строке.')
-    number=header['waybill'] or order.waybill_number or order.order_number
+    source_kind=header.get('source_kind') or 'waybill'
+    number=header['waybill'] or (order.supplier_order_number if source_kind=='order' else order.waybill_number) or order.order_number
     invoice_date=header.get('waybill_date') or header['date']
     identity=document_identity('receipt',number,invoice_date,order.supplier.name,header['warehouse'])
     bundle=existing_document('receipt',number,invoice_date,order.supplier.name,header['warehouse'])
@@ -66,7 +68,7 @@ def accept_purchase(pk, user, header, lines):
     if bundle and bundle.purchase_order_id != order.pk:
         raise ValidationError('Эта накладная уже сохранена отдельно или по другому заказу. Проверьте её в разделе приходов.')
     if not bundle:
-        bundle=GoodsDocument.objects.create(kind='receipt',number=number,date=invoice_date,accepted_on=header['date'],warehouse=header['warehouse'],counterparty=order.supplier.name,purchase_order=order,identity=identity,note=header.get('note',''),created_by=user)
+        bundle=GoodsDocument.objects.create(kind='receipt',number=number,date=invoice_date,accepted_on=header['date'],warehouse=header['warehouse'],counterparty=order.supplier.name,purchase_order=order,buyer=order.buyer,source_kind=header.get('source_kind') or 'waybill',identity=identity,note=header.get('note',''),created_by=user)
     if header.get('file'):attach(bundle,header['file'],user)
     for index, (source, line) in enumerate(zip(order.items, lines)):
         qty = line['quantity']
@@ -89,12 +91,12 @@ def accept_purchase(pk, user, header, lines):
             digest=hashlib.sha256((source['brand']+'\0'+source['article']).encode()).hexdigest()[:24]
             item=Item.objects.create(code=f'SUP-{order.supplier_id}-{digest}',article=source['article'],brand=source['brand'],name=source['name'][:300],unit=line['unit'])
             SupplierItem.objects.create(supplier=order.supplier,article=source['article'],brand=source['brand'],item=item)
-        doc=StockDocument.objects.create(bundle=bundle,kind='receipt',item=item,warehouse=header['warehouse'],quantity=qty,unit_cost=line['cost'],counterparty=order.supplier.name,external_number=number,date=header['date'],created_by=user,purchase_order=order,purchase_line=index,receipt_key=header['key'],note=f"Закуплено у {order.supplier.name}. {order.order_number}. Накладная: {number}. "+header.get('note',''))
+        doc=StockDocument.objects.create(bundle=bundle,kind='receipt',item=item,warehouse=header['warehouse'],quantity=qty,unit_cost=line['cost'],counterparty=order.supplier.name,external_number=number,date=header['date'],created_by=user,purchase_order=order,purchase_line=index,receipt_key=header['key'],note=f"Закуплено у {order.supplier.name}. {order.order_number}. Документ поставщика: {number}. "+header.get('note',''))
         post_document(doc.pk,user)
     now=received_quantities(order)
     if all(now.get(i,0) >= row['quantity'] for i,row in enumerate(order.items)):
         order.status='received'
-    if header['waybill']:
+    if header['waybill'] and source_kind=='waybill':
         order.waybill_number=header['waybill']
     order.version+=1
     order.save(update_fields=['status','waybill_number','version','updated_at'])

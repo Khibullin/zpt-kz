@@ -14,6 +14,7 @@ from .permissions import accounting_access
 from .models import CashEntry, MoneyAccount, StockDocument, SupplierItem, PurchaseListing, StockEntry
 from .purchase_receiving import received_quantities
 from .services import post_document
+from .supplier_statements import visible_statements
 
 
 def order_summary(order):
@@ -46,8 +47,8 @@ class PlanningForm(forms.ModelForm):
     version=forms.IntegerField(widget=forms.HiddenInput)
     class Meta:
         model=PurchaseOrder
-        fields=['title','expected_date','destination','delivery_stage']
-        widgets={'expected_date':forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})}
+        fields=['title','buyer','supplier_order_date','expected_date','destination','delivery_stage']
+        widgets={key:forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}) for key in ['supplier_order_date','expected_date']}
 
 
 class PaymentForm(forms.Form):
@@ -106,7 +107,7 @@ def purchases(request):
     stage=request.GET.get('stage','')
     payment=request.GET.get('payment','')
     entries=[]
-    orders=PurchaseOrder.objects.filter(archived=deleted).select_related('supplier').order_by('-created_at','-pk')
+    orders=PurchaseOrder.objects.filter(archived=deleted).select_related('supplier').prefetch_related('goods_documents__statement_lines').order_by('-created_at','-pk')
     if not request.user.is_superuser:
         orders=orders.filter(user=request.user)
     if warehouse in ('PP1','PP2'):
@@ -116,7 +117,7 @@ def purchases(request):
     for order in orders:
         if query_text:
             needle=query_text.casefold()
-            text=' '.join([order.title or '',order.order_number,order.supplier.name,
+            text=' '.join([order.title or '',order.order_number,order.supplier.name,order.buyer,
                            order.supplier_order_number or '',order.comment or '']+
                           [str(line.get(key,'')) for line in (order.items or []) for key in ('name','article','brand')])
             if needle not in text.casefold():continue
@@ -127,9 +128,15 @@ def purchases(request):
         if stage=='received' and not(wf['received'] and not wf['remaining']):continue
         if payment=='unpaid' and wf['paid']>0:continue
         if payment=='paid' and wf['payment_state'] not in ('Оплачено','Переплата'):continue
+        documents=list(order.goods_documents.all())
+        accepted_dates=[doc.accepted_on for doc in documents if doc.accepted_on]
+        invoice_lines=[line for doc in documents for line in doc.statement_lines.all() if line.kind=='invoice']
         entries.append({'kind':'order','order':order,'number':order.order_number,
                         'title':order.display_title,'supplier':order.supplier.name,
-                        'date':None if china_unconfirmed else order.created_at.date(),
+                        'buyer':order.buyer,'date':order.supplier_order_date,
+                        'created_date':order.created_at.date(),'accepted_on':max(accepted_dates) if accepted_dates else None,
+                        'source_number':order.supplier_order_number,'source_label':'Заказ поставщика',
+                        'invoice_lines':invoice_lines,'ordered_amount':order.total,'received_amount':wf['receipt_value'] if wf['received'] else None,
                         'sort_date':order.created_at.date(),'positions':wf['positions'],
                         'quantity':wf['ordered'],'received':wf['received'],
                         'awaiting':0 if china_unconfirmed else wf['remaining'],'amount':order.total,
@@ -138,7 +145,7 @@ def purchases(request):
 
     receipts=[] if deleted or (profile(request.user) is not None and not allowed(request.user, 'receipts', 'export' if request.GET.get('export') else 'view')) else list(GoodsDocument.objects.filter(
         kind='receipt',purchase_order__isnull=True,evidence_only=False,
-    ).prefetch_related('lines__item').order_by('-date','-pk'))
+    ).prefetch_related('lines__item','statement_lines').order_by('-date','-pk'))
     supplier_name=Supplier.objects.filter(pk=int(supplier_id)).values_list('name',flat=True).first() if supplier_id.isdigit() else None
     for doc in receipts:
         if warehouse in ('PP1','PP2') and doc.warehouse!=warehouse:continue
@@ -148,7 +155,7 @@ def purchases(request):
         if query_text:
             searchable=' '.join([doc.number or '',doc.counterparty or '',doc.note or '']+
                                 [str(line.item) for line in lines])
-            if query_text.casefold() not in searchable.casefold():continue
+            if query_text.casefold() not in (searchable+' '+doc.buyer+' '+doc.source_number).casefold():continue
         if stage in ('expected','partial') or payment in ('unpaid','paid'):continue
         quantities=defaultdict(int)
         for line in lines:quantities[line.item_id]+=line.quantity
@@ -157,6 +164,10 @@ def purchases(request):
         amount=sum((line.quantity*line.unit_cost for line in lines),Decimal(0)) if priced else None
         entries.append({'kind':'receipt','receipt':doc,'number':doc.number or f'Приход №{doc.pk}',
                         'title':'Закупка по накладной','supplier':doc.counterparty or 'Поставщик не указан',
+                        'buyer':doc.buyer,'created_date':doc.created_at.date(),'accepted_on':doc.accepted_on,
+                        'source_number':doc.source_number or doc.number,'source_label':doc.get_source_kind_display(),
+                        'invoice_lines':[line for line in doc.statement_lines.all() if line.kind=='invoice'],
+                        'ordered_amount':amount if doc.source_kind=='order' else None,'received_amount':amount,
                         'date':doc.date,'sort_date':doc.date,'positions':len(quantities),'quantity':qty,
                         'received':qty,'awaiting':0,'amount':amount,
                         'status':'Принято на склад','payment':'Оплата не связана',
@@ -240,16 +251,19 @@ def purchases(request):
     if request.GET.get('export')=='xlsx':
         from .tools_views import xlsx_response
         return xlsx_response('purchase-register',
-            ['Номер','Тип','Поставщик','Дата','Позиций','Закуплено','Принято','Ожидается','Доступно по артикулам (оценка)','Сумма','Статус'],
+            ['Номер','Тип','Поставщик','Дата основания','Позиций','Закуплено','Принято','Ожидается','Доступно по артикулам (оценка)','Сумма','Статус','Покупатель','Создано в системе','Дата приёмки','Сумма заказа','Стоимость принятого','Накладные по акту'],
             ([e['number'],e['kind'],e['supplier'],e['date'],e['positions'],e['quantity'],
               e['received'],e['awaiting'],e['stock_available'] if e['stock_known'] else None,
-              e['amount'],e['status']] for e in entries))
+              e['amount'],e['status'],e['buyer'],e['created_date'],e['accepted_on'],e['ordered_amount'],e['received_amount'],
+              '; '.join(f'{line.reference} от {line.date:%d.%m.%Y}: {line.amount}' for line in e['invoice_lines'])] for e in entries))
+    statements=visible_statements(request.user).order_by('-as_of','-pk') if not deleted else []
+    if supplier_id.isdigit() and not deleted:statements=statements.filter(supplier_id=int(supplier_id))
     query=request.GET.copy();query.pop('page',None)
     return render(request,'inventory/purchases.html',{**procurement_context(request),
         'page':Paginator(entries,25).get_page(request.GET.get('page')),
         'query':query.urlencode(),'count':count,'total':total,'unpriced_count':total_unpriced,
         'ordered':ordered,'received':accepted,'awaiting':awaiting,
-        'suppliers':Supplier.objects.order_by('name'),'deleted':deleted})
+        'suppliers':Supplier.objects.order_by('name'),'deleted':deleted,'supplier_statements':statements})
 
 
 @never_cache
@@ -289,7 +303,8 @@ def purchase_register_detail(request, pk):
         **procurement_context(request), 'order': order, 'summary': summary,
         'is_china_unconfirmed': china_unconfirmed,
         'china_stock':china_stock,'pp1_batch':pp1_batch,'pp2_batch':pp2_batch,
-        'attachments': order.documents.defer('data'), 'receipts': order.goods_documents.all(),
+        'attachments': order.documents.defer('data'), 'receipts': order.goods_documents.prefetch_related('statement_lines'),
+        'supplier_statements': visible_statements(request.user).filter(supplier=order.supplier,buyer=order.buyer).order_by('-as_of','-pk') if order.buyer else [],
         'can_receive': order.user_id == request.user.pk and not order.archived and summary['remaining'] > 0 and order.status != 'cancelled',
         'own_order': order.user_id == request.user.pk,
     })

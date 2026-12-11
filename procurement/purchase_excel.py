@@ -20,7 +20,7 @@ def export_order(order):
         return cell
     for row, text in [(1, f'Закупочный заказ {order.order_number}'), (3, f'Поставщик: {order.supplier.name}'),
                       (4, f'Номер у поставщика: {order.supplier_order_number or "—"} · Склад: {order.destination} · Доставка: {order.expected_date or "не указана"}'),
-                      (5, f'Статус: {order.get_status_display()}'), (6, f'Дата: {order.created_at:%d.%m.%Y}')]:
+                      (5, f'Статус: {order.get_status_display()} · Покупатель: {order.buyer or "не указан"}'), (6, f'Создано в системе: {order.created_at:%d.%m.%Y} · Дата заказа поставщика: {order.supplier_order_date or "не указана"}')]:
         sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=7)
         literal(row, 1, text)
     sheet['A1'].font = Font(name='Calibri', size=18, bold=True, color='FFFFFF')

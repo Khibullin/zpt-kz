@@ -227,6 +227,9 @@ class GoodsDocument(models.Model):
     """One external document, many immutable stock movements/acceptance events."""
     kind = models.CharField('Операция', max_length=15, choices=StockDocument.Kind.choices)
     number = models.CharField('Номер накладной / документа', max_length=120, blank=True)
+    source_kind = models.CharField('Документ-основание', max_length=15, default='waybill', choices=[('waybill', 'Накладная'), ('order', 'Заказ поставщика'), ('other', 'Другой документ')])
+    source_number = models.CharField('Номер документа поставщика', max_length=120, blank=True)
+    buyer = models.CharField('Покупатель', max_length=250, blank=True)
     date = models.DateField('Дата документа')
     accepted_on = models.DateField('Дата фактической приёмки / отправки', null=True, blank=True)
     warehouse = models.CharField('Склад', max_length=32)
@@ -243,6 +246,46 @@ class GoodsDocument(models.Model):
 
     def __str__(self):
         return f'{self.get_kind_display()} · {self.number or "№" + str(self.pk)} · {self.counterparty}'
+
+
+class SupplierStatement(models.Model):
+    """Supplier-confirmed settlements, independent of cash accounts and stock."""
+    supplier = models.ForeignKey('procurement.Supplier', on_delete=models.PROTECT)
+    buyer = models.CharField('Покупатель', max_length=250)
+    number = models.CharField('Номер акта', max_length=120)
+    period_start = models.DateField()
+    as_of = models.DateField()
+    opening_advance = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    closing_advance = models.DecimalField(max_digits=16, decimal_places=2)
+    filename = models.CharField(max_length=255)
+    digest = models.CharField(max_length=64, unique=True)
+    data = models.BinaryField(editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['supplier', 'buyer', 'number', 'as_of'], name='inventory_supplier_statement_identity')]
+
+    @property
+    def calculated_advance(self):
+        return self.opening_advance + sum((line.amount if line.kind == 'payment' else -line.amount for line in self.lines.all()), 0)
+
+
+class SupplierStatementLine(models.Model):
+    statement = models.ForeignKey(SupplierStatement, related_name='lines', on_delete=models.PROTECT)
+    kind = models.CharField(max_length=10, choices=[('payment', 'Оплата / аванс'), ('invoice', 'Накладная по акту')])
+    date = models.DateField()
+    reference = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    purchase_order = models.ForeignKey('procurement.PurchaseOrder', null=True, blank=True, on_delete=models.PROTECT)
+    goods_document = models.ForeignKey(GoodsDocument, related_name='statement_lines', null=True, blank=True, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ['date', 'pk']
+        constraints = [
+            models.UniqueConstraint(fields=['statement', 'kind', 'reference'], name='inventory_statement_line_identity'),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name='inventory_statement_line_positive'),
+        ]
 
 
 class DocumentAttachment(models.Model):

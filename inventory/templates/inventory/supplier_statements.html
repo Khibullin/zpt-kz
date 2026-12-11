@@ -1,0 +1,13 @@
+{% for statement in supplier_statements %}
+<section class="panel" style="margin:16px 0">
+ <h2>Расчёты по акту №{{ statement.number }} от {{ statement.as_of|date:'d.m.Y' }}</h2>
+ <p>{{ statement.supplier.name }} · Покупатель: <strong>{{ statement.buyer }}</strong></p>
+ <div class="tablewrap"><table>
+  <thead><tr><th>Дата</th><th>Документ</th><th>Оплата / аванс, ₸</th><th>Поставка по акту, ₸</th></tr></thead>
+  <tbody>{% for line in statement.lines.all %}<tr><td>{{ line.date|date:'d.m.Y' }}</td><td>{{ line.get_kind_display }} №{{ line.reference }}</td><td>{% if line.kind == 'payment' %}{{ line.amount|floatformat:2 }}{% else %}—{% endif %}</td><td>{% if line.kind == 'invoice' %}{{ line.amount|floatformat:2 }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+ </table></div>
+ <p><strong>Остаток аванса у поставщика: {{ statement.closing_advance|floatformat:2 }} ₸</strong> на {{ statement.as_of|date:'d.m.Y' }}.</p>
+ <p><a href="{% url 'inventory:supplier_statement_file' statement.pk %}">Скачать оригинал акта сверки</a></p>
+ <p class="muted">Оплата подтверждена актом, счёт списания не указан. Аванс относится к покупателю и поставщику целиком. Накладные указаны по акту; их оригиналы пока не приложены. Суммы и складские остатки закупок не изменены.</p>
+</section>
+{% endfor %}

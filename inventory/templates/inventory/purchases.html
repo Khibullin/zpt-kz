@@ -86,13 +86,13 @@
     <tbody>
     {% for entry in page %}
     <tr>
-     <td><span class="purchase-title">{{ entry.number }}</span><span class="purchase-secondary">{% if entry.kind == 'receipt' %}По накладной{% else %}Закупочный заказ{% endif %}</span></td>
-     <td><strong>{{ entry.supplier }}</strong></td>
-     <td style="white-space:nowrap">{% if entry.date %}{{ entry.date|date:'d.m.Y' }}{% else %}<span class="purchase-secondary">Не указана</span>{% endif %}</td>
+     <td><span class="purchase-title">{{ entry.number }}</span><span class="purchase-secondary">{% if entry.kind == 'receipt' %}Приход · {{ entry.source_label }}{% else %}Закупочный заказ{% endif %}</span>{% if entry.source_number %}<span class="purchase-secondary">{{ entry.source_label }} №{{ entry.source_number }}</span>{% endif %}{% for invoice in entry.invoice_lines %}<span class="purchase-secondary">Накладная №{{ invoice.reference }} по акту</span>{% endfor %}</td>
+     <td><strong>{{ entry.supplier }}</strong><span class="purchase-secondary">Покупатель: {{ entry.buyer|default:'Не указан' }}</span></td>
+     <td style="white-space:nowrap">{% if entry.date %}{{ entry.source_label }}<br>{{ entry.date|date:'d.m.Y' }}{% else %}<span class="purchase-secondary">Дата основания не указана</span>{% endif %}{% if entry.accepted_on %}<span class="purchase-secondary">Приёмка {{ entry.accepted_on|date:'d.m.Y' }}</span>{% endif %}{% for invoice in entry.invoice_lines %}<span class="purchase-secondary">Накладная {{ invoice.date|date:'d.m.Y' }}</span>{% endfor %}</td>
      <td>{{ entry.positions }}</td>
      <td><strong>{{ entry.quantity }}</strong></td><td>{% if entry.stock_label %}Не связано{% else %}{{ entry.received }}{% endif %}</td><td>{% if entry.stock_label %}Не установлено{% else %}{{ entry.awaiting }}{% endif %}</td>
      <td class="purchase-stock">{% if entry.stock_known %}<strong>{{ entry.stock_available }} из {{ entry.stock_denominator }}</strong><div class="purchase-track" role="img" aria-label="Складские остатки по артикулам {{ entry.stock_percent }} процентов"><div style="width:{{ entry.stock_percent }}%"></div></div>{% if entry.stock_label %}<span class="purchase-secondary">PP1: {{ entry.stock_pp1 }} · {{ entry.pp1_date|date:'d.m.Y' }}</span><span class="purchase-secondary">PP2: {{ entry.stock_pp2 }} · {{ entry.pp2_date|date:'d.m.Y' }}</span><span class="purchase-secondary">{{ entry.matched_articles }} из 67 артикулов сопоставлено</span>{% else %}<span class="purchase-secondary">Оценка по артикулам · {{ entry.stock_percent }}%</span>{% endif %}{% else %}<span class="purchase-secondary">Нет данных об остатке</span>{% endif %}</td>
-     <td style="white-space:nowrap">{% if entry.amount != None %}<strong>{{ entry.amount|floatformat:0 }} ₸</strong>{% else %}Не установлена{% endif %}</td>
+     <td style="white-space:nowrap">{% if entry.ordered_amount != None %}<span class="purchase-secondary">Заказ {{ entry.ordered_amount|floatformat:2 }} ₸</span>{% endif %}{% if entry.received_amount != None %}<strong>Принято {{ entry.received_amount|floatformat:2 }} ₸</strong>{% endif %}{% if entry.received_amount == None and entry.ordered_amount == None %}Не установлена{% endif %}{% for invoice in entry.invoice_lines %}<span class="purchase-secondary">По акту {{ invoice.amount|floatformat:2 }} ₸</span>{% endfor %}</td>
      <td><span class="purchase-status {% if entry.awaiting %}waiting{% endif %}">{{ entry.status }}</span></td>
      <td>{% if entry.kind == 'receipt' %}<a class="purchase-open" href="{% url 'inventory:goods_detail' entry.receipt.pk %}">Открыть ›</a>{% else %}<a class="purchase-open" href="{% url 'inventory:purchase_register_detail' entry.order.pk %}">Открыть ›</a>{% endif %}</td>
     </tr>
@@ -102,11 +102,12 @@
    </table>
   </div>
   <div class="purchase-foot">
-   <p>Показано закупок: {{ count }}. Общая подтверждённая сумма: {{ total|floatformat:0 }} ₸{% if unpriced_count %} (для {{ unpriced_count }} записей сумма не установлена){% endif %}.</p>
+   <p>Показано закупок: {{ count }}. Сумма заказов и отдельных приходов: {{ total|floatformat:2 }} ₸{% if unpriced_count %} (для {{ unpriced_count }} записей сумма не установлена){% endif %}. Расчёты по акту показаны отдельно.</p>
    <p>Остатки показаны по совпавшим артикулам: для Китая — последние загруженные файлы PP1 и PP2 с разными датами, для остальных — проведённые складские движения. Это не точный остаток закупочной партии. Неопознанные артикулы не считаются нулевым остатком. Новых приходов не создаётся.</p>
   </div>
  </section>
  {% include 'inventory/pagination.html' %}
+ {% include 'inventory/supplier_statements.html' %}
  <p class="purchase-notice">Закупочные заказы и фактические накладные отображаются вместе, но сохраняют исходные документы и отдельные идентификаторы.</p>
 </div>
 {% endblock %}

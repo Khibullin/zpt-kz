@@ -3,6 +3,7 @@ from django.views.generic import RedirectView
 from . import comparison_views
 from . import update_views
 from . import purchasing
+from . import supplier_statements
 from . import views, document_views, matching_views, tools_views
 from . import workspace_views as workspace
 app_name = 'inventory'
@@ -30,6 +31,7 @@ urlpatterns = [
     path('batches/<int:pk>/file/', workspace.batch_file, name='batch_file'),
     path('sales/<int:pk>/link/', workspace.sale_link, name='sale_link'),
     path('purchases/',purchasing.purchases,name='purchases'),
+    path('purchases/statements/<int:pk>/file/',supplier_statements.statement_file,name='supplier_statement_file'),
     path('purchases/<int:pk>/',purchasing.purchase_register_detail,name='purchase_register_detail'),
     path('purchases/<int:pk>/action/<str:action>/',purchasing.purchase_action,name='purchase_action'),
     path('purchases/<int:pk>/listing/<int:line>/',purchasing.listing,name='purchase_listing'),

@@ -343,6 +343,8 @@ class PurchaseOrder(models.Model):
     delivery_stage = models.CharField('Этап поставки', max_length=12, choices=[('draft','Черновик'),('sent','Отправлен поставщику'),('waiting','Ожидается'),('shipped','В пути'),('cancelled','Отменён')], default='draft')
     archived = models.BooleanField(default=False)
     supplier_order_number = models.CharField(max_length=100, blank=True)
+    supplier_order_date = models.DateField('Дата заказа поставщика', null=True, blank=True)
+    buyer = models.CharField('Покупатель', max_length=250, blank=True)
     invoice_number = models.CharField(max_length=100, blank=True)
     waybill_number = models.CharField(max_length=100, blank=True)
     comment = models.TextField(blank=True)

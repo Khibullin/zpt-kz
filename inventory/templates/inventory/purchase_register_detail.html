@@ -11,6 +11,7 @@
 <p><a class="button" href="{% url 'inventory:purchases' %}">← Закупки и поступления</a></p>
 <h1>{{ order.display_title }}</h1><div class="actions">{% if can_receive and office_can_add_receipts %}<a class="button" href="{% url 'procurement:purchase_receive' order.pk %}">Принять на склад</a>{% endif %}{% if own_order %}<a class="button secondary" href="{% url 'procurement:purchase_detail' order.pk %}">Реквизиты и документы заказа</a>{% endif %}</div>
 <p class="muted">{{ order.supplier.name }} · {{ order.order_number }}</p>
+<p>Покупатель: <strong>{{ order.buyer|default:'Не указан' }}</strong> · Создано в системе: {{ order.created_at|date:'d.m.Y' }}{% if order.supplier_order_date %} · Заказ поставщика: {{ order.supplier_order_date|date:'d.m.Y' }}{% endif %}</p>
 {% if is_china_unconfirmed %}
 <div class="china-note"><strong>Исторический закупочный список.</strong> Дата закупки, точный поставщик, факт оплаты и поступления на склад в исходном файле не указаны. По последним файлам PP1 и PP2 остатки по артикулам есть, но приёмка именно этой закупки документально с ней не связана. Новых складских операций не создавалось. Дата создания записи в системе не является датой закупки.</div>
 {% endif %}
@@ -18,7 +19,8 @@
 <div>Ассортимент<strong>{{ summary.positions }} наимен.</strong></div>
 <div>Закуплено<strong>{{ summary.ordered }} ед.</strong></div>
 {% if china_stock %}<div>PP1 · остаток по артикулам<strong>{{ china_stock.pp1 }} ед.</strong><small>Снимок {{ pp1_batch.as_of|date:'d.m.Y' }}</small></div><div>PP2 · остаток по артикулам<strong>{{ china_stock.pp2 }} ед.</strong><small>Снимок {{ pp2_batch.as_of|date:'d.m.Y' }}</small></div>{% else %}<div>Принято на склад<strong>{{ summary.received }} ед.</strong></div><div>Осталось принять<strong>{{ summary.remaining }} ед.</strong></div><div>Поставка<strong>{{ summary.delivery_state }}</strong></div>{% endif %}
-<div>Стоимость закупки<strong>{{ order.total|floatformat:2 }} ₸</strong></div>
+<div>Сумма заказа<strong>{{ order.total|floatformat:2 }} ₸</strong></div>
+{% if not is_china_unconfirmed %}<div>Стоимость принятого<strong>{{ summary.receipt_value|floatformat:2 }} ₸</strong></div>{% endif %}
 </div>
 {% if china_stock %}<p class="muted">Всего по совпавшим артикулам: <strong>{{ china_stock.pp1|add:china_stock.pp2 }} ед.</strong> · сопоставлено {{ china_stock.matched }} из {{ summary.positions }} артикулов. Это складские снимки, а не остаток точно установленной закупочной партии. Несопоставленные артикулы: {{ china_stock.unmatched|join:", " }}.</p>{% endif %}
 <section class="panel">
@@ -33,8 +35,9 @@
 <section class="panel">
 <h2>Документы и поступления</h2>
 {% for file in attachments %}<p>{% if own_order %}<a href="{% url 'procurement:purchase_document' order.pk file.pk %}">{{ file.name }}</a>{% else %}{{ file.name }}{% endif %} · {{ file.get_kind_display }}</p>{% empty %}<p class="muted">Оригинал файла хранится в переписке; документ ещё не прикреплён к записи закупки.</p>{% endfor %}
-{% if office_can_view_receipts %}{% for receipt in receipts %}<p><a href="{% url 'inventory:goods_detail' receipt.pk %}">Накладная {{ receipt.number }}</a> · {{ receipt.date }}</p>{% endfor %}{% endif %}
+{% if office_can_view_receipts %}{% for receipt in receipts %}<p><a href="{% url 'inventory:goods_detail' receipt.pk %}">Приход · {{ receipt.number }}</a></p>{% include 'inventory/receipt_evidence.html' %}{% endfor %}{% endif %}
 <p class="muted">Платежи и складские документы учитываются независимо от состава закупочного списка.</p>
 </section>
+{% include 'inventory/supplier_statements.html' %}
 </div>
 {% endblock %}

@@ -110,6 +110,9 @@ class BundleForm(forms.Form):
     key = forms.UUIDField(widget=forms.HiddenInput)
     version = forms.IntegerField(widget=forms.HiddenInput,required=False)
     number = forms.CharField(label='Номер накладной / документа', max_length=120, required=False)
+    buyer = forms.CharField(label='Покупатель', max_length=250, required=False)
+    source_kind = forms.ChoiceField(label='Документ-основание', choices=GoodsDocument._meta.get_field('source_kind').choices, initial='waybill', required=False)
+    source_number = forms.CharField(label='Номер документа поставщика (если отличается)', max_length=120, required=False)
     date = forms.DateField(label='Дата документа', initial=timezone.localdate, widget=forms.DateInput(format='%Y-%m-%d',attrs={'type': 'date'}))
     accepted_on = forms.DateField(label='Дата фактической приёмки / отправки', initial=timezone.localdate, widget=forms.DateInput(format='%Y-%m-%d',attrs={'type': 'date'}))
     warehouse = forms.ChoiceField(label='Склад', choices=WAREHOUSES[1:], initial='PP2')
@@ -128,6 +131,7 @@ class BundleForm(forms.Form):
         if kind == 'sale': self.fields['number'].label = 'Номер заказа Kaspi'; self.fields['number'].required = True
     def clean(self):
         d = super().clean()
+        d['source_kind'] = d.get('source_kind') or 'waybill'
         if d.get('accepted_on') and d['accepted_on'] > timezone.localdate(): self.add_error('accepted_on', 'Фактическая операция не может быть в будущем.')
         if self.kind == 'transfer' and d.get('warehouse') == d.get('destination'): self.add_error('destination', 'Выберите другой склад.')
         if self.kind in ['writeoff', 'adjustment'] and not d.get('note'): self.add_error('note', 'Укажите причину корректировки.')
@@ -213,7 +217,7 @@ def new_document(request, kind, pk=None):
         active=list(editing.lines.exclude(status='cancelled').order_by('pk'))
         if not active or any(d.status!='draft' for d in active):
             messages.error(request,'Изменить можно только непроведённый черновик.');return redirect('inventory:goods_detail',pk=pk)
-        initial={k:getattr(editing,k) for k in ['number','date','accepted_on','warehouse','destination','counterparty','note']}
+        initial={k:getattr(editing,k) for k in ['number','date','accepted_on','warehouse','destination','counterparty','note','buyer','source_kind','source_number']}
         initial.update(key=editing.request_key,version=max(d.pk for d in active))
         initial_lines=[{'item':d.item_id,'packages':d.quantity,'multiplier':1,'cost':d.unit_cost,'related_sale':d.related_sale_id,'return_condition':d.return_condition,'sale_amount':d.sale_amount,'selling_costs':d.selling_costs} for d in active]
     form = BundleForm(request.POST or None, request.FILES or None, kind=kind, initial=initial)
@@ -236,10 +240,10 @@ def new_document(request, kind, pk=None):
                     for old_line in old:
                         old_line.status='cancelled';old_line.save(update_fields=['status'])
                         StockEvent.objects.create(document=old_line,action='Заменена строка черновика',quantity=old_line.quantity,user=request.user)
-                    for key in ['number','date','accepted_on','warehouse','counterparty','note']:setattr(bundle,key,d[key])
+                    for key in ['number','date','accepted_on','warehouse','counterparty','note','buyer','source_kind','source_number']:setattr(bundle,key,d[key])
                     bundle.destination=d.get('destination','');bundle.identity=identity;bundle.save()
                 else:
-                    bundle = GoodsDocument.objects.create(kind=kind, number=d['number'], date=d['date'], accepted_on=d['accepted_on'], warehouse=d['warehouse'], destination=d.get('destination', ''), counterparty=d['counterparty'], note=d['note'], request_key=d['key'], identity=identity, created_by=request.user)
+                    bundle = GoodsDocument.objects.create(kind=kind, number=d['number'], date=d['date'], accepted_on=d['accepted_on'], warehouse=d['warehouse'], destination=d.get('destination', ''), counterparty=d['counterparty'], note=d['note'], buyer=d['buyer'],source_kind=d['source_kind'],source_number=d['source_number'],request_key=d['key'], identity=identity, created_by=request.user)
                 usable = [f.cleaned_data for f in lines if f.cleaned_data and not f.cleaned_data.get('DELETE')]
                 if not usable: raise ValidationError('Добавьте хотя бы один товар.')
                 seen = set()
@@ -330,7 +334,9 @@ def render_detail(request, bundle, form):
         d.open_lots = []
         d.display_note = d.note.replace(bundle.note,'').strip() if bundle.note else d.note
     from procurement.staff_access import allowed
-    return render(request, 'inventory/goods_detail.html', {'can_rename_archive': bundle.evidence_only and bundle.kind == 'transfer' and allowed(request.user, 'transfers', 'change'), 'document': describe(bundle), 'lines': docs, 'attachment_form': form, 'attachments': bundle.attachments.defer('data')})
+    from .supplier_statements import visible_statements
+    statements=visible_statements(request.user).filter(lines__goods_document=bundle).distinct()
+    return render(request, 'inventory/goods_detail.html', {'supplier_statements':statements,'can_rename_archive': bundle.evidence_only and bundle.kind == 'transfer' and allowed(request.user, 'transfers', 'change'), 'document': describe(bundle), 'lines': docs, 'attachment_form': form, 'attachments': bundle.attachments.defer('data')})
 
 
 @never_cache

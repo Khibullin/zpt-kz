@@ -964,13 +964,15 @@ def purchase_detail(request, pk):
                     Activity.objects.create(user=request.user, action='purchase_updated', details={'purchase': current.pk, 'before': before, 'version': current.version})
                     messages.success(request, 'Изменения закупочного заказа сохранены.')
                     return redirect('procurement:purchase_detail', pk=current.pk)
+    from inventory.supplier_statements import visible_statements
+    statements=visible_statements(request.user).filter(supplier=order.supplier,buyer=order.buyer) if order.buyer else []
     events=list(Activity.objects.filter(user=request.user,details__purchase=pk).order_by('-pk')[:50])
     labels={'purchase_created':'Заказ создан','purchase_updated':'Реквизиты или состав изменены','purchase_planned':'План поставки изменён','purchase_stock_received':'Приёмка на склад','purchase_payment':'Денежная операция','purchase_delete':'Заказ удалён','purchase_restore':'Заказ восстановлен','purchase_remove':'Позиция убрана из заказа','purchase_listing':'Состояние продажи изменено','purchase_supplier_return':'Товар возвращён поставщику'}
     for event in events:
         event.display_action=labels.get(event.action,'Изменение закупки')
         event.reason=event.details.get('reason','')
     return render(request, 'procurement/purchase_detail.html', context(request, purchase=order, terms=supplier_terms(order.supplier, order.total), form=form, lines=lines,
-        purchase_events=events, workflow=workflow, has_receipts=has_receipts, receipt_complete=has_receipts and sum(order.stock_receipts.filter(status='posted',kind='receipt').values_list('quantity',flat=True)) >= sum(i['quantity'] for i in order.items), stock_receipts=order.stock_receipts.select_related('item').order_by('pk'), item_forms=list(zip(order.items, lines.forms)), documents=order.documents.defer('data').all()), status=400 if request.method == 'POST' else 200)
+        supplier_statements=statements, purchase_events=events, workflow=workflow, has_receipts=has_receipts, receipt_complete=has_receipts and sum(order.stock_receipts.filter(status='posted',kind='receipt').values_list('quantity',flat=True)) >= sum(i['quantity'] for i in order.items), stock_receipts=order.stock_receipts.select_related('item').order_by('pk'), item_forms=list(zip(order.items, lines.forms)), documents=order.documents.defer('data').all()), status=400 if request.method == 'POST' else 200)
 
 
 @access()
