@@ -1,0 +1,5 @@
+{% extends 'inventory/base.html' %}{% block content %}
+<h1>Добавить склад</h1>
+<form method="post" class="panel form-grid">{% csrf_token %}{{ form.as_p }}<button>Добавить склад</button></form>
+<p><a href="{% url 'inventory:transfers' %}">К перемещениям</a></p>
+{% endblock %}

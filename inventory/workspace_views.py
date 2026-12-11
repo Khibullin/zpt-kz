@@ -22,6 +22,7 @@ from .models import (GoodsDocument, DocumentAttachment, StockDocument, StockEntr
 from .bundles import describe, document_identity, attach, post_bundle, receive_bundle, existing_document
 from .tools_views import xlsx_response
 from .labels import ASIA_SUPPLIER, supplier_name
+from .warehouses import warehouse_choices
 
 WAREHOUSES = [('', 'Все склады'), ('PP1', 'PP1 · Asia Grade'), ('PP2', 'PP2 · Rapida')]
 
@@ -35,6 +36,7 @@ class JournalFilter(forms.Form):
     supplier = forms.ChoiceField(label='Поставщик',required=False)
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
+        self.fields['warehouse'].choices = [('', 'Все склады')] + warehouse_choices()
         names=sorted({supplier_name(v) for v in GoodsDocument.objects.exclude(counterparty='').values_list('counterparty',flat=True)})
         self.fields['supplier'].choices=[('','Все поставщики')]+[(name,name) for name in names]
     def clean(self):
@@ -74,8 +76,10 @@ def filtered_bundles(request, kind=None):
 @never_cache
 @accounting_access
 def journal(request, kind=None):
+    from procurement.staff_access import allowed
     rows, form = filtered_bundles(request, kind)
-    result = [describe(b) for b in rows]
+    warehouse_labels = dict(warehouse_choices())
+    result = [describe(b, warehouse_labels) for b in rows]
     state = form.cleaned_data.get('state') if form.is_valid() else ''
     if state == 'draft': result = [b for b in result if b.can_post]
     if state == 'posted': result = [b for b in result if b.state in ['Проведён', 'Принято полностью']]
@@ -86,7 +90,7 @@ def journal(request, kind=None):
         return xlsx_response('goods-documents', ['Документ', 'Дата', 'Приёмка', 'Операция', 'Поставщик', 'Склад', 'Получатель', 'Позиций', 'Сумма, ₸', 'Статус'],
             ([b.number, b.date, b.accepted_on, b.get_kind_display(), supplier_name(b.counterparty), b.warehouse, b.destination, b.position_count, b.amount, b.state] for b in result))
     query = request.GET.copy(); query.pop('page', None)
-    return render(request, 'inventory/journal.html', {'title': {'receipt': 'Приходы и накладные', 'transfer': 'Перемещения', 'sale': 'Продажи и возвраты'}.get(kind, 'Все складские документы'), 'kind': kind or '', 'form': form,
+    return render(request, 'inventory/journal.html', {'title': {'receipt': 'Приходы и накладные', 'transfer': 'Перемещения', 'sale': 'Продажи и возвраты'}.get(kind, 'Все складские документы'), 'kind': kind or '', 'form': form, 'can_add_warehouse': allowed(request.user, 'transfers', 'add'),
         'page': Paginator(result, 40).get_page(request.GET.get('page')), 'query': query.urlencode(), 'count': len(result), 'total': total,
         'receipt_count':sum(b.kind=='receipt' for b in result),'transfer_count':sum(b.kind=='transfer' for b in result),'unknown': sum(b.amount is None for b in result), 'acceptance_count': sum(b.acceptance_count for b in result), 'draft_count': sum(b.can_post for b in result)})
 
@@ -116,7 +120,10 @@ class BundleForm(forms.Form):
     def __init__(self, *args, kind='receipt', **kwargs):
         self.kind = kind
         super().__init__(*args, **kwargs)
+        self.fields['warehouse'].choices = warehouse_choices()
+        self.fields['destination'].choices = warehouse_choices()
         if kind != 'transfer': self.fields.pop('destination')
+        else: self.fields['destination'].required = True
         if kind == 'receipt': self.fields['counterparty'].required = True; self.fields['number'].required = True
         if kind == 'sale': self.fields['number'].label = 'Номер заказа Kaspi'; self.fields['number'].required = True
     def clean(self):
@@ -323,18 +330,25 @@ def item_detail(request, pk):
     item = get_object_or_404(Item.objects.prefetch_related('aliases', 'supplier_links__supplier'), pk=pk)
     row = stock_rows([item])[0]
     movements = StockEntry.objects.filter(document__item=item).select_related('document__bundle', 'created_by').order_by('-pk')
+    warehouse_labels = dict(warehouse_choices()) | {'TRANSIT': 'В пути', 'DAMAGED': 'Брак'}
     lots = []; lot_error = ''
     try:
         for warehouse, entries in available_lots(item, include_transit=True).items():
             for lot in entries:
                 origin = StockDocument.objects.select_related('bundle').get(pk=lot['origin'])
-                lots.append({**lot, 'warehouse': warehouse, 'document': origin})
+                lots.append({**lot, 'warehouse': warehouse_labels.get(warehouse, warehouse), 'document': origin})
     except ValidationError as exc:
         lot_error = '; '.join(exc.messages)
     sources = StockDocument.objects.filter(item=item).select_related('bundle', 'purchase_order').order_by('-date', '-pk')
     archives = [b for b in GoodsDocument.objects.filter(evidence_only=True,source_lines__icontains=item.article).order_by('-date') if item.article and any(r.get('article')==item.article for r in b.source_lines)]
     if request.GET.get('export') == 'xlsx': return xlsx_response('item-movements', ['Дата', 'Документ', 'Операция', 'Склад', 'Изменение'], ([m.effective_on, m.document.external_number, m.document.get_kind_display(), m.warehouse, m.quantity] for m in movements))
-    return render(request, 'inventory/item_detail.html', {'item': row, 'movements': movements[:300], 'movement_count': movements.count(), 'lots': lots, 'lot_error': lot_error, 'sources': sources[:300], 'archives':archives})
+    balances = {r['warehouse']: r['quantity'] for r in StockEntry.objects.filter(document__item=item).values('warehouse').annotate(quantity=Sum('quantity'))}
+    additional_balances = [{'label': label, 'quantity': balances.get(code)} for code, label in warehouse_labels.items() if code not in ('PP1', 'PP2', 'TRANSIT', 'DAMAGED')]
+    movement_count = movements.count()
+    movements = list(movements[:300])
+    for movement in movements:
+        movement.warehouse_label = warehouse_labels.get(movement.warehouse, movement.warehouse)
+    return render(request, 'inventory/item_detail.html', {'additional_balances': additional_balances, 'item': row, 'movements': movements, 'movement_count': movement_count, 'lots': lots, 'lot_error': lot_error, 'sources': sources[:300], 'archives':archives})
 
 
 @never_cache
@@ -404,6 +418,10 @@ def overview(request):
 
 
 class BalanceDateForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['warehouse'].choices = [('', 'Все склады')] + warehouse_choices()
+
     date = forms.DateField(label='Остатки на конец дня', initial=timezone.localdate, widget=forms.DateInput(attrs={'type':'date'}))
     warehouse = forms.ChoiceField(label='Склад', choices=WAREHOUSES, required=False)
     q = forms.CharField(label='Товар, артикул', required=False)
@@ -549,6 +567,20 @@ def search(request):
 
 
 class ArchiveTransferForm(forms.Form):
+    warehouse = forms.ChoiceField(label='Склад отправления', choices=WAREHOUSES[1:], initial='PP1')
+    destination = forms.ChoiceField(label='Склад получения', choices=WAREHOUSES[1:], initial='PP2')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['warehouse'].choices = warehouse_choices()
+        self.fields['destination'].choices = warehouse_choices()
+
+    def clean(self):
+        data = super().clean()
+        if data.get('warehouse') == data.get('destination'):
+            self.add_error('destination', 'Выберите другой склад.')
+        return data
+
     number=forms.CharField(label='Название / номер передачи',max_length=120)
     date=forms.DateField(label='Дата документа передачи',widget=forms.DateInput(attrs={'type':'date'}))
     plan=forms.FileField(label='Накладная перемещения XLSX')
@@ -596,9 +628,9 @@ def archive_transfer(request):
                 for line in lines:
                     fact=by_article.get(line['article'])
                     if fact:line.update(accepted=fact['accepted'],barcode=fact['barcode'],act_planned=fact['planned'])
-            identity=document_identity('transfer',d['number'],d['date'],ASIA_SUPPLIER,'PP1','PP2')
+            identity=document_identity('transfer',d['number'],d['date'],ASIA_SUPPLIER,d['warehouse'],d['destination'])
             with transaction.atomic():
-                doc,created=GoodsDocument.objects.get_or_create(identity=identity,defaults={'kind':'transfer','number':d['number'],'date':d['date'],'warehouse':'PP1','destination':'PP2','counterparty':ASIA_SUPPLIER,'note':d['note'],'evidence_only':True,'source_lines':lines,'created_by':request.user})
+                doc,created=GoodsDocument.objects.get_or_create(identity=identity,defaults={'kind':'transfer','number':d['number'],'date':d['date'],'warehouse':d['warehouse'],'destination':d['destination'],'counterparty':ASIA_SUPPLIER,'note':d['note'],'evidence_only':True,'source_lines':lines,'created_by':request.user})
                 if not doc.evidence_only or doc.source_lines!=lines:raise ValidationError('Документ с такими реквизитами уже есть с другим составом. Проверьте архив.')
                 for key in ['plan','act','calculation','balance']:
                     if d.get(key):attach(doc,d[key],request.user)
@@ -606,7 +638,7 @@ def archive_transfer(request):
             return redirect('inventory:goods_detail',pk=doc.pk)
         except (ValidationError,ValueError,KeyError,IndexError,IntegrityError,__import__('zipfile').BadZipFile) as exc:
             form.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Проверьте формат исходных файлов и уникальность документа.')
-    return render(request,'inventory/form.html',{'form':form,'title':'Добавить историческое перемещение и акт Rapida'})
+    return render(request,'inventory/form.html',{'form':form,'title':'Добавить историческое перемещение', 'notice':'Архивный документ сохраняет историю отправки и не изменяет остатки. Для изменения остатков оформите и проведите обычное перемещение.'})
 
 
 @never_cache
@@ -614,3 +646,40 @@ def archive_transfer(request):
 def edit_goods(request,pk):
     bundle=get_object_or_404(GoodsDocument,pk=pk)
     return new_document(request,bundle.kind,pk=pk)
+
+
+class WarehouseForm(forms.ModelForm):
+    class Meta:
+        from .models import Warehouse
+        model = Warehouse
+        fields = ['name']
+
+    def clean_name(self):
+        import unicodedata
+        name = ' '.join(unicodedata.normalize('NFKC', self.cleaned_data['name']).split())
+        existing = [label for _, label in warehouse_choices()] + ['PP1', 'PP2', 'Asia Grade', 'Rapida', 'В пути', 'Брак']
+        if any(name.casefold() == value.casefold() for value in existing):
+            raise forms.ValidationError('Склад с таким названием уже существует.')
+        return name
+
+
+@never_cache
+@accounting_access
+def warehouse_new(request):
+    from django.http import HttpResponseForbidden
+    from procurement.staff_access import allowed
+    if not allowed(request.user, 'transfers', 'add'):
+        return HttpResponseForbidden()
+    form = WarehouseForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        warehouse = form.save(commit=False)
+        warehouse.created_by = request.user
+        try:
+            with transaction.atomic():
+                warehouse.save()
+        except IntegrityError:
+            form.add_error('name', 'Склад с таким названием уже существует.')
+        else:
+            messages.success(request, f'Склад «{warehouse.name}» добавлен.')
+            return redirect('inventory:transfers')
+    return render(request, 'inventory/warehouse_form.html', {'form': form})

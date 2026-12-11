@@ -107,7 +107,7 @@ def requirements(request, kwargs):
             'reconciliation': {'updates','comparison','reconciliation','prepare_items','confirm_mapping','delete_original'},
             'purchases': {'purchases','purchase_register_detail','purchase_action','purchase_listing','restore_order'},
             'receipts': {'receipts','documents','document_action','goods_new','goods_detail','goods_edit','journal','attachment','edit','cancel_document'},
-            'transfers': {'transfers','archive_transfer'},
+            'transfers': {'transfers','archive_transfer','warehouse_new'},
             'sales': {'selling','sales','finance','sale_link'},
             'money': {'money','cash','transfer_money','cancel_cash','settlements','bank_check','financial_details'},
             'reports': {'overview','reports','operating_report','cost_report'},
@@ -122,7 +122,7 @@ def requirements(request, kwargs):
             section = {'transfer':'transfers','sale':'sales','return':'sales','cash':'money','account':'money','item':'stock','alias':'reconciliation','receipt':'receipts'}.get(kind, section)
         if name == 'create' and kwargs.get('kind') == 'document': section = KIND_SECTION.get(request.POST.get('kind'), 'receipts')
         if name == 'create' and section is None: section = 'settings'
-        if name in {'goods_new','create','restore_order','upload','prepare_items','archive_transfer','prepare_openings'}: action = 'add'
+        if name in {'goods_new','create','restore_order','upload','prepare_items','archive_transfer','prepare_openings','warehouse_new'}: action = 'add'
         if name == 'upload':
             kind = request.POST.get('kind', request.GET.get('kind'))
             section = 'money' if kind == 'sales' else 'reconciliation'

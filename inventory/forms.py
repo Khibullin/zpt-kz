@@ -26,6 +26,9 @@ class DocumentForm(forms.ModelForm):
         widgets={'date':forms.DateInput(attrs={'type':'date'})}
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from .warehouses import warehouse_choices
+        self.fields['warehouse'] = forms.ChoiceField(label='Склад', choices=warehouse_choices())
+        self.fields['destination'] = forms.ChoiceField(label='Склад получения', choices=warehouse_choices(), required=False)
         self.fields['kind'].choices = [choice for choice in self.fields['kind'].choices if choice[0] not in {'sale', 'return'}]
 
     def clean(self):

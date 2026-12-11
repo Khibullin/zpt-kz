@@ -64,7 +64,8 @@ def post_document(pk, user):
         StockEntry.objects.create(document=doc,warehouse='PP2' if doc.return_condition == 'good' else 'DAMAGED',quantity=doc.quantity,created_by=user)
         doc.status = 'posted'
     elif doc.kind == 'transfer':
-        if doc.warehouse == doc.destination or doc.destination not in ['PP1','PP2']:
+        from .warehouses import warehouse_exists
+        if doc.warehouse == doc.destination or not warehouse_exists(doc.warehouse) or not warehouse_exists(doc.destination):
             raise ValidationError('Выберите другой склад получения.')
         if balance(doc.item,doc.warehouse) < doc.quantity:
             raise ValidationError('Недостаточно проведённого остатка на складе отправления. Сначала подтвердите начальный остаток.')
