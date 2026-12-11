@@ -62,15 +62,6 @@ PUBLIC_WHOLESALE_FILTER_QUERY_KEYS = frozenset({
     'page',
 })
 
-MAINTENANCE_KIT_FILTER_QUERY_KEYS = frozenset({
-    'brand',
-    'model',
-    'engine',
-    'year',
-    'q_brand',
-    'q_model',
-})
-
 AG_PARTS_FILTER_QUERY_KEYS = frozenset({'brand', 'model', 'year', 'engine', 'article'})
 
 NOINDEX_FOLLOW_PREFIXES = (
@@ -245,11 +236,6 @@ def robots_directive(request) -> str:
         return 'noindex, follow'
 
     if url_name == 'public_seller_wholesale' and PUBLIC_WHOLESALE_FILTER_QUERY_KEYS.intersection(
-        request.GET.keys()
-    ):
-        return 'noindex, follow'
-
-    if path == '/maintenance-kits/' and MAINTENANCE_KIT_FILTER_QUERY_KEYS.intersection(
         request.GET.keys()
     ):
         return 'noindex, follow'

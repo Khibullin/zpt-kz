@@ -115,7 +115,6 @@ def ag_parts_products():
         'selected_models',
         'selected_models__brand',
         'kaspi_listings',
-        'maintenance_kit_items__kit',
     )
 
 
@@ -421,20 +420,10 @@ def dump_ag_parts_cards() -> dict:
                 'is_active': listing.is_active,
                 'publish_to_kaspi': listing.publish_to_kaspi,
             })
-        kits = []
-        for item in product.maintenance_kit_items.all():
-            kits.append({
-                'kit_id': item.kit_id,
-                'slug': item.kit.slug,
-                'name': item.kit.name,
-                'is_active': item.kit.is_active,
-                'quantity': item.quantity,
-            })
         rows.append({
             **snap,
             'article': product.article,
             'kaspi_listings': listings,
-            'maintenance_kits': kits,
         })
     return {
         'seller': SELLER_NAME,

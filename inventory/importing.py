@@ -8,6 +8,7 @@ from io import BytesIO
 from zipfile import ZipFile
 from openpyxl import load_workbook
 from django.db import transaction
+from catalog.retired_maintenance_kits import retired_kit
 from .models import ImportBatch, StockSnapshot, KaspiOperation, RapidaReference
 
 def money(value, nullable=False):
@@ -138,6 +139,8 @@ def parse_file(raw, kind):
                 result.append(dict(fingerprint=fingerprint, order_id=str(order), occurred_on=datetime.strptime(str(value(r,'Дата операции')), '%d.%m.%Y').date(), operation=str(value(r,'Тип операции')), product=str(value(r,'Детали покупки') or ''), revenue=money(value(r,'Сумма операции (т)'),True), commission=money(value(r,'Комиссия за операции (т)')), pay_fee=money(value(r,'Комиссия Kaspi Pay (т)')), delivery=money(value(r,'Стоимость услуги за Kaspi Доставку')), product_bonus=money(value(r,'Оплата услуг за акцию Бонусы на товар')), review_bonus=money(value(r,'Оплата услуг за акцию Бонусы за отзыв')), other_fees=sum((money(value(r,k)) for k in ['Комиссия за операции по карте (т)','Комиссия за обеспечение платежа (т)','Комиссия Kaspi Travel (т)']), Decimal('0')), source_row=json.loads(canonical)))
         else:
             raise ValueError('Неизвестный формат')
+        if kind in ('stock', 'pp1', 'pp2', 'rapida'):
+            result = [r for r in result if not retired_kit(r.get('sku'), r.get('name'), r.get('article'))]
         if not result:
             raise ValueError('В файле нет данных')
         return result

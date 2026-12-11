@@ -1,9 +1,16 @@
+from catalog.retired_maintenance_kits import retired_kit
 from datetime import date
 from decimal import Decimal
 from django import forms
 from .models import Item, ItemAlias, StockDocument, MoneyAccount, CashEntry, GoodsDocument
 
 class ItemForm(forms.ModelForm):
+    def clean(self):
+        data = super().clean()
+        if retired_kit(data.get('code'), data.get('article'), data.get('name')):
+            raise forms.ValidationError('Сборные комплекты ТО удалены из учёта.')
+        return data
+
     class Meta:
         model=Item
         fields=['code','name','brand','article','unit','source_supplier']

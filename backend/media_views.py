@@ -21,7 +21,7 @@ def serve_media(request, path):
     if enabled():
         resolved_parts = file_path.relative_to(media_root).parts
         public_image = (resolved_parts and resolved_parts[0] in {
-            'products', 'seller_logos', 'maintenance_kits', 'seller_directory'
+            'products', 'seller_logos', 'seller_directory'
         } and file_path.suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'})
         if not public_image:
             from core.office_views import office_access

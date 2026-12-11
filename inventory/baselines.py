@@ -1,4 +1,5 @@
 """Source checkpoints and read-only stock roll-forward; no warehouse postings."""
+from catalog.retired_maintenance_kits import retired_kit
 from collections import defaultdict
 from datetime import date
 import hashlib
@@ -23,6 +24,7 @@ def goods_events(rows):
     for r in rows:
         if r['operation'] not in ('Покупка','Возврат'):continue
         product=r['product'].strip()
+        if retired_kit(product):continue
         match=re.search(r',\s*(\d+)\s*шт\.?\s*$',product,re.I)
         qty=int(match.group(1)) if match else 1
         title=product[:match.start()] if match else product

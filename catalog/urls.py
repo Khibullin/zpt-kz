@@ -8,12 +8,7 @@ from .legacy_product_urls import legacy_product_urlpatterns
 from .numeric_product_urls import numeric_product_entry
 from .seo_category_landings import category_landing, oil_filter_landing
 from .seo_landings import brand_landing
-from .views_maintenance_kits import (
-    maintenance_kit_add_to_cart,
-    maintenance_kit_detail,
-    maintenance_kit_list,
-    maintenance_kit_missing_car,
-)
+from .retired_maintenance_kits import retired_kit_page
 from .views import (
     catalog_list,
     product_detail,
@@ -60,20 +55,20 @@ urlpatterns = [
     path('our-products/', ag_parts_store, name='ag_parts_store'),
     path('ag-parts/filters/', ag_parts_filter_finder, name='ag_parts_filter_finder'),
 
-    path('maintenance-kits/', maintenance_kit_list, name='maintenance_kit_list'),
+    path('maintenance-kits/', retired_kit_page, name='maintenance_kit_list'),
     path(
         'maintenance-kits/no-car/',
-        maintenance_kit_missing_car,
+        retired_kit_page,
         name='maintenance_kit_missing_car',
     ),
     path(
         'maintenance-kits/<slug:slug>/add-to-cart/',
-        maintenance_kit_add_to_cart,
+        retired_kit_page,
         name='maintenance_kit_add_to_cart',
     ),
     path(
         'maintenance-kits/<slug:slug>/',
-        maintenance_kit_detail,
+        retired_kit_page,
         name='maintenance_kit_detail',
     ),
 

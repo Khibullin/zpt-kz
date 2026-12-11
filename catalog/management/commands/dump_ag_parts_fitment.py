@@ -7,7 +7,7 @@ from catalog.ag_parts_fitment_audit import dump_ag_parts_cards
 
 class Command(BaseCommand):
     help = (
-        'Read-only снимок карточек AG Parts, Kaspi-привязок и комплектов ТО. '
+        'Read-only снимок карточек AG Parts, Kaspi-привязок. '
         'Ничего не пишет.'
     )
 

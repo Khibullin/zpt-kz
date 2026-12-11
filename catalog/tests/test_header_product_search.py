@@ -57,12 +57,10 @@ class HeaderProductSearchTests(TestCase):
         self.assertContains(response, 'required')
         self.assertContains(response, 'header-search.css')
 
-    def test_header_search_is_on_home_kits_and_product(self):
+    def test_header_search_is_on_home_and_product(self):
         home = self.client.get(reverse('catalog_list'))
         self._assert_header_search(home)
 
-        kits = self.client.get(reverse('maintenance_kit_list'))
-        self._assert_header_search(kits)
 
         product = self.client.get(self.m111.get_absolute_url())
         self.assertEqual(product.status_code, 200)

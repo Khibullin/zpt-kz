@@ -40,7 +40,7 @@ class LandingPagesTests(TestCase):
         self.assertNotContains(page, 'HIDDEN-TO-1')
         self.assertContains(page, '/?q=фильтр')
         self.assertContains(page, '/?q=свеча')
-        self.assertContains(page, reverse('maintenance_kit_list'))
+        self.assertNotContains(page, '/maintenance-kits/')
         self.assertContains(page, reverse('ag_parts_filter_finder'))
         self.assertEqual([p.pk for p in page.context['products']], [product.pk])
 

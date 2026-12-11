@@ -1,4 +1,5 @@
 """Read-only reconciliation for the three optional sources. No stock postings."""
+from catalog.retired_maintenance_kits import retired_kit
 from collections import defaultdict
 import re
 import unicodedata
@@ -58,7 +59,7 @@ def _match_articles(left, right, item_articles):
 
 def _snapshots(kind, batches=None):
     batch = batches.get(kind) if batches is not None else ImportBatch.objects.filter(kind=kind).defer('original_data').order_by('-as_of', '-pk').first()
-    return batch, list(StockSnapshot.objects.filter(batch=batch).only('sku','name','quantity','brand')) if batch else []
+    return batch, [r for r in StockSnapshot.objects.filter(batch=batch).only('sku','name','quantity','brand') if not retired_kit(r.sku, r.name)] if batch else []
 
 
 def analyze(chosen, batches=None):

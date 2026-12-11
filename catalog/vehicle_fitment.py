@@ -1,4 +1,4 @@
-"""Shared model, year and engine applicability for products and maintenance kits."""
+"""Shared model, year and engine applicability for products."""
 import re
 from datetime import date
 

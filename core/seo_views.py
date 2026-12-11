@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET
 from django.views.decorators.cache import cache_page
 
 from catalog.fitment_slug_redirects import public_product_slug
-from catalog.models import MaintenanceKit, Product
+from catalog.models import Product
 from core.directory_seo import (
     public_parts_organizations,
     public_service_organizations,
@@ -55,7 +55,6 @@ STATIC_SITEMAP_PATHS = (
     '/avtozapchasti/dvigatel/',
     '/avtozapchasti/tormoza/',
     '/avtozapchasti/hodovaya-chast/',
-    '/maintenance-kits/',
 )
 
 MIN_PRODUCT_DESCRIPTION_LENGTH = 40
@@ -81,13 +80,13 @@ def cache_sitemap(view):
     """Keep feature switches effective even while a public XML response is cached."""
     @wraps(view)
     def cached(request, *args, **kwargs):
-        prefix=f"{canonical_url_for_path('/')}:v3:{int(settings.SEO_PRODUCT_SITEMAP_ENABLED)}:{int(settings.SEO_EDITORIAL_ENABLED)}"
+        prefix=f"{canonical_url_for_path('/')}:v4:{int(settings.SEO_PRODUCT_SITEMAP_ENABLED)}:{int(settings.SEO_EDITORIAL_ENABLED)}"
         return cache_page(300, cache='seo_sitemaps', key_prefix=prefix)(view)(request,*args,**kwargs)
     return cached
 
 
 def sitemap_snapshot_key(path):
-    return f'{canonical_url_for_path("/")}:{int(settings.SEO_PRODUCT_SITEMAP_ENABLED)}:{int(settings.SEO_EDITORIAL_ENABLED)}:{path}'
+    return f'{canonical_url_for_path("/")}:no-assembled-kits:{int(settings.SEO_PRODUCT_SITEMAP_ENABLED)}:{int(settings.SEO_EDITORIAL_ENABLED)}:{path}'
 
 
 def stored_sitemap(path):
@@ -136,7 +135,6 @@ def refresh_sitemap_snapshots(force=False):
         if settings.SEO_EDITORIAL_ENABLED:
             urls.append(canonical_url_for_path('/sitemap-content.xml'))
         urls.extend(canonical_url_for_path(path) for path in organization_sitemap_paths())
-        if MaintenanceKit.objects.filter(is_active=True).exclude(slug='').exists():urls.append(canonical_url_for_path('/sitemap-kits.xml'))
         if any(published_city_page_paths()):urls.append(canonical_url_for_path('/sitemap-cities.xml'))
         documents['/sitemap.xml']=('<?xml version="1.0" encoding="UTF-8"?>'
             '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
@@ -238,8 +236,6 @@ def render_sitemap_index(request):
         urls.append(canonical_url_for_path('/sitemap-content.xml'))
 
     urls.extend(canonical_url_for_path(path) for path in organization_sitemap_paths())
-    if MaintenanceKit.objects.filter(is_active=True).exclude(slug='').exists():
-        urls.append(canonical_url_for_path('/sitemap-kits.xml'))
     if any(published_city_page_paths()):
         urls.append(canonical_url_for_path('/sitemap-cities.xml'))
 
@@ -356,21 +352,8 @@ def sitemap_organizations(request, page=1):
 
 @require_GET
 def sitemap_kits(request):
-    """Every explicitly published maintenance kit; no unpublished drafts."""
-    kits = (
-        MaintenanceKit.objects.filter(is_active=True)
-        .exclude(slug='')
-        .order_by('pk')
-        .values_list('slug', 'updated_at')
-    )
-    items = []
-    for slug, updated_at in kits.iterator():
-        url = escape(canonical_url_for_path(f'/maintenance-kits/{slug}/'))
-        lastmod = updated_at.date().isoformat()
-        items.append(f'<url><loc>{url}</loc><lastmod>{lastmod}</lastmod></url>')
-    return HttpResponse(
-        _urlset(''.join(items)), content_type='application/xml; charset=utf-8',
-    )
+    from catalog.retired_maintenance_kits import retired_kit_page
+    return retired_kit_page(request)
 
 
 @require_GET

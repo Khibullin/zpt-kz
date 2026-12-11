@@ -108,7 +108,7 @@ class ApprovedBrowserTests(TestCase):
         pages['admin-history'] = self.client.get(reverse('workflow_admin_control', args=[self.req.pk]) + '?view=history').content.decode()
         # Exercise the real public card families with their own stylesheet cascade.
         self.client.logout()
-        from catalog.models import Product, Country, Brand, CarModel, MaintenanceKit, MaintenanceKitItem
+        from catalog.models import Product, Country, Brand, CarModel
         from service_requests.models import ServiceSeller
         product = Product.objects.create(title='Воздушный фильтр — крупное читаемое название',
             article='QA-FILTER', price=12500, status='active', stock_qty=5,
@@ -116,9 +116,6 @@ class ApprovedBrowserTests(TestCase):
         country = Country.objects.create(name='QA страна')
         brand = Brand.objects.create(country=country, name='Toyota QA')
         model = CarModel.objects.create(brand=brand, name='Highlander QA')
-        kit = MaintenanceKit.objects.create(name='Комплект ТО Toyota Highlander', slug='qa-readable-kit',
-            brand=brand, car_model=model, is_active=True)
-        MaintenanceKitItem.objects.create(kit=kit, product=product, quantity=1)
         shop.is_dismantler = True
         shop.save(update_fields=['is_dismantler'])
         sto = ServiceSeller.objects.create(name='Автосервис — проверка крупного текста',
@@ -132,8 +129,6 @@ class ApprovedBrowserTests(TestCase):
             'public-parts-sellers': '/parts-sellers/',
             'public-services': '/catalog/services/?type=sto',
             'public-service': f'/catalog/services/{sto.pk}/',
-            'public-kits': reverse('maintenance_kit_list'),
-            'public-kit': reverse('maintenance_kit_detail', args=[kit.slug]),
         }.items():
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200, name)

@@ -249,33 +249,6 @@ def product_json_ld(product):
 
 
 
-@register.filter
-def kit_json_ld(kit, view=None):
-    """Maintenance kit metadata without a potentially misleading fixed Offer.
-
-    Buyers may remove items, so the total changes with their selection.
-    Vehicle brand is not the brand/manufacturer of this bundle.
-    """
-    url = _absolute_public_url(reverse('maintenance_kit_detail', kwargs={'slug': kit.slug}))
-    data = {
-        '@context': 'https://schema.org',
-        '@type': 'Product',
-        '@id': f'{url}#kit',
-        'name': str(kit.name or '').strip(),
-        'url': url,
-        'category': 'Комплект ТО',
-    }
-    if getattr(kit, 'description', ''):
-        data['description'] = str(kit.description).strip()
-    # The approved kit UI may render a verified collage rather than the raw
-    # uploaded cover. Only describe the exact image actually shown to buyers.
-    visible_cover_url = str(getattr(view, 'cover_image_url', '') or '').strip()
-    if visible_cover_url:
-        data['image'] = [_absolute_public_url(visible_cover_url)]
-    marking = getattr(kit, 'marking', '')
-    if marking:
-        data['sku'] = marking
-    return _safe_json_ld(data)
 
 
 @register.filter

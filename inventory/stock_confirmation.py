@@ -1,4 +1,5 @@
 """Apply an explicitly reviewed Rapida snapshot to the PP2 ledger, never sales twice."""
+from catalog.retired_maintenance_kits import retired_kit
 from collections import Counter, defaultdict
 import hashlib
 import json
@@ -46,7 +47,7 @@ def stock_plan(rapida, kaspi, sales=None):
     # Include transfers and supplier/lot changes in the optimistic preview guard.
     cursors = {r['document__item_id']: r for r in StockEntry.objects.values('document__item_id').annotate(cursor=Max('pk'), last_date=Max('effective_on'))}
     applied = set(ReconciliationStockChange.objects.filter(rapida_batch=rapida).values_list('item_id', flat=True))
-    snapshots = list(StockSnapshot.objects.filter(batch=rapida).order_by('sku'))
+    snapshots = [r for r in StockSnapshot.objects.filter(batch=rapida).order_by('sku') if not retired_kit(r.sku, r.name)]
     if not snapshots:
         raise ValueError('В файле Rapida нет строк.')
     rows = []
