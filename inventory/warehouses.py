@@ -1,7 +1,7 @@
 """Shared warehouse options, evaluated per request rather than at import time."""
 import uuid
 
-BUILTIN_WAREHOUSES = [('PP1', 'PP1 · Asia Grade'), ('PP2', 'PP2 · Rapida')]
+BUILTIN_WAREHOUSES = [('PP1', 'PP1 · Азия Грейт'), ('PP2', 'PP2 · Rapida')]
 
 
 def warehouse_code():

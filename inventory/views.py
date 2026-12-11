@@ -21,7 +21,7 @@ class Filters(forms.Form):
     q = forms.CharField(label='Поиск', required=False)
     start = forms.DateField(label='С даты', required=False, widget=forms.DateInput(attrs={'type':'date'}))
     end = forms.DateField(label='По дату', required=False, widget=forms.DateInput(attrs={'type':'date'}))
-    warehouse = forms.ChoiceField(label='Склад', required=False, choices=[('','Все'),('PP1','PP1 · Asia Grade'),('PP2','PP2 · Rapida')])
+    warehouse = forms.ChoiceField(label='Склад', required=False, choices=[('','Все'),('PP1','PP1 · Азия Грейт'),('PP2','PP2 · Rapida')])
     state = forms.ChoiceField(label='Остаток', required=False, choices=[('','Все'),('positive','В наличии'),('zero','Нулевой'),('unknown','Неизвестный')])
     sort = forms.ChoiceField(label='Сортировка', required=False, choices=[('','По умолчанию'),('name','Название'),('quantity','Количество ↑'),('-quantity','Количество ↓'),('revenue','Выручка ↑'),('-revenue','Выручка ↓')])
 

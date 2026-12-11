@@ -24,7 +24,7 @@ from .tools_views import xlsx_response
 from .labels import ASIA_SUPPLIER, supplier_name
 from .warehouses import warehouse_choices
 
-WAREHOUSES = [('', 'Все склады'), ('PP1', 'PP1 · Asia Grade'), ('PP2', 'PP2 · Rapida')]
+WAREHOUSES = [('', 'Все склады'), ('PP1', 'PP1 · Азия Грейт'), ('PP2', 'PP2 · Rapida')]
 
 
 class JournalFilter(forms.Form):
@@ -638,7 +638,7 @@ class WarehouseForm(forms.ModelForm):
     def clean_name(self):
         import unicodedata
         name = ' '.join(unicodedata.normalize('NFKC', self.cleaned_data['name']).split())
-        existing = [label for _, label in warehouse_choices()] + ['PP1', 'PP2', 'Asia Grade', 'Rapida', 'В пути', 'Брак']
+        existing = [label for _, label in warehouse_choices()] + ['PP1', 'PP2', 'Asia Grade', 'Азия Грейт', 'Rapida', 'В пути', 'Брак']
         if any(name.casefold() == value.casefold() for value in existing):
             raise forms.ValidationError('Склад с таким названием уже существует.')
         return name

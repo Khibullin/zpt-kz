@@ -22,7 +22,7 @@ class ImportBatch(models.Model):
 
 class StockSnapshot(models.Model):
     batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT)
-    warehouse = models.CharField(max_length=3, choices=[('PP1','PP1 · Asia Grade'),('PP2','PP2 · Rapida')])
+    warehouse = models.CharField(max_length=3, choices=[('PP1','PP1 · Азия Грейт'),('PP2','PP2 · Rapida')])
     sku = models.CharField(max_length=120)
     name = models.CharField(max_length=500)
     brand = models.CharField(max_length=150, blank=True)

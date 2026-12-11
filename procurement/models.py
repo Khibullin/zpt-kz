@@ -339,7 +339,7 @@ class PurchaseOrder(models.Model):
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT)
     title = models.CharField('Название закупки', max_length=200, blank=True)
     expected_date = models.DateField('Плановая дата доставки', null=True, blank=True)
-    destination = models.CharField('Склад поставки', max_length=3, choices=[('PP2','PP2 · Rapida'),('PP1','PP1 · Asia Grade')], default='PP2')
+    destination = models.CharField('Склад поставки', max_length=3, choices=[('PP2','PP2 · Rapida'),('PP1','PP1 · Азия Грейт')], default='PP2')
     delivery_stage = models.CharField('Этап поставки', max_length=12, choices=[('draft','Черновик'),('sent','Отправлен поставщику'),('waiting','Ожидается'),('shipped','В пути'),('cancelled','Отменён')], default='draft')
     archived = models.BooleanField(default=False)
     supplier_order_number = models.CharField(max_length=100, blank=True)
