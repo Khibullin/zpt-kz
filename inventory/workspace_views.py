@@ -279,7 +279,26 @@ def goods_detail(request, pk):
     if request.method == 'POST':
         try:
             action = request.POST.get('action')
-            if action == 'post': post_bundle(pk, request.user); messages.success(request, 'Документ проведён. Все строки отражены в учёте.')
+            if action == 'rename_archive':
+                from procurement.staff_access import allowed
+                if not allowed(request.user, 'transfers', 'change'):
+                    from django.http import HttpResponseForbidden
+                    return HttpResponseForbidden()
+                name = forms.CharField(max_length=120).clean(request.POST.get('number', ''))
+                with transaction.atomic():
+                    locked = GoodsDocument.objects.select_for_update().get(pk=pk)
+                    if not locked.evidence_only or locked.kind != 'transfer' or locked.lines.exists():
+                        raise ValidationError('Переименовать можно только архивную передачу без складских движений.')
+                    if locked.number != name:
+                        previous = locked.number
+                        locked.number = name
+                        # Retain the original import identity so uploading the original
+                        # invoice after renaming still finds this same archive.
+                        audit = f'{timezone.localtime().isoformat(timespec="seconds")} · {request.user.get_username()} · Название изменено: «{previous}» → «{name}».'
+                        locked.note = (locked.note + '\n' + audit).strip()
+                        locked.save(update_fields=['number', 'note'])
+                messages.success(request, 'Название архивной передачи изменено. Остатки не изменены.')
+            elif action == 'post': post_bundle(pk, request.user); messages.success(request, 'Документ проведён. Все строки отражены в учёте.')
             elif action == 'receive':
                 receive_bundle(pk, {str(d.pk): request.POST.get('received_' + str(d.pk), '0') for d in bundle.lines.all()}, request.user)
                 messages.success(request, 'Приёмка сохранена; непринятый товар остаётся в пути.')
@@ -310,7 +329,8 @@ def render_detail(request, bundle, form):
         d.amount = d.quantity * d.unit_cost if d.unit_cost is not None else None
         d.open_lots = []
         d.display_note = d.note.replace(bundle.note,'').strip() if bundle.note else d.note
-    return render(request, 'inventory/goods_detail.html', {'document': describe(bundle), 'lines': docs, 'attachment_form': form, 'attachments': bundle.attachments.defer('data')})
+    from procurement.staff_access import allowed
+    return render(request, 'inventory/goods_detail.html', {'can_rename_archive': bundle.evidence_only and bundle.kind == 'transfer' and allowed(request.user, 'transfers', 'change'), 'document': describe(bundle), 'lines': docs, 'attachment_form': form, 'attachments': bundle.attachments.defer('data')})
 
 
 @never_cache
