@@ -7,6 +7,7 @@ from . import views, document_views, matching_views, tools_views
 from . import workspace_views as workspace
 app_name = 'inventory'
 urlpatterns = [
+    path('warehouses/new/', workspace.warehouse_new, name='warehouse_new'),
     path('updates/', update_views.updates, name='updates'),
     path('updates/original/<int:pk>/delete/', update_views.delete_original, name='delete_original'),
     path('comparison/', RedirectView.as_view(pattern_name='inventory:updates', permanent=False), name='comparison'),

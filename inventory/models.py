@@ -1,3 +1,4 @@
+from .warehouses import warehouse_code
 from django.conf import settings
 from django.db import models
 import uuid
@@ -112,8 +113,8 @@ class StockDocument(models.Model):
     purchase_line = models.PositiveIntegerField(null=True, blank=True)
     receipt_key = models.UUIDField(null=True, blank=True, editable=False)
     item = models.ForeignKey(Item, on_delete=models.PROTECT)
-    warehouse = models.CharField('Склад', max_length=3, choices=[('PP1','PP1 · Asia Grade'),('PP2','PP2 · Rapida')])
-    destination = models.CharField('Склад получения', max_length=3, blank=True, choices=[('PP1','PP1 · Asia Grade'),('PP2','PP2 · Rapida')])
+    warehouse = models.CharField('Склад', max_length=32)
+    destination = models.CharField('Склад получения', max_length=32, blank=True)
     quantity = models.PositiveIntegerField('Количество')
     unit_cost = models.DecimalField('Себестоимость единицы, ₸', max_digits=14, decimal_places=2, null=True, blank=True)
     counterparty = models.CharField('Поставщик / основание', max_length=250, blank=True)
@@ -142,7 +143,7 @@ class StockEntry(models.Model):
 
     document = models.ForeignKey(StockDocument, on_delete=models.PROTECT, related_name='entries')
     effective_on = models.DateField(null=True, editable=False)
-    warehouse = models.CharField(max_length=7, choices=[('PP1','PP1'),('PP2','PP2'),('TRANSIT','В пути'),('DAMAGED','Брак')])
+    warehouse = models.CharField(max_length=32)
     quantity = models.IntegerField()
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -228,8 +229,8 @@ class GoodsDocument(models.Model):
     number = models.CharField('Номер накладной / документа', max_length=120, blank=True)
     date = models.DateField('Дата документа')
     accepted_on = models.DateField('Дата фактической приёмки / отправки', null=True, blank=True)
-    warehouse = models.CharField('Склад', max_length=3, choices=[('PP1','PP1 · Asia Grade'),('PP2','PP2 · Rapida')])
-    destination = models.CharField('Склад получения', max_length=3, blank=True, choices=[('PP1','PP1 · Asia Grade'),('PP2','PP2 · Rapida')])
+    warehouse = models.CharField('Склад', max_length=32)
+    destination = models.CharField('Склад получения', max_length=32, blank=True)
     counterparty = models.CharField('Поставщик / основание', max_length=250, blank=True)
     purchase_order = models.ForeignKey('procurement.PurchaseOrder', null=True, blank=True, on_delete=models.PROTECT, related_name='goods_documents')
     request_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -294,3 +295,17 @@ class ReconciliationBaseline(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         constraints = [models.UniqueConstraint(fields=['as_of','rapida_batch','kaspi_batch','sales_batch'], name='inventory_recon_baseline_sources')]
+
+
+class Warehouse(models.Model):
+    """Additional physical warehouses; PP1/PP2 keep their existing codes."""
+    name = models.CharField('Название склада', max_length=150, unique=True)
+    code = models.CharField(max_length=32, unique=True, default=warehouse_code, editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name', 'pk']
+
+    def __str__(self):
+        return self.name

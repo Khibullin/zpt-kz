@@ -38,7 +38,14 @@ def attach(document, uploaded, user):
     return DocumentAttachment.objects.get_or_create(document=document, digest=hashlib.sha256(data).hexdigest(), defaults={'name': name, 'data': data, 'created_by': user})[0]
 
 
-def describe(bundle):
+def describe(bundle, warehouse_labels=None):
+    if warehouse_labels is None:
+        from .warehouses import BUILTIN_WAREHOUSES, warehouse_choices
+        warehouse_labels = dict(BUILTIN_WAREHOUSES)
+        if any(code and code not in warehouse_labels for code in (bundle.warehouse, bundle.destination)):
+            warehouse_labels = dict(warehouse_choices())
+    bundle.warehouse_label = warehouse_labels.get(bundle.warehouse, bundle.warehouse)
+    bundle.destination_label = warehouse_labels.get(bundle.destination, bundle.destination)
     from .labels import supplier_name
     bundle.supplier_label=supplier_name(bundle.counterparty) or 'Не указан'
     if bundle.evidence_only:
