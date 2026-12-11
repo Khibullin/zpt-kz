@@ -70,11 +70,13 @@ def _word_lines(xml):
     if len(paragraphs) > MAX_ROWS:
         raise ValidationError('Не более 20 000 строк.')
     lines = []
-    quantity_pattern = re.compile(r'(?P<quantity>\d+)\s*(?:штук[аи]?|шт\.?|pcs\.?)\s*$', re.I)
+    quantity_pattern = re.compile(r'(?<!\S)(?P<quantity>\d+)\s*(?:штук[аи]?|шт\.?|pcs\.?)\s*$', re.I)
     for paragraph in paragraphs:
         text = ''.join(node.text or '' for node in paragraph.findall('.//w:t', WORD_NS)).strip()
         match = quantity_pattern.search(text)
         if not match:
+            if re.search(r'(?:штук[аи]?|шт\.?|pcs\.?)\s*$', text, re.I):
+                raise ValidationError('В Word количество должно быть положительным целым числом: ' + text[:150])
             continue
         prefix = text[:match.start()].rstrip(' –—-:;,\t')
         tokens = re.findall(r'[\w][\w./-]*', prefix)

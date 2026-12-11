@@ -74,3 +74,10 @@ class ArchiveWordImportTests(TestCase):
         self.assertContains(response, 'Накладная перемещения XLSX / DOCX')
         self.assertContains(response, 'не изменяет остатки')
         self.assertFalse(GoodsDocument.objects.exists())
+
+
+    def test_fractional_or_negative_word_quantity_is_not_partially_imported(self):
+        for quantity in ['1,5', '1.5', '-5']:
+            response = self.submit(word_file(['4801012010 — 40 штук', 'T151109111 — '+quantity+' штук']))
+            self.assertContains(response, 'количество должно быть положительным целым числом')
+            self.assertFalse(GoodsDocument.objects.exists())
