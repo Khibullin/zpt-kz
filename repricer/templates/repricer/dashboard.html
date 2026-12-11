@@ -4,6 +4,8 @@
 {% block content %}
 <style>{% include 'procurement/buying_layout.css' %}{% include 'procurement/buying_table.css' %}
 .repricer-controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0}.repricer-controls label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#536b82}.repricer-controls input,.repricer-controls select{min-height:36px}.repricer-controls input[type=number]{width:100px}.repricer-controls input[type=file]{max-width:350px}.repricer-status{font-size:12px;color:#62748a;margin:8px 0}.repricer-table [hidden]{display:none!important}.repricer-table td.money strong{font-weight:700}.repricer-table .buying-title{color:#152d4c}.repricer-table .buying-more{color:#152d4c}.repricer-table .buying-more:hover{text-decoration:underline}
+.repricer-table tbody tr.pc-competitor-cheaper>td{background:#fff1f2}
+.repricer-table tbody tr.pc-competitor-cheaper:hover>td{background:#ffe4e6}
 </style>
 <div class="compact-dashboard">
 <header class="compact-header"><h1>Репрайсинг</h1><details class="panel" id="buying-policy" style="padding:5px 12px;margin:0 0 0 auto"><summary>Правила</summary>

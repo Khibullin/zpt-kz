@@ -121,6 +121,11 @@ def price_plan(batch, user=None):
             'competitor_seller': work_best['seller'] if work_best else '',
             'manual_price': manual_price, 'our_pack': our_pack, 'competitor_pack': competitor_pack,
             'confirmed': confirmed, 'calculated': calculated, 'normalized': normalized,
+            'competitor_cheaper': bool(
+                normalized is not None and record.price and normalized < record.price
+                and (our_pack == competitor_pack or confirmed)
+                and (manager_confirmed or (work and work.get('status') == 'verified'))
+            ),
             'new': proposed, 'delta': proposed - record.price if proposed is not None and record.price else None,
             'final': proposed if not reason else record.price,
             'discount_percent': str(percent),
