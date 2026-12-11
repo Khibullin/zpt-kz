@@ -1,8 +1,16 @@
 <script>
 (function () {
   let activeFilter = (document.getElementById('kaspi-price-panel')?.dataset || {}).activeFilter || 'all';
+  let cheaperFirst = (document.getElementById('kaspi-price-panel')?.dataset || {}).cheaperFirst === '1';
   function applyFilter() {
-    const rows = document.querySelectorAll('[data-review-row]');
+    const rows = [...document.querySelectorAll('[data-review-row]')];
+    const body = rows[0]?.parentNode;
+    if (body) rows.sort((a, b) => (cheaperFirst ? Number(b.dataset.competitorCheaper) - Number(a.dataset.competitorCheaper) : 0) || Number(a.dataset.listOrder) - Number(b.dataset.listOrder)).forEach(row => body.appendChild(row));
+    const orderButton = document.querySelector('button[data-cheaper-first]');
+    if (orderButton) {
+      orderButton.setAttribute('aria-pressed', String(cheaperFirst));
+      orderButton.classList.toggle('primary', cheaperFirst);
+    }
     let visible = 0;
     rows.forEach(row => {
       const show = activeFilter === 'all' || row.dataset[activeFilter] === '1';
@@ -14,8 +22,10 @@
     });
     const select = document.querySelector('[data-review-select]');
     if (select) select.value = activeFilter;
-    document.querySelectorAll('a[data-review-detail]').forEach(link => {
-      const url = new URL(link.href); url.searchParams.set('review', activeFilter); link.href = url.href;
+    document.querySelectorAll('a[data-review-detail], a[data-review-refresh]').forEach(link => {
+      const url = new URL(link.href); url.searchParams.set('review', activeFilter);
+      if (cheaperFirst) url.searchParams.set('cheaper_first', '1'); else url.searchParams.delete('cheaper_first');
+      link.href = url.href;
     });
     const count = document.querySelector('[data-review-count]');
     if (count) count.textContent = String(visible);
@@ -49,6 +59,14 @@
     const form = event.target.closest('[data-review-form]');
     if (form) { form.dataset.dirty = '1'; preview(form); }
   });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('button[data-cheaper-first]')) return;
+    cheaperFirst = !cheaperFirst;
+    applyFilter();
+    const url = new URL(window.location.href);
+    if (cheaperFirst) url.searchParams.set('cheaper_first', '1'); else url.searchParams.delete('cheaper_first');
+    window.history.replaceState(null, '', url);
+  });
   document.addEventListener('submit', async function (event) {
     const form = event.target;
     if (!form.closest('#kaspi-price-panel')) return;
@@ -61,6 +79,7 @@
       if (row) row.textContent = text;
     };
     const data = new FormData(form);
+    data.set('list_cheaper_first', cheaperFirst ? '1' : '0');
     if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
     const downloading = ['download', 'download_source'].includes(data.get('action'));
     if ((downloading || data.get('action') === 'save_percent') && document.querySelector('[data-review-form][data-dirty="1"]')) {

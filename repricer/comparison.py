@@ -14,6 +14,10 @@ def selected_filter(request):
     return value if value in FILTERS else 'all'
 
 
+def cheaper_first(request):
+    return request.POST.get('list_cheaper_first', request.GET.get('cheaper_first')) == '1'
+
+
 def comparison_context(request, panel, row_id):
     item = next((r for r in panel['plan'] if str(r['id']) == str(row_id)), None)
     if item is None:
@@ -25,8 +29,9 @@ def comparison_context(request, panel, row_id):
               ('Артикул', 'article'), ('Комплектность', 'pack'),
               ('Технические характеристики', 'characteristics')]
     active_filter = selected_filter(request)
+    order_query = '&cheaper_first=1' if cheaper_first(request) else ''
     return {'item': item, 'kaspi_price_panel': panel, 'active_filter': active_filter,
-            'list_url': reverse('repricer:dashboard') + '?review=' + active_filter + '#row-' + str(item['id']),
+            'list_url': reverse('repricer:dashboard') + '?review=' + active_filter + order_query + '#row-' + str(item['id']),
             'comparison_rows': [{'label': label, 'own': own[key],
                 'values': [{'key': o['key'], 'value': o.get(key, '')} for o in item['offers']]}
                 for label, key in fields]}

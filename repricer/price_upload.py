@@ -218,9 +218,11 @@ def price_panel(request, batch):
     monitored = bool((report and report.rows) or (batch and KaspiActiveExportRow.objects.filter(batch=batch).exclude(competitor_scan_status='').exists()))
     digest = plan_digest(batch, plan)
     downloaded = request.session.get('repricer_download_result', {})
-    from .comparison import selected_filter
+    from .comparison import selected_filter, cheaper_first
     return {
         'active_filter': selected_filter(request),
+        'cheaper_first': cheaper_first(request),
+        'cheaper_count': sum(bool(item['competitor_cheaper']) for item in plan),
         'plan': plan, 'eligible': eligible, 'skipped': len(plan) - len(eligible),
         'percent': report.discount_percent if report else Decimal('3'),
         'work_checked': len(report.rows) if report else 0,
@@ -257,8 +259,9 @@ def _panel_result(request, batch, status):
     messages.success(request, status)
     if request.POST.get('detail_row'):
         from django.urls import reverse
-        from .comparison import selected_filter
-        return redirect(reverse('repricer:comparison', args=[request.POST['detail_row']]) + '?review=' + selected_filter(request))
+        from .comparison import selected_filter, cheaper_first
+        order_query = '&cheaper_first=1' if cheaper_first(request) else ''
+        return redirect(reverse('repricer:comparison', args=[request.POST['detail_row']]) + '?review=' + selected_filter(request) + order_query)
     return _dashboard_redirect()
 
 

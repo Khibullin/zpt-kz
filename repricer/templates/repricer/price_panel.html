@@ -1,5 +1,5 @@
 {% load humanize l10n %}
-<section id="kaspi-price-panel" data-active-filter="{{ kaspi_price_panel.active_filter }}">
+<section id="kaspi-price-panel" data-active-filter="{{ kaspi_price_panel.active_filter }}" data-cheaper-first="{{ kaspi_price_panel.cheaper_first|yesno:'1,0' }}">
   <p id="kaspi-file-status" class="repricer-status" role="status" aria-live="polite">{% if not kaspi_price_panel.batch %}Загрузите ACTIVE для мониторинга.{% elif not kaspi_price_panel.monitored %}ACTIVE загружен. Ожидается проверка цен в Work.{% else %}Откройте «Подробнее», сравните карточки и сохраните решение.{% endif %}{% if kaspi_price_panel.downloaded %} Файл подготовлен: {{ kaspi_price_panel.downloaded.at }}, изменений: {{ kaspi_price_panel.downloaded.count }}.{% endif %}</p>
   {% if kaspi_price_panel.batch %}
   <div class="buying-filter-line"><form method="post" action="{% url 'repricer:prepare_prices' %}" class="repricer-controls">{% csrf_token %}
@@ -22,15 +22,15 @@
   {% elif kaspi_price_panel.unsupported_source %}<p>Загрузите ACTIVE в формате XLSX для формирования файла.</p>{% endif %}
   <form id="kaspi-export-form" method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
     <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
-    <div class="results-toolbar"><strong>Найдено <span data-review-count>{{ kaspi_price_panel.plan|length }}</span></strong><div class="actions"><button class="button primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
+    <div class="results-toolbar"><div class="actions"><strong>Найдено <span data-review-count>{{ kaspi_price_panel.plan|length }}</span></strong><button class="button" type="button" data-cheaper-first aria-pressed="{{ kaspi_price_panel.cheaper_first|yesno:'true,false' }}">Сначала дешевле нас · {{ kaspi_price_panel.cheaper_count }}</button></div><div class="actions"><button class="button primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
     {% if kaspi_price_panel.has_source %}<button class="button" name="action" value="download_source" type="submit">Скачать исходный ACTIVE</button>{% endif %}
-    <a class="button" href="{% url 'repricer:dashboard' %}">Обновить результаты</a></div></div>
+    <a class="button" data-review-refresh href="{% url 'repricer:dashboard' %}">Обновить результаты</a></div></div>
   </form>
   <p class="muted">В файл входят только подтверждённые изменения и сохранённые ручные цены. Остальные цены и остатки сохраняются.</p>
   <div class="tablewrap"><table class="repricer-table">
     <thead><tr><th>Товар / артикул</th><th>Наша цена, ₸</th><th>Конкурент, ₸</th><th>Компания конкурента</th><th>Новая цена, ₸</th><th>Решение</th></tr></thead>
     <tbody>{% for item in kaspi_price_panel.plan %}
-      <tr id="row-{{ item.id }}" data-review-row="{{ item.id }}" data-review="{{ item.filter_review|yesno:'1,0' }}" data-confirmed="{{ item.filter_confirmed|yesno:'1,0' }}" data-no_competitors="{{ item.offers|yesno:'0,1' }}" data-changes="{% if not item.reason %}1{% else %}0{% endif %}" class="{% if not item.reason %}pc-lower{% endif %}{% if item.competitor_cheaper %} pc-competitor-cheaper{% endif %}">
+      <tr id="row-{{ item.id }}" data-review-row="{{ item.id }}" data-list-order="{{ forloop.counter0 }}" data-competitor-cheaper="{{ item.competitor_cheaper|yesno:'1,0' }}" data-review="{{ item.filter_review|yesno:'1,0' }}" data-confirmed="{{ item.filter_confirmed|yesno:'1,0' }}" data-no_competitors="{{ item.offers|yesno:'0,1' }}" data-changes="{% if not item.reason %}1{% else %}0{% endif %}" class="{% if not item.reason %}pc-lower{% endif %}{% if item.competitor_cheaper %} pc-competitor-cheaper{% endif %}">
         <td class="product"><div class="buying-compact-product">{% if item.own_photo %}<img class="buying-thumb" src="{{ item.own_photo }}" alt="Фото товара" width="56" height="56" loading="lazy">{% else %}<span class="buying-thumb buying-no-photo">Нет фото</span>{% endif %}<div class="buying-compact-desc"><a class="buying-title" data-review-detail href="{% url 'repricer:comparison' item.id %}?review={{ kaspi_price_panel.active_filter }}">{{ item.title }}</a><span class="buying-code">{{ item.brand|default:'Производитель не указан' }} · {{ item.article }}</span><small>Загружено {{ kaspi_price_panel.batch.finished_at|date:"d.m.Y" }}</small><span class="buying-card-title">SKU {{ item.sku }}</span><a class="buying-more" data-review-detail href="{% url 'repricer:comparison' item.id %}?review={{ kaspi_price_panel.active_filter }}">Подробнее</a></div></div></td>
         <td class="money">{{ item.current|default_if_none:'—'|intcomma }}</td>
         <td class="money">{{ item.minimum|default_if_none:'—'|intcomma }}{% if item.minimum and item.our_pack != item.competitor_pack %}<small>За наш комплект: {{ item.normalized|floatformat:2|intcomma }} ₸</small>{% endif %}</td>
