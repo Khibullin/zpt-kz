@@ -133,9 +133,34 @@ def updates(request):
     from procurement.staff_access import allowed
     can_sales=allowed(request.user,'money')
     can_set_baseline=can_sales and allowed(request.user,'reconciliation','change')
+    can_apply_stock=allowed(request.user,'reconciliation','change') and allowed(request.user,'stock','change')
     baseline_post=request.method=='POST' and request.POST.get('action')=='baseline'
-    form=UpdateForm(None if baseline_post else request.POST or None,request.FILES or None)
+    stock_action=request.POST.get('action') if request.method=='POST' else ''
+    stock_review=None
+    form=UpdateForm(None if baseline_post or stock_action in ('stock_review','stock_confirm') else request.POST or None,request.FILES or None)
     baseline_form=BaselineForm(request.POST if baseline_post else None) if can_sales else None
+    if stock_action in ('stock_review','stock_confirm'):
+        if not can_apply_stock or (request.POST.get('sales') and not can_sales):
+            from django.http import HttpResponseForbidden
+            return HttpResponseForbidden('Нет права подтверждать изменения складских остатков.')
+        from .stock_confirmation import source_batches, stock_plan, review_token, confirm_stock
+        try:
+            if stock_action=='stock_review':
+                rapida,kaspi,sales=source_batches(request.POST.get('rapida'),request.POST.get('kaspi'),request.POST.get('sales'))
+                stock_review=stock_plan(rapida,kaspi,sales)
+                stock_review['token']=review_token(stock_review,request.user)
+            else:
+                with transaction.atomic():
+                    plan,changed=confirm_stock(request.POST.get('stock_token',''),request.user)
+                    if plan['sales']:
+                        rapida,kaspi,sales=source_batches(plan['rapida'],plan['kaspi'],plan['sales'])
+                        create_baseline(rapida.as_of,rapida,kaspi,sales,request.user)
+                messages.success(request,f'Сверка подтверждена. Остатки PP2 обновлены: {changed} товаров. '
+                    f'Без изменения: {plan["eligible"]-changed}. Осталось на проверке: {plan["skipped"]}. '
+                    'Продажи повторно не списывались. Результат доступен в «Товары и остатки».')
+                return redirect('inventory:items')
+        except (ValueError,ValidationError) as exc:
+            messages.error(request,' '.join(exc.messages) if isinstance(exc,ValidationError) else str(exc))
     if baseline_post:
         if not can_set_baseline:
             from django.http import HttpResponseForbidden
@@ -282,7 +307,8 @@ def updates(request):
         'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters,
         'history_page':history_page,'history_querystring':history_params.urlencode(),
         'checkpoint_history':ReconciliationBaseline.objects.values('pk','as_of','created_at').order_by('-as_of','-pk')[:5] if can_sales else [],
-        'baseline':baseline,'baseline_form':baseline_form,'can_set_baseline':can_set_baseline})
+        'baseline':baseline,'baseline_form':baseline_form,'can_set_baseline':can_set_baseline,
+        'stock_review':stock_review,'can_apply_stock':can_apply_stock})
 
 
 @never_cache

@@ -297,6 +297,22 @@ class ReconciliationBaseline(models.Model):
         constraints = [models.UniqueConstraint(fields=['as_of','rapida_batch','kaspi_batch','sales_batch'], name='inventory_recon_baseline_sources')]
 
 
+class ReconciliationStockChange(models.Model):
+    """One approved Rapida target per item; later sales never reopen that target."""
+    rapida_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+')
+    kaspi_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+')
+    sales_batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='+', null=True)
+    item = models.ForeignKey(Item, on_delete=models.PROTECT)
+    document = models.OneToOneField(StockDocument, on_delete=models.PROTECT, null=True)
+    previous_quantity = models.IntegerField()
+    target_quantity = models.PositiveIntegerField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['rapida_batch', 'item'], name='inventory_recon_stock_once')]
+
+
 class Warehouse(models.Model):
     """Additional physical warehouses; PP1/PP2 keep their existing codes."""
     name = models.CharField('Название склада', max_length=150, unique=True)

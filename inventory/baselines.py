@@ -137,8 +137,11 @@ def add_rollforward(analysis, baseline):
     quantities=defaultdict(lambda:dict(incoming=0,outgoing=0,sales_since=0,sold=0,returns_review=0,issues=[]))
     physical_orders=set();unmapped_moves=0
     # Every entry is counted once; only entries created after the checkpoint.
+    from .models import ReconciliationStockChange
+    same_snapshot_docs=ReconciliationStockChange.objects.filter(rapida_batch=baseline.rapida_batch,
+        document__isnull=False).values('document_id')
     for e in StockEntry.objects.filter(pk__gt=baseline.ledger_cursor,warehouse='PP2',
-            effective_on__gte=baseline.as_of,effective_on__lte=through).select_related('document'):
+            effective_on__gte=baseline.as_of,effective_on__lte=through).exclude(document_id__in=same_snapshot_docs).select_related('document'):
         mapped=item_openings.get(e.document.item_id)
         if not mapped:unmapped_moves+=1;continue
         code,factor=mapped

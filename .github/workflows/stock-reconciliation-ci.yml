@@ -10,6 +10,9 @@ on:
       - 'inventory/test_stock_reconciliation.py'
       - 'inventory/test_baselines.py'
       - 'inventory/baselines.py'
+      - 'inventory/stock_confirmation.py'
+      - 'inventory/test_stock_confirmation.py'
+      - 'inventory/migrations/0025_reconciliation_stock_change.py'
       - 'inventory/models.py'
       - 'inventory/importing.py'
       - 'inventory/migrations/0020_reconciliationbaseline.py'
@@ -32,4 +35,4 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py check --settings=backend.settings_ui_ci
-      - run: python manage.py test inventory.test_stock_reconciliation inventory.test_reconciliation_filters inventory.test_baselines --settings=backend.settings_ui_ci --noinput
+      - run: python manage.py test inventory.test_stock_reconciliation inventory.test_reconciliation_filters inventory.test_baselines inventory.test_stock_confirmation --settings=backend.settings_ui_ci --noinput

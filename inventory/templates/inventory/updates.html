@@ -99,6 +99,20 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 {% if history_page.has_next %}<a href="?{% if history_querystring %}{{ history_querystring }}&amp;{% endif %}history_page={{ history_page.next_page_number }}#upload-history">Следующие</a>{% endif %}
 </nav>{% endif %}
 </section>
+{% if stock_review %}
+<section class="panel" id="stock-confirmation">
+<h2>Обновление основного учёта PP2</h2>
+<p>Остаток будет приведён к Rapida на {{ stock_review.as_of }}. Изменятся {{ stock_review.changed }} товаров; без изменения — {{ stock_review.unchanged }}. На проверке — {{ stock_review.skipped }}. Уже применено — {{ stock_review.already }}.</p>
+<p>Продажи уже учтены в Rapida и повторно не списываются. PP1 сохраняется. При добавлении излишка закупочная цена не придумывается.</p>
+<div class="tablewrap"><table><thead><tr><th>Артикул / код Rapida</th><th>Товар</th><th>Было в учёте PP2</th><th>Станет</th><th>Изменение</th><th>Примечание</th></tr></thead><tbody>
+{% for row in stock_review.rows %}<tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.before|default_if_none:'—' }}</td><td>{{ row.target|default_if_none:'—' }}</td><td>{{ row.delta|default_if_none:'—' }}</td><td>{{ row.reason|default:'Применить' }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if stock_review.eligible %}<form method="post" action="{% url 'inventory:updates' %}">{% csrf_token %}
+<input type="hidden" name="stock_token" value="{{ stock_review.token }}"><input type="hidden" name="sales" value="{{ stock_review.sales|default_if_none:'' }}">
+<button name="action" value="stock_confirm" type="submit">Подтвердить сверку и обновить учёт</button>
+</form>{% endif %}
+</section>
+{% endif %}
 {% if baseline_form %}
 <section class="panel" id="reconciliation-baseline">
 <h2>Контрольная точка{% if baseline %} №{{ baseline.pk }} на {{ baseline.as_of|date:'d.m.Y' }}{% endif %}</h2>
@@ -178,7 +192,7 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 <nav class="check-pagination" aria-label="Страницы результатов"><span>Страница {{ result_page.number }} из {{ result_page.paginator.num_pages }}</span>{% if result_page.has_previous %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.previous_page_number }}#stock-results">Назад</a>{% endif %}{% if result_page.has_next %}<a href="?{{ result_filters.querystring }}&amp;page={{ result_page.next_page_number }}#stock-results">Далее</a>{% endif %}</nav>
 {% if can_set_baseline and baseline %}<form method="post" class="check-actions" action="{% url 'inventory:updates' %}">{% csrf_token %}
 <input type="hidden" name="as_of" value="{{ analysis.comparison_dates.rapida|date:'Y-m-d' }}"><input type="hidden" name="rapida" value="{{ analysis.sources.pp2.batch.pk }}"><input type="hidden" name="kaspi" value="{{ analysis.sources.stock.batch.pk }}"><input type="hidden" name="sales" value="{{ analysis.sources.sales.batch.pk }}">
-<button type="submit" name="action" value="baseline" {% if not analysis.can_fix %}disabled{% endif %}>Зафиксировать сверку</button><span class="check-small">Новая сверка станет предыдущей. История сохраняется.{% if not analysis.can_fix %} Нужны три файла на одну дату.{% endif %}</span>
+<button type="submit" name="action" value="baseline" {% if not analysis.can_fix %}disabled{% endif %}>Сохранить только контрольную точку</button><span class="check-small">Без изменения учётных остатков.{% if not analysis.can_fix %} Нужны три файла на одну дату.{% endif %}</span>
 </form>{% endif %}
 </section>
 {% endif %}
@@ -187,7 +201,12 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 <form method="post" action="{% url 'inventory:delete_original' b.latest.pk %}" onsubmit="return confirm('Удалить сохранённый Excel-файл? Учётные данные останутся.');">{% csrf_token %}<input type="hidden" name="confirm" value="delete_original">{{ b.latest.filename }} <button class="secondary" type="submit">Удалить оригинал</button></form>
 {% endif %}{% endfor %}
 </details>
-<p class="check-small">Сверка только анализирует данные и не меняет складские остатки.</p>
+{% if can_apply_stock and analysis.sources.pp2.batch and analysis.sources.stock.batch %}
+<form method="post" action="{% url 'inventory:updates' %}#stock-confirmation" class="check-actions">{% csrf_token %}
+<input type="hidden" name="rapida" value="{{ analysis.sources.pp2.batch.pk }}"><input type="hidden" name="kaspi" value="{{ analysis.sources.stock.batch.pk }}"><input type="hidden" name="sales" value="{{ analysis.sources.sales.batch.pk|default:'' }}">
+<button name="action" value="stock_review" type="submit">Подтвердить сверку: проверить изменения учёта</button>
+</form>{% endif %}
+<p class="check-small">Загрузка и анализ не меняют складской журнал. После проверки изменений и подтверждения остатки PP2 обновляются по Rapida. Продажи повторно не списываются; отсутствие строки не считается нулём.</p>
 </div>
 <script>document.querySelectorAll('#stock-desk .clear-file').forEach(function(button){button.addEventListener('click',function(){var input=button.closest('.check-source').querySelector('input[type=file]');if(input)input.value='';});});</script>
 {% endblock %}

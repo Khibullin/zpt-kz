@@ -159,6 +159,10 @@ def requirements(request, kwargs):
             if is_sales or 'sales_file' in request.FILES: extra.append(('money','view'))
             if request.method == 'POST':
                 action = 'add'
+                if request.POST.get('action') in {'stock_review','stock_confirm'}:
+                    action = 'change'
+                    extra.append(('stock','change'))
+                    if request.POST.get('sales'): extra.append(('money','view'))
                 if 'sales_file' in request.FILES: extra.append(('money','add'))
                 preview_id = request.POST.get('preview_id') or request.GET.get('preview')
                 if preview_id:
