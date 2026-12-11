@@ -13,14 +13,16 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from .permissions import accounting_access
-from .models import ImportBatch,ImportPreview,PreviewFile,StockSnapshot,KaspiOperation,Item,ItemAlias,StockEntry,ReconciliationBaseline
+from .models import ImportBatch,ImportPreview,PreviewFile,StockSnapshot,KaspiOperation,Item,ItemAlias,StockEntry,ReconciliationBaseline,OperationalEvidence
 from .importing import parse_file,import_file
 from .baselines import current_baseline, create_baseline, add_rollforward
 
 SOURCES=[('pp1','Остатки PP1','Файл PP1 после перемещения: Артикул, PP1 после, шт.'),
          ('pp2','Остатки PP2 · Rapida','Артикул или Штрихкод Rapida, Количество. Можно добавить Название и Бренд.'),
          ('stock','Остатки товаров Kaspi','Выгрузка Kaspi: SKU, model, brand, price, PP1, PP2. Используется количество из PP2.'),
-         ('sales','Финансовый отчёт Kaspi','Исходный отчёт Kaspi с датой операции, номером заказа, продажами и комиссиями.')]
+         ('sales','Финансовый отчёт Kaspi','Исходный отчёт Kaspi с датой операции, номером заказа, продажами и комиссиями.'),
+         ('orders','Заказы Kaspi','Номер заказа, SKU, Количество, Статус, Дата и время. Дополнительно: ID строки, Наименование. Статус: completed / delivered / fulfilled либо выдан / доставлен / завершён; резерв: reserved / new / accepted / processing либо новый / принят / в обработке / резерв. Отменённые строки: cancelled / отменён.'),
+         ('rapida_events','Движения и резервы Rapida','ID события, Артикул, Тип движения, Количество, Статус, Дата и время. Тип: Приход, Отгрузка, Возврат, Резерв, Снятие резерва. Для снятия резерва используйте тот же ID события. Дополнительно: Номер заказа, ID строки, Наименование. Дата и время: ДД.ММ.ГГГГ ЧЧ:ММ:СС.')]
 LABELS={kind:label for kind,label,_ in SOURCES}
 
 
@@ -29,6 +31,7 @@ class UpdateForm(forms.Form):
         super().__init__(*args,**kwargs)
         for kind,label,_ in SOURCES:
             self.fields[kind+'_file']=forms.FileField(label='Файл XLSX',required=False,widget=forms.ClearableFileInput(attrs={'accept':'.xlsx'}))
+            self.fields[kind+'_time']=forms.DateTimeField(label='Время формирования файла',required=False,widget=forms.DateTimeInput(format='%Y-%m-%dT%H:%M',attrs={'type':'datetime-local'}))
             self.fields[kind+'_date']=forms.DateField(label='Дата данных в файле',required=False,initial=timezone.localdate,widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
     def clean(self):
         data=super().clean();chosen=False
@@ -37,6 +40,8 @@ class UpdateForm(forms.Form):
             if file:
                 chosen=True
                 if not data.get(kind+'_date'):self.add_error(kind+'_date','Укажите дату исходных данных.')
+                observed=data.get(kind+'_time')
+                if observed and data.get(kind+'_date') and observed.date()!=data[kind+'_date']:self.add_error(kind+'_time','Дата и время должны соответствовать дате данных.')
                 if file.size>10*1024*1024:self.add_error(kind+'_file','Максимальный размер файла — 10 МБ.')
         if not chosen:raise ValidationError('Выберите хотя бы один файл.')
         return data
@@ -57,6 +62,8 @@ class BaselineForm(forms.Form):
 
 
 def review_metrics(kind, rows):
+    if kind in ('orders','rapida_events'):
+        return {'assortment':len({r['sku'] for r in rows}),'quantity':None,'orders':len({r['order_id'] for r in rows if r['order_id']})}
     if kind == 'sales':
         dates=[r['occurred_on'] for r in rows if r.get('occurred_on')]
         revenue=[r['revenue'] for r in rows if r.get('revenue') is not None]
@@ -76,6 +83,8 @@ def review_metrics(kind, rows):
 
 def batch_metrics(kind,batch):
     if not batch:return {}
+    if kind in ('orders','rapida_events'):
+        return {'assortment':OperationalEvidence.objects.filter(batch=batch).values('sku').distinct().count()}
     if kind=='sales':
         qs=KaspiOperation.objects.filter(batch=batch)
         a=qs.aggregate(total_amount=Sum('revenue'),period_start=Min('occurred_on'),period_end=Max('occurred_on'))
@@ -94,6 +103,9 @@ def batch_metrics(kind,batch):
 def file_review(kind,raw):
     rows=parse_file(raw,kind)
     out={'kind':kind,'label':LABELS[kind],'count':len(rows),'rows':rows[:8], 'metrics':review_metrics(kind,rows)}
+    if kind in ('orders','rapida_events'):
+        out.update(new=len(rows),unchanged=0,changed=0,removed=0,conflicts=[])
+        return out
     if kind=='sales':
         known=set(KaspiOperation.objects.filter(fingerprint__in=[r['fingerprint'] for r in rows]).values_list('fingerprint',flat=True))
         out.update(new=sum(r['fingerprint'] not in known for r in rows),unchanged=sum(r['fingerprint'] in known for r in rows),changed=0,removed=0,conflicts=[])
@@ -152,7 +164,7 @@ def updates(request):
             else:
                 with transaction.atomic():
                     plan,changed=confirm_stock(request.POST.get('stock_token',''),request.user)
-                    if plan['sales']:
+                    if plan['sales'] and not plan['skipped']:
                         rapida,kaspi,sales=source_batches(plan['rapida'],plan['kaspi'],plan['sales'])
                         create_baseline(rapida.as_of,rapida,kaspi,sales,request.user)
                 messages.success(request,f'Сверка подтверждена. Остатки PP2 обновлены: {changed} товаров. '
@@ -186,7 +198,7 @@ def updates(request):
                 # Validate the entire selection again before any imports are committed.
                 for f in files:parse_file(bytes(f.data),f.kind)
                 for f in files:
-                    batch,count=import_file(bytes(f.data),f.kind,f.filename,f.as_of,request.user)
+                    batch,count=import_file(bytes(f.data),f.kind,f.filename,f.as_of,request.user,observed_at=f.observed_at)
                     f.result=f'Загрузка №{batch.pk}: новых строк {count}.' if count else f'Файл уже загружен. Новых строк нет (загрузка №{batch.pk}).'
                     f.data=b'';f.save(update_fields=['result','data'])
                 preview.committed_at=timezone.now();preview.save(update_fields=['committed_at'])
@@ -211,7 +223,7 @@ def updates(request):
             with transaction.atomic():
                 totals=[]
                 for kind,name,as_of,raw in selected:
-                    batch,count=import_file(raw,kind,name,as_of,request.user)
+                    batch,count=import_file(raw,kind,name,as_of,request.user,observed_at=form.cleaned_data.get(kind+'_time'))
                     result=f'сохранено {count} строк' if count else 'уже загружен, без дублей'
                     totals.append(f'{LABELS[kind]} — {batch.filename} (№{batch.pk}): {result}')
             messages.success(request,'Проверено и сохранено. '+', '.join(totals)+'. Повторные файлы не дублируются.')
@@ -231,7 +243,7 @@ def updates(request):
             with transaction.atomic():
                 ImportPreview.objects.filter(created_at__lt=timezone.now()-timedelta(days=1)).delete()
                 preview=ImportPreview.objects.create(user=request.user)
-                for kind,name,as_of,raw in selected:PreviewFile.objects.create(preview=preview,kind=kind,filename=name[:255],as_of=as_of,data=raw)
+                for kind,name,as_of,raw in selected:PreviewFile.objects.create(preview=preview,kind=kind,filename=name[:255],as_of=as_of,data=raw,observed_at=form.cleaned_data.get(kind+'_time'))
             return redirect(reverse('inventory:updates')+'?preview='+str(preview.pk))
     if preview and not expired:
         for f in preview.files.all():
@@ -246,9 +258,9 @@ def updates(request):
     for kind,label,hint in SOURCES:
         if kind=='pp1' or (kind=='sales' and not sales_mode):continue
         latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first()
-        count=(KaspiOperation.objects.filter(batch=latest).count() if kind=='sales' else StockSnapshot.objects.filter(batch=latest).count()) if latest else 0
+        count=(KaspiOperation.objects.filter(batch=latest).count() if kind=='sales' else OperationalEvidence.objects.filter(batch=latest).count() if kind in ('orders','rapida_events') else StockSnapshot.objects.filter(batch=latest).count()) if latest else 0
         if latest and latest.source_rows is not None:count=latest.source_rows
-        blocks.append({'kind':kind,'label':label,'hint':hint,'file':form[kind+'_file'],'date':form[kind+'_date'],'latest':latest,'count':count,'focus':request.GET.get('section')==kind,'metrics':batch_metrics(kind,latest)})
+        blocks.append({'kind':kind,'label':label,'hint':hint,'file':form[kind+'_file'],'date':form[kind+'_date'],'time':form[kind+'_time'],'latest':latest,'count':count,'focus':request.GET.get('section')==kind,'metrics':batch_metrics(kind,latest)})
     from .check_workspace import analyze
     from django.core.paginator import Paginator
     chosen=request.GET.getlist('source')
@@ -288,7 +300,7 @@ def updates(request):
     # Visible, paginated import history. Never fetch archived XLSX bytes here.
     history_kinds=[b['kind'] for b in blocks]
     history=ImportBatch.objects.filter(kind__in=history_kinds).values(
-        'pk','kind','filename','as_of','created_at','source_rows','period_start','period_end').order_by('-created_at','-pk')
+        'pk','kind','filename','as_of','observed_at','created_at','source_rows','period_start','period_end').order_by('-created_at','-pk')
     history_page=Paginator(history,5).get_page(request.GET.get('history_page'))
     history_ids=[b['pk'] for b in history_page]
     stock_counts=dict(StockSnapshot.objects.filter(batch_id__in=history_ids).values_list(
@@ -297,12 +309,13 @@ def updates(request):
         'batch_id').annotate(total=Count('pk'))) if sales_mode else {}
     current_ids={b['latest'].pk for b in blocks if b['latest']}
     for b in history_page:
-        b['label']='Rapida PP2' if b['kind']=='pp2' else 'Kaspi PP2' if b['kind']=='stock' else 'Продажи Kaspi'
+        b['label']=LABELS[b['kind']]
         b['rows']=b['source_rows'] if b['source_rows'] is not None else (sales_counts if b['kind']=='sales' else stock_counts).get(b['pk'],0)
         b['current']=b['pk'] in current_ids
     history_params=request.GET.copy()
     for key in ('history_page','export'):history_params.pop(key,None)
-    return render(request,'inventory/updates.html',{'form':form,'blocks':blocks,'preview':preview,
+    from .kaspi_links import review_groups
+    return render(request,'inventory/updates.html',{'kaspi_groups':review_groups(),'form':form,'blocks':blocks,'preview':preview,
         'reviews':reviews,'expired':expired,'analysis':analysis,'result_page':result_page,
         'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters,
         'history_page':history_page,'history_querystring':history_params.urlencode(),

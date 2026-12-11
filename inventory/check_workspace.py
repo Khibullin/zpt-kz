@@ -104,6 +104,9 @@ def analyze(chosen, batches=None):
         result['warning']+=' Даты остатков различаются: Rapida '+rapida['batch'].as_of.strftime('%d.%m.%Y')+'; Kaspi '+kaspi['batch'].as_of.strftime('%d.%m.%Y')+'.'
 
     # Confirmed source aliases take precedence. Exact unique article or code is provisional.
+    from .kaspi_links import catalog_links, group_quantity
+    catalog_owners=catalog_links()
+    inventory_items={i.pk:i for i in Item.objects.all()}
     aliases={(a.source,a.code.strip()):(a.item_id,a.multiplier) for a in ItemAlias.objects.all()}
     articles=defaultdict(set)
     item_articles={}
@@ -118,6 +121,8 @@ def analyze(chosen, batches=None):
             alias=aliases.get((source,code))
             if alias:
                 key=('item',alias[0]);factor=alias[1];method='Подтверждённый код'
+            elif source=='kaspi' and code in catalog_owners:
+                key=('item',catalog_owners[code]);factor=1;method='Подтверждённый код'
             elif len(articles.get(code,set()))==1:
                 key=('item',next(iter(articles[code])));factor=1;method='Точный артикул (предварительно)'
             else:
@@ -130,6 +135,10 @@ def analyze(chosen, batches=None):
     for key in sorted(set(left)|set(right),key=str):
         a=left.get(key,[]);b=right.get(key,[])
         la=a[0] if len(a)==1 else None;lb=b[0] if len(b)==1 else None
+        group_confirmed=False
+        if len(b)>1 and key[0]=='item' and key[1] in inventory_items:
+            qty,group_confirmed=group_quantity(inventory_items[key[1]],b)
+            if group_confirmed:lb={'qty':qty,'name':' / '.join(r['name'] for r in b),'code':', '.join(r['code'] for r in b),'method':'Подтверждённый код'}
         if key in uncertain:
             reason='Неоднозначное сопоставление артикула';result['unmatched']+=1
         elif la is None or lb is None:
@@ -147,10 +156,11 @@ def analyze(chosen, batches=None):
         if len(a)==1 and len(b)==1 and (la['method']!='Подтверждённый код' or lb['method']!='Подтверждённый код'):
             reason+=' · связь предварительная'
         provisional=bool(la and lb and (la['method']!='Подтверждённый код' or lb['method']!='Подтверждённый код'))
-        status=('review' if key in uncertain or len(a)>1 or len(b)>1 else 'missing_rapida' if not a else
+        status=('review' if key in uncertain or len(a)>1 or (len(b)>1 and not group_confirmed) else 'missing_rapida' if not a else
                 'missing_kaspi' if not b else 'review' if la['qty'] is None or lb['qty'] is None else
                 'different' if la['qty']!=lb['qty'] else 'matched')
         result['comparisons'].append({
+            'group_confirmed':group_confirmed,
             'article':item_articles.get(key[1],'') if key[0]=='item' else '',
             'status':status,'needs_review':status=='review' or provisional,
             'rapida_code':', '.join(r['code'] for r in a),

@@ -9,7 +9,7 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 from django.db import transaction
 from catalog.retired_maintenance_kits import retired_kit
-from .models import ImportBatch, StockSnapshot, KaspiOperation, RapidaReference
+from .models import ImportBatch, StockSnapshot, KaspiOperation, RapidaReference, OperationalEvidence
 
 def money(value, nullable=False):
     if value is None or value == '':
@@ -37,7 +37,10 @@ def parse_file(raw, kind):
         if len(rows)>20000:
             raise ValueError('Не более 20 000 строк за загрузку')
         result = []
-        if kind == 'stock':
+        if kind in ('orders','rapida_events'):
+            from .evidence_import import parse_evidence
+            result=parse_evidence(rows,kind)
+        elif kind == 'stock':
             if list(rows[0][:6]) != ['SKU','model','brand','price','PP1','PP2']:
                 raise ValueError('Ожидается выгрузка остатков Kaspi с колонками SKU, model, brand, price, PP1, PP2')
             seen = set()
@@ -148,12 +151,27 @@ def parse_file(raw, kind):
         workbook.close()
 
 @transaction.atomic
-def import_file(raw, kind, filename, as_of, user):
+def import_file(raw, kind, filename, as_of, user, observed_at=None):
     parsed = parse_file(raw, kind)
-    dates=[r['occurred_on'] for r in parsed if r.get('occurred_on')]
-    metadata=dict(source_rows=len(parsed),period_start=min(dates) if dates else None,period_end=max(dates) if dates else None)
+    if kind in ('orders','rapida_events'):
+        # Serialize evidence revisions with final stock confirmation.
+        from .models import Item
+        list(Item.objects.select_for_update().order_by('pk').values_list('pk',flat=True))
+    if observed_at and observed_at.date()!=as_of:
+        raise ValueError('Время формирования и дата данных должны относиться к одному дню.')
+    if kind in ('orders','rapida_events') and any(r['occurred_at'].date()>as_of for r in parsed):
+        raise ValueError('В файле есть события после даты исходных данных.')
+    if observed_at and kind in ('orders','rapida_events') and any(r['occurred_at']>observed_at for r in parsed):
+        raise ValueError('Время события позже времени формирования файла.')
+    dates=[r.get('occurred_on') or r['occurred_at'].date() for r in parsed if r.get('occurred_on') or r.get('occurred_at')]
+    metadata=dict(observed_at=observed_at,source_rows=len(parsed),period_start=min(dates) if dates else None,period_end=max(dates) if dates else None)
     batch, created = ImportBatch.objects.get_or_create(kind=kind, digest=hashlib.sha256(raw).hexdigest(), defaults=dict(filename=filename[:255], as_of=as_of, created_by=user, original_data=raw, **metadata))
     if not created:
+        if observed_at and batch.observed_at and observed_at!=batch.observed_at:
+            raise ValueError('Для этого файла уже сохранено другое время формирования. Исходные данные не перезаписаны.')
+        if observed_at and not batch.observed_at:
+            batch.observed_at=observed_at
+            batch.save(update_fields=['observed_at'])
         if not batch.original_data:
             batch.original_data=raw
             batch.save(update_fields=['original_data'])
@@ -163,7 +181,10 @@ def import_file(raw, kind, filename, as_of, user):
         return batch, 0
     count = 0
     for data in parsed:
-        if kind in ['stock','pp1','pp2']:
+        if kind in ('orders','rapida_events'):
+            OperationalEvidence.objects.create(batch=batch,**data)
+            count+=1
+        elif kind in ['stock','pp1','pp2']:
             StockSnapshot.objects.create(batch=batch, warehouse='PP1' if kind == 'pp1' else 'PP2', **data)
             count += 1
         elif kind == 'rapida':

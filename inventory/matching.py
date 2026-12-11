@@ -18,6 +18,8 @@ def reconciliation_rows():
     pp2=ImportBatch.objects.defer('original_data').filter(kind='stock').order_by('-as_of','-pk').first()
     rapida=ImportBatch.objects.defer('original_data').filter(kind='pp2').order_by('-as_of','-pk').first()
     articles=sorted(set(Item.objects.exclude(article='').values_list('article',flat=True)) | (set(StockSnapshot.objects.filter(batch=pp1).values_list('sku',flat=True)) if pp1 else set()))
+    from .kaspi_links import catalog_links
+    catalog_owners=catalog_links()
     mapped={(a.source,a.code):a for a in ItemAlias.objects.select_related('item')}
     refs=defaultdict(list)
     for r in RapidaReference.objects.select_related('batch').defer('batch__original_data').order_by('-batch__as_of','-batch_id','pk'):
@@ -26,7 +28,7 @@ def reconciliation_rows():
     for snapshot in StockSnapshot.objects.filter(batch_id__in=[b.pk for b in [pp1,pp2,rapida] if b]).select_related('batch').defer('batch__original_data').order_by('warehouse','sku'):
         source='pp1' if snapshot.warehouse=='PP1' else 'rapida' if snapshot.batch.kind=='pp2' else 'kaspi'
         candidates=[snapshot.sku] if source=='pp1' else candidate_articles(snapshot.sku,snapshot.name,articles)
-        result.append({'snapshot':snapshot,'source':source,'candidates':candidates,'alias':mapped.get((source,snapshot.sku)), 'references':refs.get(normalized(candidates[0]),[]) if len(candidates)==1 else []})
+        result.append({'snapshot':snapshot,'source':source,'candidates':candidates,'alias':mapped.get((source,snapshot.sku)), 'catalog_item':catalog_owners.get(snapshot.sku) if source=='kaspi' else None, 'references':refs.get(normalized(candidates[0]),[]) if len(candidates)==1 else []})
     groups=defaultdict(list)
     for row in result:
         if row['source']=='kaspi' and len(row['candidates'])==1:groups[row['candidates'][0]].append(row)
@@ -54,6 +56,11 @@ def confirm_mapping(snapshot_id, item, multiplier, user, unit=None):
     if alias:
         if alias.item_id!=item.pk or alias.multiplier!=multiplier:raise ValidationError('Код уже связан иначе. Существующая связь не перезаписана.')
         return alias,False
+    if source=='kaspi' and item.catalog_product_id:
+        from catalog.models import ProductKaspiListing
+        if ProductKaspiListing.objects.filter(master_sku=snapshot.sku).exclude(product_id=item.catalog_product_id).exists():
+            raise ValidationError('SKU каталога уже связан с другим товаром.')
+        ProductKaspiListing.objects.get_or_create(product_id=item.catalog_product_id,master_sku=snapshot.sku,defaults={'merchant_sku':item.article,'publish_to_kaspi':False})
     alias=ItemAlias.objects.create(source=source,code=snapshot.sku,item=item,multiplier=multiplier,confirmed_by=user)
     return alias,True
 

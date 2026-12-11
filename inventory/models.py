@@ -17,6 +17,7 @@ class ImportBatch(models.Model):
     source_rows = models.PositiveIntegerField(null=True, editable=False)
     period_start = models.DateField(null=True, editable=False)
     period_end = models.DateField(null=True, editable=False)
+    observed_at = models.DateTimeField('Время формирования источника', null=True, blank=True)
     class Meta:
         constraints = [models.UniqueConstraint(fields=['kind', 'digest'], name='inventory_unique_import')]
 
@@ -65,8 +66,36 @@ class Item(models.Model):
     article = models.CharField('Артикул', max_length=120, blank=True)
     unit = models.CharField('Единица учёта', max_length=15, choices=[('pending','Единица не подтверждена'),('piece','Штука'),('set','Комплект')], default='piece')
     preparation = models.JSONField(default=dict, blank=True, editable=False)
+    catalog_product = models.ForeignKey('catalog.Product', null=True, blank=True, on_delete=models.SET_NULL, related_name='inventory_items')
+    kaspi_stock_mode = models.CharField(max_length=12, default='review', choices=[('review','На проверке'),('allocated','Распределён между SKU'),('shared','Общий остаток')])
     def __str__(self):
         return f'{self.code} · {self.name}'
+
+
+class OperationalEvidence(models.Model):
+    """Imported order/reserve/shipment evidence never posts warehouse entries."""
+    batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name='operational_rows')
+    external_id = models.CharField(max_length=120)
+    line_id = models.CharField(max_length=120, blank=True)
+    order_id = models.CharField(max_length=120, blank=True)
+    sku = models.CharField(max_length=120)
+    name = models.CharField(max_length=500, blank=True)
+    kind = models.CharField(max_length=20)
+    status = models.CharField(max_length=80)
+    quantity = models.PositiveIntegerField()
+    occurred_at = models.DateTimeField()
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['batch','external_id','line_id','sku'], name='inventory_evidence_source_line')]
+
+
+class KaspiMappingReview(models.Model):
+    basis = models.JSONField(default=dict)
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name='kaspi_reviews')
+    mode = models.CharField(max_length=12)
+    codes = models.JSONField(default=list)
+    note = models.CharField(max_length=500)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 class ItemAlias(models.Model):
     item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name='aliases')
@@ -321,6 +350,7 @@ class PreviewFile(models.Model):
     as_of = models.DateField()
     data = models.BinaryField()
     result = models.CharField(max_length=300, blank=True)
+    observed_at = models.DateTimeField(null=True, blank=True)
 
 
 class ReconciliationBaseline(models.Model):

@@ -50,6 +50,14 @@ def stock_plan(rapida, kaspi, sales=None):
     snapshots = [r for r in StockSnapshot.objects.filter(batch=rapida).order_by('sku') if not retired_kit(r.sku, r.name)]
     if not snapshots:
         raise ValueError('В файле Rapida нет строк.')
+    from .baselines import current_baseline, add_rollforward
+    from .check_workspace import analyze
+    point=current_baseline()
+    holds={}
+    if point:
+        audit=add_rollforward(analyze(['pp2','stock']+(['sales'] if sales else []),batches={'pp2':rapida,'stock':kaspi,'sales':sales}),point)
+        holds={r.get('rapida_code'):r['review_hold'] for r in audit['comparisons'] if r.get('review_hold')}
+    evidence_versions=list(ImportBatch.objects.filter(kind__in=('orders','rapida_events')).values_list('pk','observed_at'))
     rows = []
     for snap in snapshots:
         alias = aliases.get(snap.sku)
@@ -77,12 +85,17 @@ def stock_plan(rapida, kaspi, sales=None):
         if last_date and last_date > rapida.as_of:
             row['reason'] = 'Есть складские движения после даты файла Rapida.'
             continue
+        if snap.sku in holds:
+            row['reason'] = 'На проверке: '+holds[snap.sku]+'; автоматическое списание запрещено.'
+            continue
         row['before'] = balances.get(item.pk, {}).get('qty', 0)
         row['has_ledger'] = item.pk in balances
         row['target'] = snap.quantity * row['multiplier']
         row['delta'] = row['target'] - row['before']
         if row['before'] < 0:
             row['reason'] = 'Отрицательный учётный остаток; сначала проверьте движения.'
+        elif row['delta'] != 0 and row['has_ledger'] and point is None:
+            row['reason'] = 'Изменение без документа: нет исходной сверки для проверки. Остаток остаётся на проверке.'
         elif row['delta'] < 0:
             try:
                 lots = available_lots(item)['PP2']
@@ -96,7 +109,7 @@ def stock_plan(rapida, kaspi, sales=None):
             row['reason'] = 'Несколько строк Rapida связаны с одним товаром; подтвердите распределение.'
     eligible = [r for r in rows if not r['reason']]
     plan = dict(rapida=rapida.pk, kaspi=kaspi.pk, sales=sales.pk if sales else None,
-                as_of=rapida.as_of.isoformat(), rows=rows)
+                as_of=rapida.as_of.isoformat(), rows=rows, identity_versions=list(Item.objects.order_by('pk').values_list('pk','catalog_product_id','kaspi_stock_mode')), alias_versions=list(ItemAlias.objects.order_by('pk').values_list('source','code','item_id','multiplier')), source_times=[b.observed_at.isoformat() if b.observed_at else None for b in (rapida,kaspi)], evidence_versions=[(pk,when.isoformat() if when else None) for pk,when in evidence_versions])
     plan['fingerprint'] = hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     plan.update(eligible=len(eligible), changed=sum(r['delta'] != 0 for r in eligible),
                 unchanged=sum(r['delta'] == 0 for r in eligible),

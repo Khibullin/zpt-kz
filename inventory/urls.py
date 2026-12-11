@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.generic import RedirectView
 from . import comparison_views
-from . import update_views
+from . import update_views, evidence_views
 from . import purchasing
 from . import supplier_statements
 from . import views, document_views, matching_views, tools_views
@@ -9,6 +9,8 @@ from . import workspace_views as workspace
 app_name = 'inventory'
 urlpatterns = [
     path('warehouses/new/', workspace.warehouse_new, name='warehouse_new'),
+    path('updates/groups/confirm/',evidence_views.review_group,name='kaspi_group_review'),
+    path('updates/template/<str:kind>/',evidence_views.evidence_template,name='evidence_template'),
     path('updates/', update_views.updates, name='updates'),
     path('updates/original/<int:pk>/delete/', update_views.delete_original, name='delete_original'),
     path('comparison/', RedirectView.as_view(pattern_name='inventory:updates', permanent=False), name='comparison'),

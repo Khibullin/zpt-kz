@@ -72,14 +72,15 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 <div class="check-layout">
 {% for b in blocks %}
 <section class="check-source">
-<h2>{% if b.kind == 'pp2' %}Rapida · PP2{% elif b.kind == 'stock' %}Kaspi · PP2{% else %}Kaspi · продажи{% endif %}</h2>
-<div class="check-current">{% if b.latest %}Текущий файл: <a href="{% url 'inventory:batch_file' b.latest.pk %}">{{ b.latest.filename }}</a> · данные на {{ b.latest.as_of|date:'d.m.Y' }}{% else %}Файл ещё не загружен.{% endif %}</div>
+<h2>{% if b.kind == 'pp2' %}Rapida · PP2{% elif b.kind == 'stock' %}Kaspi · PP2{% elif b.kind == 'sales' %}Kaspi · продажи{% else %}{{ b.label }}{% endif %}</h2>
+<div class="check-current">{% if b.latest %}Текущий файл: <a href="{% url 'inventory:batch_file' b.latest.pk %}">{{ b.latest.filename }}</a> · данные на {{ b.latest.as_of|date:'d.m.Y' }} · время: {{ b.latest.observed_at|date:'H:i'|default:'не указано' }}{% else %}Файл ещё не загружен.{% endif %}</div>
 <div class="check-fields">
 <label>Дата данных {{ b.date }}{{ b.date.errors }}</label>
+<label>Время формирования (если известно) {{ b.time }}{{ b.time.errors }}</label>
 <label class="check-file-field">Выбрать XLSX {{ b.file }}{{ b.file.errors }}</label>
 <button type="button" class="secondary clear-file" aria-label="Убрать выбранный файл {{ b.label }}">Убрать файл</button>
 </div>
-<details><summary>Формат файла</summary><p>{{ b.hint }}</p></details>
+<details><summary>Формат файла</summary><p>{{ b.hint }}</p>{% if b.kind == "orders" or b.kind == "rapida_events" %}<a href="{% url "inventory:evidence_template" b.kind %}">Скачать шаблон XLSX</a><p>Загрузка сохраняет документы для сверки и не создаёт проводок.</p>{% endif %}</details>
 {% if b.kind == 'sales' and b.latest %}<p class="check-small">Операций: {{ b.count }} · Сумма: {{ b.metrics.total_amount|default_if_none:'—'|intcomma }} ₸ · Период: {{ b.metrics.period_start|date:'d.m.Y'|default:'—' }} — {{ b.metrics.period_end|date:'d.m.Y'|default:'—' }}</p>{% endif %}
 </section>
 {% endfor %}
@@ -113,6 +114,7 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 </form>{% endif %}
 </section>
 {% endif %}
+{% include 'inventory/kaspi_groups.html' %}
 {% if baseline_form %}
 <section class="panel" id="reconciliation-baseline">
 <h2>Контрольная точка{% if baseline %} №{{ baseline.pk }} на {{ baseline.as_of|date:'d.m.Y' }}{% endif %}</h2>
@@ -140,6 +142,8 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 {% if analysis.warning %}<p class="notice">{{ analysis.warning }}</p>{% endif %}
 <section class="panel" aria-labelledby="check-totals-heading">
 <h2 id="check-totals-heading">Итоги сверки</h2>
+{% if analysis.source_time_note %}<p class="check-small">{{ analysis.source_time_note }}</p>{% endif %}
+{% if analysis.unexplained_count %}<p>Необъяснённые изменения: <strong>{{ analysis.unexplained_count }}</strong>. Оставлены на проверке, без автоматического списания.</p>{% endif %}
 <div class="tablewrap"><table class="check-source-totals"><thead><tr><th>Источник</th><th>Позиций</th><th>Остаток, шт.</th><th>Нулевых</th><th>Дубли кодов</th><th>Без количества</th><th>Сумма, ₸</th></tr></thead><tbody>
 {% for kind,source in analysis.sources.items %}
 {% if kind != 'sales' %}<tr><th>{% if kind == 'pp2' %}Rapida PP2{% else %}Kaspi PP2{% endif %}</th><td>{{ source.assortment }}</td><td>{{ source.total|default_if_none:'—'|intcomma }}</td><td>{{ source.zeros }}</td><td>{{ source.duplicates }}</td><td>{{ source.unknown }}</td><td>{% for b in blocks %}{% if b.kind == kind %}{{ b.metrics.total_amount|default_if_none:'—'|intcomma }}{% endif %}{% endfor %}</td></tr>

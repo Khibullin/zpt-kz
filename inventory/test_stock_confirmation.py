@@ -40,48 +40,34 @@ class StockConfirmationTests(TestCase):
     def token(self,sales=None):
         return review_token(stock_plan(self.rapida,self.kaspi,sales),self.user)
 
-    def test_preview_never_posts_and_confirmation_updates_main_screen_and_fifo(self):
+    def test_unexplained_preview_and_final_confirmation_never_post(self):
         before=StockEntry.objects.count()
-        r=self.client.post(reverse('inventory:updates'),{'action':'stock_review','rapida':self.rapida.pk,'kaspi':self.kaspi.pk})
-        self.assertContains(r,'Подтвердить сверку и обновить учёт')
+        response=self.client.post(reverse('inventory:updates'),{'action':'stock_review','rapida':self.rapida.pk,'kaspi':self.kaspi.pk})
+        self.assertContains(response,'На проверке')
+        self.assertNotContains(response,'name="stock_token"')
+        plan=response.context['stock_review']
+        self.assertEqual((plan['eligible'],plan['skipped']),(0,1))
+        confirm_stock(review_token(plan,self.user),self.user)
         self.assertEqual(StockEntry.objects.count(),before)
-        plan=r.context['stock_review']
-        self.assertEqual((plan['rows'][0]['before'],plan['rows'][0]['target'],plan['rows'][0]['delta']),(10,8,-2))
-        r=self.client.post(reverse('inventory:updates'),{'action':'stock_confirm','stock_token':plan['token']})
-        self.assertRedirects(r,reverse('inventory:items'))
-        self.assertEqual(balance(self.item,'PP2'),8)
-        change=ReconciliationStockChange.objects.get()
-        self.assertEqual(change.document.kind,'writeoff')
-        self.assertEqual(change.document.total_cost,Decimal('200'))
-        self.assertFalse(StockDocument.objects.filter(kind='sale').exists())
-        r=self.client.get(reverse('inventory:items'),{'warehouse':'PP2'})
-        self.assertEqual(r.context['page'][0].filtered_stock,8)
-        self.assertEqual(r.context['balance_summary']['known_value'],800)
+        self.assertEqual(balance(self.item,'PP2'),10)
 
-    def test_sales_in_fresh_rapida_are_not_subtracted_again_and_checkpoint_is_advanced(self):
+    def test_held_confirmation_never_subtracts_sales_or_advances_checkpoint(self):
         raw=report([('order1','11.12.2026','Покупка','Фильтр ABC12345, 2 шт.',100)])
         sales,_=import_file(raw,'sales','sales.xlsx',date(2026,12,11),self.user)
-        r=self.client.post(reverse('inventory:updates'),{'action':'stock_confirm','stock_token':self.token(sales),'sales':sales.pk})
-        self.assertEqual(r.status_code,302)
-        self.assertEqual(balance(self.item,'PP2'),8)
-        self.assertEqual(ReconciliationStockChange.objects.count(),1)
-        from .baselines import current_baseline,add_rollforward
-        from .check_workspace import analyze
-        point=current_baseline()
-        self.assertEqual(point.ledger_cursor,StockEntry.objects.order_by('-pk').first().pk)
-        row=add_rollforward(analyze(['pp2','stock','sales']),point)['comparisons'][0]
-        self.assertEqual(row['expected'],8)
+        response=self.client.post(reverse('inventory:updates'),{'action':'stock_confirm','stock_token':self.token(sales),'sales':sales.pk})
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(balance(self.item,'PP2'),10)
+        self.assertFalse(ReconciliationStockChange.objects.exists())
+        from .baselines import current_baseline
+        self.assertIsNone(current_baseline())
 
     def test_repeat_after_later_sale_cannot_restore_stock(self):
         token=self.token()
         confirm_stock(token,self.user)
         self.post(self.item,'writeoff',1,date(2026,12,12))
-        with self.assertRaisesMessage(ValueError,'изменились'):
-            confirm_stock(token,self.user)
-        self.assertEqual(balance(self.item,'PP2'),7)
-        plan=stock_plan(self.rapida,self.kaspi)
-        self.assertEqual((plan['eligible'],plan['already']),(0,1))
-        self.assertEqual(ReconciliationStockChange.objects.count(),1)
+        with self.assertRaisesMessage(ValueError,'изменились'):confirm_stock(token,self.user)
+        self.assertEqual(balance(self.item,'PP2'),9)
+        self.assertEqual(stock_plan(self.rapida,self.kaspi)['eligible'],0)
 
     def test_unchanged_balance_is_recorded_without_another_stock_document(self):
         self.rapida.stocksnapshot_set.update(quantity=10)
@@ -101,21 +87,22 @@ class StockConfirmationTests(TestCase):
         self.assertEqual(row['outgoing'],0)
         self.assertEqual(row['expected'],8)
 
-    def test_new_snapshot_applies_only_remaining_difference(self):
+    def test_new_snapshot_keeps_unexplained_difference_on_review(self):
         confirm_stock(self.token(),self.user)
         self.post(self.item,'writeoff',1,date(2026,12,12))
         self.rapida=self.stock('pp2',6,date(2026,12,13))
         self.kaspi=self.stock('stock',6,date(2026,12,13))
-        confirm_stock(self.token(),self.user)
-        self.assertEqual(balance(self.item,'PP2'),6)
-        self.assertEqual(ReconciliationStockChange.objects.latest('pk').document.quantity,1)
+        plan=stock_plan(self.rapida,self.kaspi)
+        self.assertEqual(plan['skipped'],1)
+        confirm_stock(review_token(plan,self.user),self.user)
+        self.assertEqual(balance(self.item,'PP2'),9)
 
-    def test_zero_is_applied_but_missing_row_does_not_zero_other_items(self):
+    def test_unexplained_zero_and_missing_rows_do_not_zero_items(self):
         other=Item.objects.create(code='other',article='NOT-IN-FILE',name='Другой')
         self.post(other,'opening',5,date(2026,12,1))
         self.rapida.stocksnapshot_set.update(quantity=0)
         confirm_stock(self.token(),self.user)
-        self.assertEqual(balance(self.item,'PP2'),0)
+        self.assertEqual(balance(self.item,'PP2'),10)
         self.assertEqual(balance(other,'PP2'),5)
 
     def test_unknown_quantity_pending_unit_duplicate_mapping_and_sets_are_skipped(self):
@@ -142,9 +129,14 @@ class StockConfirmationTests(TestCase):
     def test_opening_and_increase_have_unknown_cost_not_kaspi_sale_price(self):
         self.rapida.stocksnapshot_set.update(quantity=12,price=9999)
         confirm_stock(self.token(),self.user)
-        doc=ReconciliationStockChange.objects.get().document
-        self.assertEqual((doc.kind,doc.quantity,doc.unit_cost),('adjustment',2,None))
-        self.assertEqual(balance(self.item,'PP2'),12)
+        self.assertEqual(balance(self.item,'PP2'),10)
+        self.assertFalse(ReconciliationStockChange.objects.exists())
+        other=Item.objects.create(code='new',article='NEW12345',name='Новый')
+        from .models import StockSnapshot
+        StockSnapshot.objects.create(batch=self.rapida,warehouse='PP2',sku=other.article,name=other.name,quantity=2,price=9999)
+        confirm_stock(self.token(),self.user)
+        change=ReconciliationStockChange.objects.get()
+        self.assertEqual((change.item_id,change.document.kind,change.document.unit_cost),(other.pk,'opening',None))
 
     def test_skipped_item_can_be_applied_later_without_reapplying_confirmed_items(self):
         pending=Item.objects.create(code='pending',article='PENDING1',name='Проверить',unit='pending')
@@ -153,10 +145,11 @@ class StockConfirmationTests(TestCase):
         confirm_stock(self.token(),self.user)
         pending.unit='piece';pending.save()
         plan=stock_plan(self.rapida,self.kaspi)
-        self.assertEqual((plan['eligible'],plan['already']),(1,1))
+        self.assertEqual((plan['eligible'],plan['skipped']),(1,1))
         confirm_stock(review_token(plan,self.user),self.user)
         self.assertEqual(balance(pending,'PP2'),3)
-        self.assertEqual(balance(self.item,'PP2'),8)
+        self.assertEqual(balance(self.item,'PP2'),10)
+        self.assertEqual(stock_plan(self.rapida,self.kaspi)['already'],1)
 
     def test_stale_cursor_even_with_unchanged_balance_and_changed_alias_rejected(self):
         token=self.token()
@@ -186,9 +179,9 @@ class StockConfirmationTests(TestCase):
             self.assertEqual(r.status_code,403)
             with self.assertRaises(PermissionDenied):confirm_stock(self.token(),self.user)
 
-    def test_all_changes_roll_back_if_posting_fails(self):
-        with patch('inventory.stock_confirmation.post_document',side_effect=ValueError('posting failed')):
-            with self.assertRaisesMessage(ValueError,'posting failed'):confirm_stock(self.token(),self.user)
+    def test_held_rows_never_reach_posting(self):
+        with patch('inventory.stock_confirmation.post_document',side_effect=ValueError('posting failed')) as post:
+            confirm_stock(self.token(),self.user)
+            post.assert_not_called()
         self.assertEqual(balance(self.item,'PP2'),10)
-        self.assertEqual(ReconciliationStockChange.objects.count(),0)
-        self.assertEqual(StockDocument.objects.count(),1)
+        self.assertFalse(ReconciliationStockChange.objects.exists())

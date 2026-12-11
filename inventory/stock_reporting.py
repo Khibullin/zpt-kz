@@ -12,7 +12,10 @@ def stock_rows(items=None, supplier=''):
     snapshots = defaultdict(list)
     for s in StockSnapshot.objects.filter(batch_id__in=[b.pk for b in batches.values() if b]).select_related('batch').defer('batch__original_data'):
         snapshots[s.batch.kind].append(s)
+    from .kaspi_links import catalog_links, group_quantity
+    catalog_owners=catalog_links()
     owners = {(a.source, a.code): a.item_id for a in ItemAlias.objects.all()}
+    for code,item_id in catalog_owners.items():owners.setdefault(('kaspi',code),item_id)
     articles = list(Item.objects.exclude(article='').values_list('article', flat=True))
     candidates = defaultdict(list)
     for s in snapshots['stock']:
@@ -36,7 +39,7 @@ def stock_rows(items=None, supplier=''):
         aliases = list(item.aliases.all())
         for attr, kind, source, warehouse in [('pp1', 'pp1', 'pp1', 'PP1'), ('kaspi', 'stock', 'kaspi', None)]:
             links = {a.code: a for a in aliases if a.source == source}
-            matched = [s for s in snapshots[kind] if s.sku in links]
+            matched = [s for s in snapshots[kind] if s.sku in links or (source=='kaspi' and catalog_owners.get(s.sku)==item.pk)]
             provisional = False
             # Multiple listings can overlap: do not silently sum them.
             if not matched and article_counts[item.article] == 1:
@@ -50,7 +53,8 @@ def stock_rows(items=None, supplier=''):
                 value = s.quantity * (links[s.sku].multiplier if s.sku in links else 1) if s.quantity is not None else None
                 label = ('В файле не указано количество · ' if s.quantity is None else '') + f'Файл от {s.batch.as_of:%d.%m.%Y}' + (' · сопоставление предварительное' if provisional else '')
             elif len(matched) > 1:
-                label = 'Несколько SKU · требуется сверка'
+                value,confirmed=group_quantity(item,[{'code':s.sku,'name':s.name,'qty':s.quantity*(links[s.sku].multiplier if s.sku in links else 1)} for s in matched])
+                label = 'Подтверждённая схема SKU · '+item.get_kaspi_stock_mode_display() if confirmed else 'Несколько SKU · требуется сверка'
             setattr(item, attr + '_present', bool(matched))
             setattr(item, attr + '_snapshot_present', bool(matched))
             setattr(item, attr + '_snapshot', value)

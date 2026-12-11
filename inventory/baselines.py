@@ -26,7 +26,7 @@ def goods_events(rows):
         product=r['product'].strip()
         if retired_kit(product):continue
         match=re.search(r',\s*(\d+)\s*шт\.?\s*$',product,re.I)
-        qty=int(match.group(1)) if match else 1
+        qty=int(match.group(1)) if match else None
         title=product[:match.start()] if match else product
         codes=product_codes(title)
         identity=';'.join(sorted(codes)) or title.casefold()
@@ -73,6 +73,8 @@ def create_baseline(as_of, rapida, kaspi, sales, user, kaspi_confirmed=False):
     frozen=analyze(['pp2','stock','sales'],batches={'pp2':rapida,'stock':kaspi,'sales':sales})
     if previous:
         add_rollforward(frozen,previous)
+        if frozen.get('unexplained_count'):
+            raise ValueError('Есть необъяснённые изменения остатков. Контрольная точка не перенесена; позиции остаются на проверке.')
         events={**previous.sales_events,**events}
     else:
         for row in frozen['comparisons']:row['sold']=0
@@ -156,20 +158,31 @@ def add_rollforward(analysis, baseline):
             document__entries__effective_on__lte=through).select_related('operation','document'):
         mapped=item_openings.get(link.document.item_id)
         if mapped:physical_orders.add((link.operation.order_id,mapped[0],link.document.kind))
+    from .operational_evidence import confirmed_order_quantities
+    cutoff=min((b.observed_at for b in (rapida,kaspi) if b.observed_at),default=None)
+    order_quantities=confirmed_order_quantities(through,cutoff)
     unmatched=[];new_events=0
     for key,event in financial.items():
         code=match_codes(product_codes(event['product']))
         named=titles.get(event['product'].strip().casefold(),set())
         if not code and len(named)==1:code=next(iter(named))
+        order_quantity=order_quantities.get((event['order'],code))
+        if event['quantity'] is None:
+            event['quantity'] = order_quantity
+        elif order_quantity is not None and event['quantity']!=order_quantity:
+            event['ambiguous']=True
         prior=baseline.sales_events.get(key)
         if prior:
-            if code and (prior['quantity']!=event['quantity'] or event['ambiguous']):
+            if code and ((prior.get('quantity') is not None and event['quantity'] is not None and prior['quantity']!=event['quantity']) or event['ambiguous']):
                 quantities[code]['issues'].append('Изменилось количество ранее учтённой покупки; требуется проверка.')
             continue
         if not code:unmatched.append(event);continue
         new_events+=1
         if event['ambiguous']:
             quantities[code]['issues'].append('Разные количества в строках одного заказа.');continue
+        if event['quantity'] is None:
+            quantities[code]['issues'].append('Количество продажи не подтверждено: в финансовом отчёте нет количества.')
+            continue
         if factors.get(code,1)!=1:
             quantities[code]['issues'].append('Требуется подтверждение единицы продажи и пересчёт упаковок.');continue
         direction='sale' if event['operation']=='Покупка' else 'return'
@@ -190,7 +203,7 @@ def add_rollforward(analysis, baseline):
             start=source.quantity*factors.get(code,1) if source.quantity is not None else None
             row.update(opening=start,**{k:q[k] for k in ('incoming','outgoing','sales_since','returns_review')})
             issues=list(q['issues'])
-            if ',' in row['rapida_code'] or ',' in row['kaspi_code']:
+            if (',' in row['rapida_code'] or ',' in row['kaspi_code']) and not row.get('group_confirmed'):
                 issues.append('Несколько кодов / карточек: сначала подтвердите распределение остатка.')
             if source.quantity is None:issues.append('В исходном файле количество неизвестно.')
             if not sales_ready:issues.append('Нет отчёта продаж на дату новых остатков.')
@@ -222,6 +235,8 @@ def add_rollforward(analysis, baseline):
         'sold_total':sum(q['sold'] for q in quantities.values()) if sales_ready and not unmatched and not any(q['issues'] for q in quantities.values()) else None}
     analysis['sales_note']='Покупки после контрольной точки уменьшают только расчётный остаток. Возврат денег без приёмки не увеличивает физический остаток.'
     add_previous_columns(analysis,baseline)
+    from .operational_evidence import attach_evidence
+    attach_evidence(analysis, baseline)
     return analysis
 
 

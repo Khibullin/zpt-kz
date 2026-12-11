@@ -1,0 +1,20 @@
+{% if kaspi_groups %}
+<section class="panel" id="kaspi-groups">
+<h2>Несколько SKU Kaspi на один товар</h2>
+<p class="check-small">Проверьте бренд, тип фильтра и комплектность. Сумма, совпавшая с Rapida, сама по себе не подтверждает распределение. Подтверждение связей не создаёт складских проводок.</p>
+{% for group in kaspi_groups %}
+<details><summary>{{ group.item.article }} · {% if group.confirmed %}{{ group.item.get_kaspi_stock_mode_display }} · {{ group.value }}{% else %}На проверке{% endif %}</summary>
+<div class="tablewrap"><table><thead><tr><th>SKU Kaspi</th><th>Название в исходном файле</th><th>Количество</th><th>Связь с товаром</th></tr></thead><tbody>
+{% for row in group.rows %}<tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.qty|default_if_none:'—' }}</td><td>{% if row.linked %}Сохранена{% else %}Требует проверки{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if can_apply_stock %}<form method="post" action="{% url 'inventory:kaspi_group_review' %}">{% csrf_token %}
+<input type="hidden" name="item" value="{{ group.item.pk }}"><input type="hidden" name="fingerprint" value="{{ group.fingerprint }}">
+<label>Схема остатка <select name="mode" required><option value="">Выберите после проверки</option><option value="allocated">Распределён между SKU — суммировать</option><option value="shared">Общий остаток — учитывать один раз</option></select></label>
+<label>Основание проверки <input name="note" maxlength="500" required placeholder="Документ, штрихкод или результат проверки товара"></label>
+<p><label><input type="checkbox" name="identity_checked" value="yes" required> Проверены бренд, тип товара и комплектность всех SKU</label></p>
+<button type="submit">Подтвердить связи и схему остатка</button>
+</form>{% endif %}
+</details>
+{% endfor %}
+</section>
+{% endif %}

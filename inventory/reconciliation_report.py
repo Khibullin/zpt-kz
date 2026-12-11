@@ -22,11 +22,12 @@ SORTS = (
 def row_note(row, sales_ready=None):
     """Short display note, with only exceptional evidence behind a disclosure."""
     reason=row.get('reason','')
-    ambiguous=any(',' in row.get(k,'') for k in ('rapida_code','kaspi_code')) or 'Неоднозначное' in reason
+    ambiguous=(any(',' in row.get(k,'') for k in ('rapida_code','kaspi_code')) and not row.get('group_confirmed')) or 'Неоднозначное' in reason
     difference=row.get('difference')
     deviations=[row.get(k) for k in ('delta_rapida','delta_kaspi') if row.get(k) not in (None,0)]
     status=row.get('status')
-    if status=='missing_rapida':summary='Нет в Rapida'
+    if row.get('review_hold'):summary=row.get('change_kind') or row['review_hold'].split(';')[0]
+    elif status=='missing_rapida':summary='Нет в Rapida'
     elif status=='missing_kaspi':summary='Нет в Kaspi'
     elif ambiguous:summary='Неоднозначное сопоставление'
     elif row.get('rapida') is None or row.get('kaspi') is None:
@@ -99,7 +100,7 @@ def export_xlsx(rows, analysis, filters):
     for kind in ('pp2','stock','sales'):
         batch=analysis['sources'].get(kind,{}).get('batch')
         if kind=='sales' and kind not in analysis['sources']:continue
-        append([{'pp2':'Rapida PP2','stock':'Kaspi PP2','sales':'Продажи Kaspi'}[kind],batch.filename if batch else 'Файл не загружен',batch.as_of.isoformat() if batch else None])
+        append([{'pp2':'Rapida PP2','stock':'Kaspi PP2','sales':'Продажи Kaspi'}[kind],batch.filename if batch else 'Файл не загружен',batch.as_of.isoformat() if batch else None,batch.observed_at.isoformat() if batch and batch.observed_at else 'Время не указано'])
     point=analysis.get('baseline')
     rolling=bool(analysis.get('rollforward'))
     if point:
@@ -119,12 +120,14 @@ def export_xlsx(rows, analysis, filters):
         kaspi_date=analysis['sources']['stock']['batch'].as_of.strftime('%d.%m.%Y')
         headings += [f'Предыдущая Rapida · {old}',f'Предыдущая Kaspi · {old}',f'Предыдущие продажи · {old}',
                      f'Новая Rapida · {rapida_date}',f'Новая Kaspi · {kaspi_date}',f'Продано · {old} — {current}','Проверка']
+    headings+=['Причина проверки','Резерв','Документы заказов / движений']
     append(headings)
     header=sheet.max_row
     for r in rows:
         values=[r['rapida_code'],r['kaspi_code'],r['rapida_name'],r['kaspi_name'],r['brand'],r['rapida'],r['kaspi'],r['difference'],r['reason'],'Да' if r['needs_review'] else 'Нет']
         if rolling:values+=[r.get(k) for k in ('opening','incoming','outgoing','sales_since','expected','delta_rapida','delta_kaspi','returns_review','movement_note')]
         if rolling:values += [r.get(k) for k in ('previous_rapida','previous_kaspi','previous_sold','rapida','kaspi','sold','check_label')]
+        values += [r.get('review_hold',''),r.get('reserved'),' | '.join(r.get('evidence',[]))]
         append(values)
     for cell in sheet[header]:cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='167F89')
     sheet.freeze_panes=f'F{header+1}';sheet.auto_filter.ref=f'A{header}:{get_column_letter(len(headings))}{sheet.max_row}'

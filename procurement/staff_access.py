@@ -104,7 +104,7 @@ def requirements(request, kwargs):
     elif ns == 'inventory':
         groups = {
             'stock': {'items','item_detail','stock','balances_at','search','prepare_openings'},
-            'reconciliation': {'updates','comparison','reconciliation','prepare_items','confirm_mapping','delete_original'},
+            'reconciliation': {'updates','comparison','reconciliation','prepare_items','confirm_mapping','delete_original','kaspi_group_review','evidence_template'},
             'purchases': {'purchases','purchase_register_detail','purchase_action','purchase_listing','restore_order','supplier_statement_file'},
             'receipts': {'receipts','documents','document_action','goods_new','goods_detail','goods_edit','journal','attachment','edit','cancel_document'},
             'transfers': {'transfers','archive_transfer','warehouse_new'},

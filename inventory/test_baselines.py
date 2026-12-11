@@ -36,7 +36,7 @@ class BaselineTests(TestCase):
         self.client.force_login(self.user)
         self.rapida=self.stock('pp2',10,date(2026,12,3))
         self.kaspi=self.stock('stock',10,date(2026,12,3))
-        self.raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345',100)])
+        self.raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345, 1 шт.',100)])
         self.sales,_=import_file(self.raw,'sales','sales.xlsx',date(2026,12,3),self.user)
         self.point=create_baseline(date(2026,12,3),self.rapida,self.kaspi,self.sales,self.user)
 
@@ -70,7 +70,7 @@ class BaselineTests(TestCase):
         with self.assertRaises(ValueError):create_baseline(date(2026,12,4),self.rapida,self.kaspi,self.sales,self.user)
 
     def test_overlapping_reports_and_split_payments_do_not_repeat_goods(self):
-        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345',100),
+        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345, 1 шт.',100),
                     ('new','04.12.2026','Покупка','Фильтр ABC12345, 2 шт.',60),
                     ('new','04.12.2026','Покупка','Фильтр ABC12345, 2 шт.',40)])
         for _ in range(2):import_file(raw,'sales','overlap.xlsx',date(2026,12,4),self.user)
@@ -144,7 +144,7 @@ class BaselineTests(TestCase):
 
     def test_two_periods_keep_frozen_columns_and_do_not_repeat_sales(self):
         day4=date(2026,12,4);day5=date(2026,12,5)
-        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345',100),
+        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345, 1 шт.',100),
                     ('new','04.12.2026','Покупка','Фильтр ABC12345, 2 шт.',200)])
         sales,_=import_file(raw,'sales','day4.xlsx',day4,self.user)
         rapida=self.stock('pp2',8,day4);kaspi=self.stock('stock',8,day4)
@@ -156,9 +156,9 @@ class BaselineTests(TestCase):
         point=ReconciliationBaseline.objects.latest('pk')
         self.assertEqual(point.comparison_rows[0]['sold'],2)
         self.assertEqual(create_baseline(day4,rapida,kaspi,sales,self.user).pk,point.pk)
-        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345',100),
+        raw=report([('old','03.12.2026','Покупка','Фильтр ABC12345, 1 шт.',100),
                     ('new','04.12.2026','Покупка','Фильтр ABC12345, 2 шт.',200),
-                    ('next','05.12.2026','Покупка','Фильтр ABC12345',100)])
+                    ('next','05.12.2026','Покупка','Фильтр ABC12345, 1 шт.',100)])
         import_file(raw,'sales','day5.xlsx',day5,self.user)
         self.stock('pp2',7,day5);self.stock('stock',7,day5)
         row=add_rollforward(analyze(['pp2','stock','sales']),point)['comparisons'][0]
@@ -222,4 +222,5 @@ class GoodsEventTests(TestCase):
         events=goods_events([r('A','Фильтр ABC12345, 2 шт.'),r('A','Фильтр ABC12345, 2 шт.'),
             r('A','Фильтр DEF12345, 12 шт.'),r('B','Фильтр ABC12345')])
         self.assertEqual(len(events),3)
-        self.assertEqual(sum(e['quantity'] for e in events.values()),15)
+        self.assertEqual(sum(e['quantity'] for e in events.values() if e['quantity'] is not None),14)
+        self.assertEqual(sum(e['quantity'] is None for e in events.values()),1)
