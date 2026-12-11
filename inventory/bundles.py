@@ -32,8 +32,8 @@ def attach(document, uploaded, user):
     if uploaded.size > 15 * 1024 * 1024:
         raise ValidationError('Размер вложения — не более 15 МБ.')
     name = PurePath(uploaded.name.replace('\\', '/')).name[:255]
-    if name.rsplit('.', 1)[-1].lower() not in ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'xls', 'csv']:
-        raise ValidationError('Прикрепите PDF, фото, XLSX, XLS или CSV.')
+    if name.rsplit('.', 1)[-1].lower() not in ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'xls', 'csv', 'docx']:
+        raise ValidationError('Прикрепите PDF, фото, XLSX, XLS, CSV или DOCX.')
     data = uploaded.read()
     return DocumentAttachment.objects.get_or_create(document=document, digest=hashlib.sha256(data).hexdigest(), defaults={'name': name, 'data': data, 'created_by': user})[0]
 

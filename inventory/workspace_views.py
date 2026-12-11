@@ -583,7 +583,7 @@ class ArchiveTransferForm(forms.Form):
 
     number=forms.CharField(label='Название / номер передачи',max_length=120)
     date=forms.DateField(label='Дата документа передачи',widget=forms.DateInput(attrs={'type':'date'}))
-    plan=forms.FileField(label='Накладная перемещения XLSX')
+    plan=forms.FileField(label='Накладная перемещения XLSX / DOCX', help_text='Excel: колонки «Артикул», «Количество». Word: каждая позиция отдельной строкой, например «4801012010 — 40 штук».', widget=forms.ClearableFileInput(attrs={'accept': '.xlsx,.docx'}))
     act=forms.FileField(label='Акт фактической приёмки Rapida XLSX',required=False)
     calculation=forms.FileField(label='Расчёт перемещения XLSX',required=False)
     balance=forms.FileField(label='Остатки после перемещения XLSX',required=False)
@@ -596,31 +596,12 @@ def archive_transfer(request):
     form=ArchiveTransferForm(request.POST or None,request.FILES or None)
     if request.method=='POST' and form.is_valid():
         try:
-            from openpyxl import load_workbook
+            from .archive_import import parse_archive_plan
             from .importing import parse_file
-            from zipfile import ZipFile
             d=form.cleaned_data;file=d['plan']
             if file.size>10*1024*1024:raise ValidationError('Накладная — не более 10 МБ.')
-            raw=file.read();file.seek(0)
-            with ZipFile(BytesIO(raw)) as z:
-                if sum(i.file_size for i in z.infolist())>50*1024*1024:raise ValidationError('Распакованный файл слишком большой.')
-            book=load_workbook(BytesIO(raw),data_only=True,read_only=True)
-            try:
-                from itertools import islice
-                rows=list(islice(book.worksheets[0].values,20001))
-            finally:book.close()
-            if len(rows)>20000:raise ValidationError('Не более 20 000 строк.')
-            header=next((i for i,r in enumerate(rows) if 'Артикул' in r and 'Количество' in r),None)
-            if header is None:raise ValidationError('Нужна накладная с колонками «Артикул», «Ед. изм.», «Количество».')
-            columns={v:i for i,v in enumerate(rows[header]) if v};lines=[];seen=set()
-            for row in rows[header+1:]:
-                if not row or not isinstance(row[0],int):continue
-                article=str(row[columns['Артикул']] or '').strip();quantity=row[columns['Количество']]
-                if not article or not isinstance(quantity,(int,float)) or quantity<1 or int(quantity)!=quantity:raise ValidationError('Некорректная строка накладной.')
-                if article in seen:raise ValidationError('Повтор артикула в накладной.')
-                seen.add(article)
-                lines.append({'article':article,'unit':str(row[columns['Ед. изм.']] or 'Не указана'),'planned':int(quantity),'accepted':None})
-            if not lines:raise ValidationError('В накладной нет товаров.')
+            lines=parse_archive_plan(file.read(), file.name)
+            file.seek(0)
             act_rows=[]
             if d.get('act'):
                 act_rows=parse_file(d['act'].read(),'rapida');d['act'].seek(0)
@@ -636,7 +617,7 @@ def archive_transfer(request):
                     if d.get(key):attach(doc,d[key],request.user)
             messages.success(request,'Историческое перемещение и оригиналы сохранены. Текущие остатки не пересчитаны повторно.')
             return redirect('inventory:goods_detail',pk=doc.pk)
-        except (ValidationError,ValueError,KeyError,IndexError,IntegrityError,__import__('zipfile').BadZipFile) as exc:
+        except (ValidationError,ValueError,KeyError,IndexError,OSError,IntegrityError,__import__('zipfile').BadZipFile,__import__('openpyxl').utils.exceptions.InvalidFileException) as exc:
             form.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Проверьте формат исходных файлов и уникальность документа.')
     return render(request,'inventory/form.html',{'form':form,'title':'Добавить историческое перемещение', 'notice':'Архивный документ сохраняет историю отправки и не изменяет остатки. Для изменения остатков оформите и проведите обычное перемещение.'})
 
