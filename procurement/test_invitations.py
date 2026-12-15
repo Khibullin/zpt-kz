@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .invitations import digest
-from .models import Activity, ManagerInvitation, Membership, Preferences
+from .models import Activity, EmployeeAccess, ManagerInvitation, Membership, Preferences
 
 
 class ManagerInvitationTests(TestCase):
@@ -138,3 +138,22 @@ class ManagerInvitationTests(TestCase):
             'new_password2':'A-unique-secure-password-2026!'}, secure=True,
             HTTP_ORIGIN='https://testserver')
         self.assertContains(response, 'Аккаунт создан')
+
+    def test_employee_add_permission_cannot_create_accounts_or_redeem_old_invites(self):
+        member = get_user_model().objects.create_user('delegated', email='delegate@example.com')
+        Membership.objects.create(user=member, role='sales')
+        EmployeeAccess.objects.create(user=member,email=member.email,email_verified=True,enabled=True,
+                                      grants={'employees':['view','add','change']})
+        self.client.force_login(member)
+        url = reverse('procurement:invite_manager')
+        self.assertEqual(self.client.get(url).status_code,403)
+        self.assertEqual(self.client.post(url,{'email':'bot@example.com'}).status_code,403)
+        self.assertNotContains(self.client.get(reverse('procurement:users')),url)
+        self.assertFalse(ManagerInvitation.objects.exists())
+        _, path = self.issue('pending@example.com')
+        # Losing the leadership role also revokes an already issued invitation.
+        Membership.objects.filter(user=self.admin).update(role='sales')
+        EmployeeAccess.objects.create(user=self.admin,email='admin@example.com',email_verified=True,
+                                      enabled=True,grants={'employees':['view','add']})
+        self.assertContains(self.accept(Client(),path),'Приглашение недействительно')
+        self.assertFalse(get_user_model().objects.filter(email='pending@example.com').exists())

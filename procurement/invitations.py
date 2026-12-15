@@ -16,8 +16,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_GET
 
 from .models import Activity, ManagerInvitation, Membership, Preferences
-from .permissions import workspace_role
-from .staff_access import allowed
+from .staff_access import can_create_employee
 
 
 def digest(token):
@@ -50,7 +49,7 @@ def private_response(request, **context):
 def invite_manager(request):
     if not request.user.is_authenticated:
         return redirect(reverse('procurement:login') + '?next=' + request.path)
-    if not allowed(request.user, 'employees', 'add'):
+    if not can_create_employee(request.user):
         return render(request, 'procurement/access_denied.html', status=403)
     form = InvitationForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -72,7 +71,7 @@ def invite_manager(request):
 def usable(invitation):
     return (invitation is not None and invitation.used_at is None
             and invitation.expires_at > timezone.now()
-            and allowed(invitation.created_by, 'employees', 'add'))
+            and can_create_employee(invitation.created_by))
 
 
 @never_cache

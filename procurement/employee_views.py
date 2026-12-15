@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from .models import EmployeeAccess, Membership, Activity
-from .staff_access import ACTIONS, SECTIONS, allowed
+from .staff_access import ACTIONS, SECTIONS, allowed, can_create_employee
 
 
 class EmployeeForm(forms.Form):
@@ -91,5 +91,5 @@ def employees(request):
     ]} for section, label in SECTIONS]
     return render(request, 'office/employees.html', {
         'accounts':accounts, 'employee':employee,'form':form, 'rows':rows, 'actions':ACTIONS,
-        'editable':editable, 'can_invite':allowed(request.user,'employees','add'),
+        'editable':editable, 'can_invite':can_create_employee(request.user),
     }, status=status)

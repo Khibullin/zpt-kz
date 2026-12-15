@@ -1,7 +1,7 @@
 {% extends 'procurement/base.html' %}{% load static %}
 {% block title %}Сотрудники и права · ZPT.KZ{% endblock %}
 {% block content %}
-<header><div><h1>Сотрудники и права</h1><p>Личные аккаунты сотрудников и доступ к рабочим разделам.</p></div>{% if can_invite %}<a class="button primary" href="{% url 'procurement:invite_manager' %}">Пригласить сотрудника</a>{% endif %}</header>
+<header><div><h1>Сотрудники и права</h1><p>Личные аккаунты сотрудников и доступ к рабочим разделам.</p></div>{% if can_invite %}<a class="button primary" href="{% url 'procurement:invite_manager' %}">Добавить сотрудника</a>{% endif %}</header>
 <section class="panel"><form method="get" class="actions"><label for="employee-select">Сотрудник</label><select id="employee-select" name="employee">{% for account in accounts %}<option value="{{ account.pk }}" {% if account.pk == employee.pk %}selected{% endif %}>{{ account.user.get_full_name|default:account.user.username }} · {{ account.email }}{% if not account.user.is_active %} · аккаунт отключён{% elif not account.email_verified %} · email не подтверждён{% elif not account.enabled %} · доступ отключён{% endif %}</option>{% endfor %}</select><button>Открыть</button></form></section>
 {% if employee %}
 <form method="post" id="permission-form">{% csrf_token %}<input type="hidden" name="employee" value="{{ employee.pk }}">
@@ -13,6 +13,6 @@
 {% for row in rows %}<tr><th scope="row"><label><input type="checkbox" data-row="{{ row.key }}" {% if not editable %}disabled{% endif %}> {{ row.label }}</label></th>{% for cell in row.cells %}<td><input type="checkbox" name="grant" value="{{ cell.key }}" data-section="{{ row.key }}" data-action="{{ cell.action }}" aria-label="{{ row.label }}: {{ cell.label }}" {% if cell.checked %}checked{% endif %} {% if cell.disabled %}disabled{% endif %}></td>{% endfor %}</tr>{% endfor %}
 </tbody></table></div><p>{% if editable %}<button class="primary">Сохранить права</button>{% else %}Изменение этого аккаунта недоступно.{% endif %}</p>
 </form>
-{% else %}<section class="panel"><p>Пока нет сотрудников. Пригласите сотрудника или предложите ему зарегистрироваться.</p></section>{% endif %}
+{% else %}<section class="panel"><p>Пока нет сотрудников. Учётные записи создаёт руководитель через персональные приглашения.</p></section>{% endif %}
 <script src="{% static 'office/permissions.js' %}" defer></script>
 {% endblock %}

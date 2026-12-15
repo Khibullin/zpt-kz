@@ -96,31 +96,38 @@ class EmployeeAccessTests(TestCase):
         self.assertContains(response,'Сохранить права')
         self.assertEqual(self.client.post(reverse('procurement:users'),{'employee':self.employee.pk,'version':0,'grant':['unknown.delete']}).status_code,400)
 
-    def test_registration_verification_and_admin_approval_are_separate(self):
-        data={'first_name':'Новый','last_name':'Сотрудник','email':'NEW@EXAMPLE.COM','password1':PASSWORD,'password2':PASSWORD}
-        response=self.client.post(reverse('office_register'),data)
-        self.assertEqual(response.status_code,200)
-        user=get_user_model().objects.get(username='new@example.com')
-        profile=user.employee_access
-        self.assertFalse(user.is_staff);self.assertFalse(user.is_superuser)
-        self.assertFalse(profile.email_verified);self.assertFalse(profile.enabled)
-        response=self.client.post(reverse('office_login'),{'username':user.username,'password':PASSWORD})
-        self.assertEqual(response.status_code,200)
-        self.assertNotIn('_auth_user_id',self.client.session)
-        link=re.search(r'https://zpt.kz(/office/verify/[^\s]+)',mail.outbox[0].body).group(1)
-        self.assertEqual(self.client.get(link).status_code,200)
-        profile.refresh_from_db();self.assertFalse(profile.email_verified) # Mail scanners cannot activate.
-        self.assertEqual(self.client.post(link).status_code,200)
-        self.assertEqual(self.client.post(link).status_code,400)
-        self.assertEqual(self.client.post(reverse('office_login'),{'username':'NEW@EXAMPLE.COM','password':PASSWORD}).status_code,302)
-        self.assertContains(self.client.get('/office/'),'Ожидается предоставление доступа')
-        self.assertEqual(self.client.get('/office/accounting/items/').status_code,403)
-
-    def test_verification_expiry_and_no_get_side_effect(self):
-        self.employee.email_verified=False;self.employee.save()
+    def test_public_registration_and_old_verification_urls_are_inert(self):
+        data={'first_name':'Spam','last_name':'Bot','email':'subkidspinor@gismail.online',
+              'password1':PASSWORD,'password2':PASSWORD}
+        self.employee.email_verified=False
+        self.employee.save()
         token=signing.dumps({'id':self.employee.pk,'nonce':str(self.employee.verification_nonce)},salt='office-email')
-        with patch('django.core.signing.time.time',return_value=__import__('time').time()+86401):
-            self.assertEqual(self.client.get(reverse('office_verify_email',args=[token])).status_code,400)
+        user_count=get_user_model().objects.count()
+        activity_count=Activity.objects.count()
+        for actor in (None, self.user, self.owner):
+            if actor:
+                self.client.force_login(actor)
+            else:
+                self.client.logout()
+            for url in (reverse('office_register'), reverse('office_resend_verification'),
+                        reverse('office_verify_email',args=[token])):
+                for method in ('get','post'):
+                    with self.subTest(actor=actor, url=url, method=method):
+                        response=getattr(self.client,method)(url,data)
+                        self.assertContains(response,'Свободная регистрация закрыта',status_code=403)
+                        self.assertNotContains(response,'name="password1"',status_code=403)
+        self.assertEqual(get_user_model().objects.count(),user_count)
+        self.assertEqual(Activity.objects.count(),activity_count)
+        self.assertEqual(len(mail.outbox),0)
+        self.employee.refresh_from_db()
+        self.assertFalse(self.employee.email_verified)
+
+    def test_login_has_no_self_registration_or_resend_links(self):
+        for url in (reverse('office_login'), reverse('procurement:login')):
+            response=self.client.get(url,follow=True)
+            self.assertNotContains(response,reverse('office_register'))
+            self.assertNotContains(response,reverse('office_resend_verification'))
+            self.assertContains(response,reverse('office_password_reset'))
 
     def test_password_reset_generic_message_canonical_link_reuse_and_sessions(self):
         other_client=Client();other_client.force_login(self.user)
@@ -181,17 +188,16 @@ class EmployeeAccessTests(TestCase):
         self.assertEqual(self.client.post('/office/accounting/updates/?section=sales',{'action':'quick'}).status_code,403)
         self.assertEqual(self.client.get('/office/accounting/updates/?source=sales').status_code,403)
 
-    def test_short_new_password_is_rejected_and_delivery_error_is_actionable(self):
-        data={'first_name':'Test','last_name':'Person','email':'test-new@example.com','password1':'Az!6pQ8','password2':'Az!6pQ8'}
-        response=self.client.post(reverse('office_register'),data)
+    def test_invited_employee_short_password_is_rejected(self):
+        from urllib.parse import urlsplit
+        self.login(self.owner)
+        response=self.client.post(reverse('procurement:invite_manager'),{'email':'test-new@example.com'})
+        invitation_path=urlsplit(response.context['invitation_url']).path
+        self.client.logout()
+        response=self.client.get(invitation_path)
+        response=self.client.post(response.url,{'new_password1':'Az!6pQ8','new_password2':'Az!6pQ8'})
         self.assertContains(response,'8 символов')
         self.assertFalse(get_user_model().objects.filter(email='test-new@example.com').exists())
-        data.update(password1='Az!6pQ8x',password2='Az!6pQ8x')
-        with patch('core.office_accounts.send_verification',side_effect=OSError('SMTP unavailable')):
-            response=self.client.post(reverse('office_register'),data)
-        self.assertEqual(response.status_code,503)
-        self.assertContains(response,'Запросите подтверждение',status_code=503)
-        self.assertFalse(EmployeeAccess.objects.get(email=data['email']).enabled)
 
     def test_https_recovery_form_uses_same_origin_referrer_with_real_csrf(self):
         browser = Client(enforce_csrf_checks=True)

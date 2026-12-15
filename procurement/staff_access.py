@@ -54,6 +54,12 @@ def allowed(user, section, action='view'):
     return bool(legacy_admin or user.is_staff)
 
 
+def can_create_employee(user):
+    """Employee-add grants alone do not make a delegated employee a leader."""
+    from .permissions import workspace_role
+    return workspace_role(user) == 'admin' and allowed(user, 'employees', 'add')
+
+
 def requirements(request, kwargs):
     """Explicit route inventory; an unclassified route is denied for managed staff."""
     match = request.resolver_match
