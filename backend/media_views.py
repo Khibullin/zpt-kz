@@ -23,7 +23,9 @@ def serve_media(request, path):
         public_image = (resolved_parts and resolved_parts[0] in {
             'products', 'seller_logos', 'seller_directory'
         } and file_path.suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'})
-        if not public_image:
+        # Public photos belong to AGParts. The office host always requires
+        # an office identity, even for files shared with the public catalogue.
+        if not is_storefront(request) or not public_image:
             from core.office_views import office_access
             if is_storefront(request) or not request.user.is_authenticated or not office_access(request.user):
                 raise Http404('File not found')

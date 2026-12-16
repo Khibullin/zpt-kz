@@ -61,6 +61,48 @@ class PrivateMediaTests(TestCase):
     def setUp(self):
         self.admin=get_user_model().objects.create_superuser('media-audit',password='local-test')
 
+    @override_settings(ALLOWED_HOSTS=['zpt.kz', 'www.zpt.kz', 'zpt-kz-backend.onrender.com'])
+    def test_product_images_on_office_hosts_require_login(self):
+        with TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=Path(tmp)):
+            root = Path(tmp)
+            (root / 'products').mkdir()
+            (root / 'products/photo.webp').write_bytes(b'photo')
+            for host in ('zpt.kz', 'www.zpt.kz', 'zpt-kz-backend.onrender.com'):
+                for method in ('get', 'head'):
+                    with self.subTest(host=host, method=method):
+                        response = getattr(self.client, method)(
+                            '/products/products/photo.webp', HTTP_HOST=host,
+                        )
+                        self.assertEqual(response.status_code, 404)
+                        self.assertIn('noindex', response['X-Robots-Tag'])
+                        self.assertIn('no-store', response['Cache-Control'])
+                        response.close()
+
+    def test_product_images_require_office_access_not_just_an_account(self):
+        user = get_user_model().objects.create_user('media-buyer', password='local-test')
+        self.client.force_login(user)
+        with TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=Path(tmp)):
+            root = Path(tmp)
+            (root / 'products').mkdir()
+            (root / 'products/photo.webp').write_bytes(b'photo')
+            response = self.client.get('/products/products/photo.webp', HTTP_HOST='zpt.kz')
+            self.assertEqual(response.status_code, 404)
+            response.close()
+
+    def test_office_user_can_view_product_images_with_private_cache(self):
+        self.client.force_login(self.admin)
+        with TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=Path(tmp)):
+            root = Path(tmp)
+            (root / 'products').mkdir()
+            (root / 'products/photo.webp').write_bytes(b'photo')
+            response = self.client.get('/products/products/photo.webp', HTTP_HOST='zpt.kz')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(b''.join(response.streaming_content), b'photo')
+            self.assertEqual(response['Cache-Control'], 'private, max-age=3600')
+            self.assertIn('Cookie', response['Vary'])
+            self.assertIn('noindex', response['X-Robots-Tag'])
+            response.close()
+
     def test_private_document_requires_office_identity_and_is_never_publicly_cached(self):
         with TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=Path(tmp)):
             (Path(tmp)/'_catalog_imports').mkdir()
