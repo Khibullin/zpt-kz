@@ -50,7 +50,7 @@ class EvidenceTests(TestCase):
     def test_unexplained_decrease_is_held_even_after_final_confirmation(self):
         plan=stock_plan(self.rapida,self.kaspi)
         self.assertEqual((plan['eligible'],plan['skipped']),(0,1))
-        self.assertIn('Убыль без документа',plan['rows'][0]['reason'])
+        self.assertIn('Уменьшение остатка — причина не подтверждена',plan['rows'][0]['reason'])
         before=StockEntry.objects.count()
         confirm_stock(review_token(plan,self.user),self.user)
         self.assertEqual(StockEntry.objects.count(),before)
@@ -59,7 +59,7 @@ class EvidenceTests(TestCase):
 
     def test_unexplained_increase_is_held(self):
         self.rapida.stocksnapshot_set.update(quantity=15);self.kaspi.stocksnapshot_set.update(quantity=15)
-        self.assertIn('Прибавление без документа',stock_plan(self.rapida,self.kaspi)['rows'][0]['reason'])
+        self.assertIn('Увеличение остатка — причина не подтверждена',stock_plan(self.rapida,self.kaspi)['rows'][0]['reason'])
 
     def test_shipment_explains_decrease_but_does_not_post_until_confirmation(self):
         self.event()
@@ -135,8 +135,10 @@ class EvidenceTests(TestCase):
 
     def test_upload_desk_and_downloadable_templates(self):
         response=self.client.get(reverse('inventory:updates'))
-        self.assertContains(response,'id_orders_file')
-        self.assertContains(response,'id_rapida_events_file')
+        for kind in ('pp2','stock','sales'):
+            self.assertContains(response,f'id_{kind}_file')
+        self.assertNotContains(response,'id_orders_file')
+        self.assertNotContains(response,'id_rapida_events_file')
         self.assertContains(response,'Время формирования')
         self.assertEqual(self.client.get(reverse('inventory:evidence_template',args=['orders'])).status_code,200)
 
@@ -161,6 +163,65 @@ class EvidenceTests(TestCase):
             create_baseline(date(2026,12,11),self.rapida,self.kaspi,sales,self.user)
         from .models import ReconciliationBaseline
         self.assertEqual(ReconciliationBaseline.objects.count(),1)
+
+    def test_financial_details_deduplicate_payments_and_never_post_or_confirm_quantity(self):
+        raw=report([('new','10.12.2026','Покупка','Фильтр FILTER12345',60),
+                    ('new','10.12.2026','Покупка','Фильтр FILTER12345',40)])
+        sales,_=import_file(raw,'sales','new.xlsx',date(2026,12,11),self.user)
+        before=StockEntry.objects.count()
+        for _ in range(2):
+            row=self.audit(sales)['comparisons'][0]
+            purchases=[v for k,v in row['financial_details'] if k.startswith('Покупка ·')]
+            self.assertEqual(len(purchases),1)
+            self.assertIn('№new; количество не указано',purchases[0])
+            self.assertIn('финансовых строк: 2, один заказ',purchases[0])
+            self.assertIsNone(row['sold'])
+            self.assertTrue(row['review_hold'])
+        self.assertEqual(StockEntry.objects.count(),before)
+
+    def test_old_return_is_history_and_does_not_explain_current_decrease(self):
+        sales,_=import_file(report([('refund','01.12.2026','Возврат','Фильтр FILTER12345',-100)]),
+                           'sales','return.xlsx',date(2026,12,11),self.user)
+        row=self.audit(sales)['comparisons'][0]
+        self.assertIn(('Ранее учтённый возврат денег','01.12.2026 · №refund'),row['financial_details'])
+        self.assertEqual(row['returns_review'],0)
+        self.assertTrue(row['review_hold'])
+
+    def test_fulfilled_purchase_does_not_supply_partial_refund_quantity(self):
+        sales,_=import_file(report([('new','10.12.2026','Возврат','Фильтр FILTER12345',-100)]),
+                           'sales','return.xlsx',date(2026,12,11),self.user)
+        self.event(source='orders',kind='order',quantity=5,status='completed',order='new')
+        row=self.audit(sales)['comparisons'][0]
+        self.assertEqual(row['returns_review'],0)
+        self.assertIsNone(row['expected'])
+        self.assertTrue(row['review_hold'])
+
+    def test_last_operation_is_disclosed_without_inventing_missing_sales(self):
+        sales,_=import_file(report([('new','10.12.2026','Покупка','Фильтр FILTER12345',100)]),
+                           'sales','new.xlsx',date(2026,12,11),self.user)
+        audit=self.audit(sales)
+        self.assertEqual(audit['sales_last_operation'],date(2026,12,10))
+        self.assertIn('10.12.2026',audit['sales_period_note'])
+        self.assertTrue(audit['comparisons'][0]['review_hold'])
+        self.assertEqual(StockEntry.objects.count(),1)
+        response=self.client.get(reverse('inventory:updates'))
+        self.assertContains(response,'Последняя операция в отчёте: 10.12.2026')
+        self.assertContains(response,'Уменьшение остатка — причина не подтверждена')
+
+    def test_financial_details_export_and_source_period_survive_overlapping_report(self):
+        from .reconciliation_report import export_xlsx, row_note
+        from .update_views import batch_metrics
+        from openpyxl import load_workbook
+        raw=report([('old','02.12.2026','Покупка','Фильтр FILTER12345, 1 шт.',100),
+                    ('new','10.12.2026','Покупка','Фильтр FILTER12345',100)])
+        sales,_=import_file(raw,'sales','overlap.xlsx',date(2026,12,11),self.user)
+        self.assertEqual(batch_metrics('sales',sales)['period_start'],date(2026,12,2))
+        audit=self.audit(sales);row=audit['comparisons'][0]
+        self.assertIn('№new',str(row_note(row,True)))
+        response=export_xlsx(audit['comparisons'],audit,{'status':'all','q':'','sort':'code'})
+        sheet=load_workbook(BytesIO(response.content),data_only=True).active
+        self.assertIn('№new',str(list(sheet.values)))
+        self.assertEqual(StockEntry.objects.count(),1)
 
 
 class KaspiGroupsTests(TestCase):

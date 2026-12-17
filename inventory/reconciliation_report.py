@@ -68,6 +68,7 @@ def row_note(row, sales_ready=None):
              'Есть возврат денег без подтверждённого физического возврата.')
     if note and note not in routine:
         details.append(('Пояснение',note))
+    details.extend(row.get('financial_details',[]))
     return summary,details
 
 
@@ -122,6 +123,7 @@ def export_xlsx(rows, analysis, filters):
     append(['Сортировка',dict(SORTS)[filters['sort']],'Позиций',len(rows)])
     append(['Нет строки в файле — не подтверждение нулевого остатка. Предварительная связь требует проверки.'])
     if analysis['warning']:append([analysis['warning']])
+    if analysis.get('sales_period_note'):append([analysis['sales_period_note']])
     headings=['Код Rapida','SKU Kaspi','Наименование Rapida','Наименование Kaspi','Бренд','Rapida, шт.','Kaspi, шт.','Разница Rapida − Kaspi','Причина','Требует сопоставления']
     if rolling:headings+=['Начальный остаток','Проведённые приходы / возвраты / перемещения +','Проведённые выбытия / перемещения −','Новые продажи','Расчётный остаток','Rapida − расчёт','Kaspi − расчёт','Возвраты денег без приёмки','Примечание к движениям']
     if rolling:
@@ -131,7 +133,7 @@ def export_xlsx(rows, analysis, filters):
         kaspi_date=analysis['sources']['stock']['batch'].as_of.strftime('%d.%m.%Y')
         headings += [f'Предыдущая Rapida · {old}',f'Предыдущая Kaspi · {old}',f'Предыдущие продажи · {old}',
                      f'Новая Rapida · {rapida_date}',f'Новая Kaspi · {kaspi_date}',f'Продано · {old} — {current}','Проверка']
-    headings+=['Причина проверки','Резерв','Документы заказов / движений',
+    headings+=['Причина проверки','Резерв','Документы заказов / движений','Покупки и возвраты (без складских проводок)',
                'Сумма количеств по карточкам Kaspi (справочно)','Карточки Kaspi: SKU — количество','Схема остатка Kaspi']
     append(headings)
     header=sheet.max_row
@@ -139,7 +141,8 @@ def export_xlsx(rows, analysis, filters):
         values=[r['rapida_code'],r['kaspi_code'],r['rapida_name'],r['kaspi_name'],r['brand'],r['rapida'],r['kaspi'],r['difference'],r['reason'],'Да' if r['needs_review'] else 'Нет']
         if rolling:values+=[r.get(k) for k in ('opening','incoming','outgoing','sales_since','expected','delta_rapida','delta_kaspi','returns_review','movement_note')]
         if rolling:values += [r.get(k) for k in ('previous_rapida','previous_kaspi','previous_sold','rapida','kaspi','sold','check_label')]
-        values += [r.get('review_hold',''),r.get('reserved'),' | '.join(r.get('evidence',[]))]
+        values += [r.get('review_hold',''),r.get('reserved'),' | '.join(r.get('evidence',[])),
+                   ' | '.join(f'{label}: {value}' for label,value in r.get('financial_details',[]))]
         listings=r.get('kaspi_rows',[])
         values += [r.get('kaspi_listed_total') if len(listings)>1 else None,
                    ' | '.join(f"{s['code']} — {s['qty'] if s['qty'] is not None else 'Не указано'}" for s in listings) if len(listings)>1 else '',

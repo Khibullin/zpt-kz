@@ -87,7 +87,8 @@ def attach_evidence(analysis, baseline):
             if proof_delta and not row.get('incoming') and not row.get('outgoing'):supported.add(evidenced)
             if row['rapida'] not in supported:
                 reference=expected if expected is not None else physical_expected
-                label='Убыль без документа' if row['rapida']<reference else 'Прибавление без документа'
+                label=('Уменьшение остатка — причина не подтверждена' if row['rapida']<reference
+                       else 'Увеличение остатка — причина не подтверждена')
                 issues.append(label)
                 row['change_kind']=label
         difference=row.get('difference')

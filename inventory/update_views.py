@@ -88,6 +88,10 @@ def batch_metrics(kind,batch):
     if kind=='sales':
         qs=KaspiOperation.objects.filter(batch=batch)
         a=qs.aggregate(total_amount=Sum('revenue'),period_start=Min('occurred_on'),period_end=Max('occurred_on'))
+        # Metadata describes the full uploaded report, not just newly inserted
+        # operations after overlapping reports have been de-duplicated.
+        a['period_start']=batch.period_start or a['period_start']
+        a['period_end']=batch.period_end or a['period_end']
         return {**a,'assortment':qs.exclude(product='').values('product').distinct().count(),
                 'quantity':None,'orders':qs.values('order_id').distinct().count()}
     qs=StockSnapshot.objects.filter(batch=batch)

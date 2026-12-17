@@ -166,7 +166,8 @@ def add_rollforward(analysis, baseline):
         code=match_codes(product_codes(event['product']))
         named=titles.get(event['product'].strip().casefold(),set())
         if not code and len(named)==1:code=next(iter(named))
-        order_quantity=order_quantities.get((event['order'],code))
+        # A fulfilled purchase cannot supply the quantity of a partial refund.
+        order_quantity=order_quantities.get((event['order'],code)) if event['operation']=='Покупка' else None
         if event['quantity'] is None:
             event['quantity'] = order_quantity
         elif order_quantity is not None and event['quantity']!=order_quantity:
@@ -237,6 +238,13 @@ def add_rollforward(analysis, baseline):
     add_previous_columns(analysis,baseline)
     from .operational_evidence import attach_evidence
     attach_evidence(analysis, baseline)
+    if sales:
+        from .financial_review import attach_financial_review
+        def resolve_event(event):
+            code=match_codes(product_codes(event['product']))
+            named=titles.get(event['product'].strip().casefold(),set())
+            return code or (next(iter(named)) if len(named)==1 else None)
+        attach_financial_review(analysis,baseline,resolve_event,row_code)
     return analysis
 
 
