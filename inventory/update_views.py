@@ -256,7 +256,7 @@ def updates(request):
     sales_mode=can_sales
     blocks=[]
     for kind,label,hint in SOURCES:
-        if kind=='pp1' or (kind=='sales' and not sales_mode):continue
+        if kind not in ('pp2','stock','sales') or (kind=='sales' and not sales_mode):continue
         latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first()
         count=(KaspiOperation.objects.filter(batch=latest).count() if kind=='sales' else OperationalEvidence.objects.filter(batch=latest).count() if kind in ('orders','rapida_events') else StockSnapshot.objects.filter(batch=latest).count()) if latest else 0
         if latest and latest.source_rows is not None:count=latest.source_rows
