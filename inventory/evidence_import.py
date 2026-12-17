@@ -3,11 +3,17 @@ from datetime import datetime
 from decimal import Decimal
 from django.utils import timezone
 
-ALIASES = {'Номер заказа':'order_id','Номер заказа Kaspi':'order_id','Order ID':'order_id',
+ALIASES = {'Номер заказа':'order_id','№ заказа':'order_id','Номер заказа Kaspi':'order_id','Order ID':'order_id',
     'SKU':'sku','Артикул':'sku','Продукт':'sku','Наименование':'name','Название':'name',
     'Количество':'quantity','Кол-во':'quantity','Статус':'status',
     'Дата и время':'occurred_at','Дата события':'occurred_at',
     'ID события':'external_id','ID строки':'line_id','Тип движения':'kind'}
+ALIASES.update({'Дата изменения статуса':'occurred_at','Название в системе продавца':'name',
+                'Название товара в Kaspi Магазине':'name'})
+SHIPPED = {'передан курьеру','переданы на доставку','shipped','completed','delivered','fulfilled',
+           'выдан','выдан заказ','доставлен','завершён','завершен'}
+RESERVED = {'ожидает передачи курьеру','reserved','new','accepted','processing',
+            'новый','принят','в обработке','резерв'}
 KINDS = {'Отгрузка':'shipment','Приход':'receipt','Возврат':'return','Резерв':'reserve',
          'Снятие резерва':'release','shipment':'shipment','receipt':'receipt','return':'return',
          'reserve':'reserve','release':'release'}
@@ -20,6 +26,7 @@ def parse_evidence(rows, kind):
     if header is None:
         raise ValueError('Не найдены обязательные колонки: '+('Номер заказа, SKU, Количество, Статус, Дата и время' if kind=='orders' else 'ID события, Артикул, Тип движения, Количество, Статус, Дата и время'))
     columns={ALIASES[str(v).strip()]:n for n,v in enumerate(rows[header]) if str(v).strip() in ALIASES}
+    native=kind=='orders' and 'Дата изменения статуса' in rows[header]
     result=[];seen=set()
     for row in rows[header+1:]:
         if not any(v is not None for v in row):continue
@@ -33,12 +40,15 @@ def parse_evidence(rows, kind):
             try:when=datetime.fromisoformat(str(when))
             except ValueError:
                 try:when=datetime.strptime(str(when),'%d.%m.%Y %H:%M:%S')
-                except ValueError:raise ValueError('Укажите дату и время события: ДД.ММ.ГГГГ ЧЧ:ММ:СС')
+                except ValueError:
+                    if native:when=datetime.strptime(str(when),'%d.%m.%Y')
+                    else:raise ValueError('Укажите дату и время события: ДД.ММ.ГГГГ ЧЧ:ММ:СС')
         if timezone.is_naive(when):when=timezone.make_aware(when)
         status=str(values['status']).strip()
         event_kind=KINDS.get(str(values.get('kind','')).strip()) if kind=='rapida_events' else 'order'
         if not event_kind:raise ValueError('Неизвестный тип движения Rapida')
-        if kind=='orders' and status.casefold() in {'reserved','new','accepted','processing','новый','принят','в обработке','резерв'}:event_kind='reserve'
+        if kind=='orders' and status.casefold() in RESERVED:event_kind='reserve'
+        if kind=='orders' and status.casefold() in SHIPPED:event_kind='shipment'
         data={k:str(values.get(k) or '').strip() for k in ('order_id','sku','name','external_id','line_id')}
         if kind=='orders':data['external_id']=data['order_id']
         identity=(data['external_id'],data['line_id'],data['sku'])

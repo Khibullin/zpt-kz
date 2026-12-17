@@ -21,7 +21,7 @@ SOURCES=[('pp1','Остатки PP1','Файл PP1 после перемещен
          ('pp2','Остатки PP2 · Rapida','Артикул или Штрихкод Rapida, Количество. Можно добавить Название и Бренд.'),
          ('stock','Остатки товаров Kaspi','Выгрузка Kaspi: SKU, model, brand, price, PP1, PP2. Используется количество из PP2.'),
          ('sales','Финансовый отчёт Kaspi','Исходный отчёт Kaspi с датой операции, номером заказа, продажами и комиссиями.'),
-         ('orders','Заказы Kaspi','Номер заказа, SKU, Количество, Статус, Дата и время. Дополнительно: ID строки, Наименование. Статус: completed / delivered / fulfilled либо выдан / доставлен / завершён; резерв: reserved / new / accepted / processing либо новый / принят / в обработке / резерв. Отменённые строки: cancelled / отменён.'),
+         ('orders','Заказы в передаче и доставке','Исходный ActiveOrders.xlsx из кабинета Kaspi: № заказа, Артикул (SKU), Количество, Статус, Дата изменения статуса и название товара. Повторные заказы учитываются один раз. Загрузка не создаёт складских списаний.'),
          ('rapida_events','Движения и резервы Rapida','ID события, Артикул, Тип движения, Количество, Статус, Дата и время. Тип: Приход, Отгрузка, Возврат, Резерв, Снятие резерва. Для снятия резерва используйте тот же ID события. Дополнительно: Номер заказа, ID строки, Наименование. Дата и время: ДД.ММ.ГГГГ ЧЧ:ММ:СС.')]
 LABELS={kind:label for kind,label,_ in SOURCES}
 
@@ -84,7 +84,10 @@ def review_metrics(kind, rows):
 def batch_metrics(kind,batch):
     if not batch:return {}
     if kind in ('orders','rapida_events'):
-        return {'assortment':OperationalEvidence.objects.filter(batch=batch).values('sku').distinct().count()}
+        rows=list(OperationalEvidence.objects.filter(batch=batch).values('sku','kind','quantity'))
+        return {'assortment':len({r['sku'] for r in rows}),
+                'handover':sum(r['quantity'] for r in rows if r['kind']=='reserve'),
+                'in_transit':sum(r['quantity'] for r in rows if r['kind']=='shipment')}
     if kind=='sales':
         qs=KaspiOperation.objects.filter(batch=batch)
         a=qs.aggregate(total_amount=Sum('revenue'),period_start=Min('occurred_on'),period_end=Max('occurred_on'))
@@ -260,7 +263,7 @@ def updates(request):
     sales_mode=can_sales
     blocks=[]
     for kind,label,hint in SOURCES:
-        if kind not in ('pp2','stock','sales') or (kind=='sales' and not sales_mode):continue
+        if kind not in ('pp2','stock','sales','orders') or (kind in ('sales','orders') and not sales_mode):continue
         latest=ImportBatch.objects.defer('original_data').filter(kind=kind).order_by('-as_of','-pk').first()
         count=(KaspiOperation.objects.filter(batch=latest).count() if kind=='sales' else OperationalEvidence.objects.filter(batch=latest).count() if kind in ('orders','rapida_events') else StockSnapshot.objects.filter(batch=latest).count()) if latest else 0
         if latest and latest.source_rows is not None:count=latest.source_rows

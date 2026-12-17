@@ -45,6 +45,8 @@ def row_note(row, sales_ready=None):
         summary='Нет исходного остатка' if row.get('opening') is None else 'Нет данных о количестве продаж'
     else:summary='Совпадает'
     details=[]
+    for key,label in (('handover','В передаче, шт.'),('in_transit','В доставке, шт.')):
+        if row.get(key):details.append((label,row[key]))
     for key,label in (('incoming','Приходы / возвраты / перемещения +'),
                       ('outgoing','Выбытия / перемещения −'),('returns_review','Возврат денег без приёмки')):
         if row.get(key) not in (None,0):details.append((label,row[key]))
@@ -133,7 +135,7 @@ def export_xlsx(rows, analysis, filters):
         kaspi_date=analysis['sources']['stock']['batch'].as_of.strftime('%d.%m.%Y')
         headings += [f'Предыдущая Rapida · {old}',f'Предыдущая Kaspi · {old}',f'Предыдущие продажи · {old}',
                      f'Новая Rapida · {rapida_date}',f'Новая Kaspi · {kaspi_date}',f'Продано · {old} — {current}','Проверка']
-    headings+=['Причина проверки','Резерв','Документы заказов / движений','Покупки и возвраты (без складских проводок)',
+    headings+=['Причина проверки','Резерв','В передаче, шт.','В доставке, шт.','Документы заказов / движений','Покупки и возвраты (без складских проводок)',
                'Сумма количеств по карточкам Kaspi (справочно)','Карточки Kaspi: SKU — количество','Схема остатка Kaspi']
     append(headings)
     header=sheet.max_row
@@ -141,7 +143,7 @@ def export_xlsx(rows, analysis, filters):
         values=[r['rapida_code'],r['kaspi_code'],r['rapida_name'],r['kaspi_name'],r['brand'],r['rapida'],r['kaspi'],r['difference'],r['reason'],'Да' if r['needs_review'] else 'Нет']
         if rolling:values+=[r.get(k) for k in ('opening','incoming','outgoing','sales_since','expected','delta_rapida','delta_kaspi','returns_review','movement_note')]
         if rolling:values += [r.get(k) for k in ('previous_rapida','previous_kaspi','previous_sold','rapida','kaspi','sold','check_label')]
-        values += [r.get('review_hold',''),r.get('reserved'),' | '.join(r.get('evidence',[])),
+        values += [r.get('review_hold',''),r.get('reserved'),r.get('handover'),r.get('in_transit'),' | '.join(r.get('evidence',[])),
                    ' | '.join(f'{label}: {value}' for label,value in r.get('financial_details',[]))]
         listings=r.get('kaspi_rows',[])
         values += [r.get('kaspi_listed_total') if len(listings)>1 else None,

@@ -138,7 +138,7 @@ def add_rollforward(analysis, baseline):
         if code:titles[s['name'].strip().casefold()].add(code)
     financial=goods_events(KaspiOperation.objects.filter(occurred_on__gte=baseline.as_of,
         occurred_on__lte=through).values('order_id','occurred_on','operation','product'))
-    quantities=defaultdict(lambda:dict(incoming=0,outgoing=0,sales_since=0,sold=0,returns_review=0,issues=[]))
+    quantities=defaultdict(lambda:dict(incoming=0,outgoing=0,sales_since=0,sold=0,returns_review=0,issues=[],sale_orders=set()))
     physical_orders=set();unmapped_moves=0
     # Every entry is counted once; only entries created after the checkpoint.
     from .models import ReconciliationStockChange
@@ -187,6 +187,7 @@ def add_rollforward(analysis, baseline):
         if factors.get(code,1)!=1:
             quantities[code]['issues'].append('Требуется подтверждение единицы продажи и пересчёт упаковок.');continue
         direction='sale' if event['operation']=='Покупка' else 'return'
+        if direction=='sale':quantities[code]['sale_orders'].add(event['order'])
         if direction=='sale':quantities[code]['sold']+=event['quantity']
         if (event['order'],code,direction) in physical_orders:continue
         if direction=='sale':quantities[code]['sales_since']+=event['quantity']
@@ -203,6 +204,7 @@ def add_rollforward(analysis, baseline):
             source=opening[code];q=quantities[code]
             start=source.quantity*factors.get(code,1) if source.quantity is not None else None
             row.update(opening=start,**{k:q[k] for k in ('incoming','outgoing','sales_since','returns_review')})
+            row['sale_order_ids']=q['sale_orders']|{order for order,c,d in physical_orders if c==code and d=='sale'}
             issues=list(q['issues'])
             if (',' in row['rapida_code'] or ',' in row['kaspi_code']) and not row.get('group_confirmed'):
                 issues.append('Несколько кодов / карточек: сначала подтвердите распределение остатка.')

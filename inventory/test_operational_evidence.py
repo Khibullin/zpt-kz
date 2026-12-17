@@ -135,9 +135,9 @@ class EvidenceTests(TestCase):
 
     def test_upload_desk_and_downloadable_templates(self):
         response=self.client.get(reverse('inventory:updates'))
-        for kind in ('pp2','stock','sales'):
+        for kind in ('pp2','stock','sales','orders'):
             self.assertContains(response,f'id_{kind}_file')
-        self.assertNotContains(response,'id_orders_file')
+        self.assertContains(response,'Заказы в передаче и доставке')
         self.assertNotContains(response,'id_rapida_events_file')
         self.assertContains(response,'Время формирования')
         self.assertEqual(self.client.get(reverse('inventory:evidence_template',args=['orders'])).status_code,200)
@@ -178,6 +178,47 @@ class EvidenceTests(TestCase):
             self.assertIsNone(row['sold'])
             self.assertTrue(row['review_hold'])
         self.assertEqual(StockEntry.objects.count(),before)
+
+    def test_shipped_order_explains_stock_without_posting_and_later_finance_is_once(self):
+        self.event(source='orders',kind='shipment',status='Передан курьеру',order='new')
+        sales,_=import_file(report([('other','10.12.2026','Покупка','Другой товар',100)]),
+                           'sales','new.xlsx',date(2026,12,11),self.user)
+        before=StockEntry.objects.count()
+        row=self.audit(sales)['comparisons'][0]
+        self.assertEqual((row['expected'],row['in_transit'],row['review_hold']),(9,1,''))
+        sales,_=import_file(report([('new','10.12.2026','Покупка','Фильтр FILTER12345',100)]),
+                           'sales','later.xlsx',date(2026,12,11),self.user)
+        row=self.audit(sales)['comparisons'][0]
+        self.assertEqual((row['expected'],row['sales_since'],row['review_hold']),(9,1,''))
+        self.assertEqual(StockEntry.objects.count(),before)
+
+    def test_pending_handover_is_not_a_sale_and_remains_on_review(self):
+        self.event(source='orders',kind='reserve',status='Ожидает передачи курьеру',order='new')
+        row=self.audit()['comparisons'][0]
+        self.assertEqual((row['handover'],row['in_transit']),(1,0))
+        self.assertTrue(row['review_hold'])
+        self.assertIn('совпадает с резервом',row['change_kind'])
+        self.assertEqual(balance(self.item,'PP2'),10)
+
+    def test_native_active_orders_import_revisions_and_duplicate_files(self):
+        def native(status):
+            book=Workbook();book.active.append(['№ заказа','Артикул','Количество','Статус',
+                'Дата изменения статуса','Название товара в Kaspi Магазине','Название в системе продавца'])
+            book.active.append(['O1','FILTER12345','1',status,'10.12.2026','Фильтр','Фильтр FILTER12345'])
+            out=BytesIO();book.save(out);return out.getvalue()
+        raw=native('Ожидает передачи курьеру')
+        batch,count=import_file(raw,'orders','ActiveOrders.xlsx',date(2026,12,11),self.user)
+        self.assertEqual(count,1)
+        self.assertEqual(import_file(raw,'orders','ActiveOrders (1).xlsx',date(2026,12,11),self.user),(batch,0))
+        self.assertEqual(self.audit()['comparisons'][0]['handover'],1)
+        import_file(native('Передан курьеру'),'orders','updated.xlsx',date(2026,12,11),self.user)
+        row=self.audit()['comparisons'][0]
+        self.assertEqual((row['handover'],row['in_transit']),(0,1))
+        import_file(native('Отменён'),'orders','cancelled.xlsx',date(2026,12,11),self.user)
+        row=self.audit()['comparisons'][0]
+        self.assertEqual((row['handover'],row['in_transit']),(0,0))
+        self.assertTrue(row['review_hold'])
+        self.assertEqual(StockEntry.objects.count(),1)
 
     def test_old_return_is_history_and_does_not_explain_current_decrease(self):
         sales,_=import_file(report([('refund','01.12.2026','Возврат','Фильтр FILTER12345',-100)]),

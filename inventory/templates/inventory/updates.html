@@ -7,7 +7,7 @@ body.office-inventory #stock-desk p{margin:6px 0;line-height:1.4}
 body.office-inventory #stock-desk .panel{padding:12px;margin:0 0 12px;overflow:visible}
 body.office-inventory #stock-desk .check-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 body.office-inventory #stock-desk .check-small,body.office-inventory #stock-desk small{font-size:14px;color:#52657a}
-body.office-inventory #stock-desk .check-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+body.office-inventory #stock-desk .check-layout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 body.office-inventory #stock-desk .check-source{padding:10px;border:1px solid #d6dfe7;border-radius:8px;background:white;min-width:0}
 body.office-inventory #stock-desk .check-source h2{font-size:17px;margin-bottom:4px}
 body.office-inventory #stock-desk .check-current{font-size:14px;overflow-wrap:anywhere;margin-bottom:6px}
@@ -87,6 +87,7 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 </div>
 <details><summary>Формат файла</summary><p>{{ b.hint }}</p>{% if b.kind == "orders" or b.kind == "rapida_events" %}<a href="{% url "inventory:evidence_template" b.kind %}">Скачать шаблон XLSX</a><p>Загрузка сохраняет документы для сверки и не создаёт проводок.</p>{% endif %}</details>
 {% if b.kind == 'sales' and b.latest %}<p class="check-small">Операций: {{ b.count }} · Сумма: {{ b.metrics.total_amount|default_if_none:'—'|intcomma }} ₸ · Период: {{ b.metrics.period_start|date:'d.m.Y'|default:'—' }} — {{ b.metrics.period_end|date:'d.m.Y'|default:'—' }}</p>{% endif %}
+{% if b.kind == 'orders' and b.latest %}<p class="check-small">В передаче: {{ b.metrics.handover }} шт. · В доставке: {{ b.metrics.in_transit }} шт.</p>{% endif %}
 </section>
 {% endfor %}
 </div>

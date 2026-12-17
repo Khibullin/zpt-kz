@@ -2,6 +2,7 @@
 from django.utils import timezone
 from .models import OperationalEvidence, ImportBatch, Item
 from .matching import normalized
+from .evidence_import import SHIPPED
 
 FULFILLED = {'completed','delivered','fulfilled','выдан','выдан заказ','доставлен','завершён','завершен'}
 POSTED = {'posted','completed','fulfilled','shipped','received','проведён','проведен','исполнен','отгружен','принят'}
@@ -37,7 +38,7 @@ def confirmed_order_quantities(through, cutoff=None):
     resolve=article_resolver(); groups={}
     for event in current_events(through):
         if cutoff and event.occurred_at>cutoff:continue
-        if event.batch.kind!='orders' or event.status.casefold() not in FULFILLED:continue
+        if event.batch.kind!='orders' or event.status.casefold() not in SHIPPED:continue
         article=resolve(event)
         if article:
             key=(event.order_id,article)
@@ -66,13 +67,26 @@ def attach_evidence(analysis, baseline):
         reserve_source='rapida_events' if latest['rapida_events'] else 'orders'
         reserves=sum(e.quantity for e in evidence if e.batch.kind==reserve_source and e.kind=='reserve' and e.status.casefold() not in CANCELLED)
         row['reserved']=reserves if latest['orders'] or latest['rapida_events'] else None
+        row['handover']=sum(e.quantity for e in evidence if e.batch.kind=='orders' and e.kind=='reserve' and e.status.casefold() not in CANCELLED)
+        shipping=[e for e in evidence if e.batch.kind=='orders' and e.kind=='shipment' and e.status.casefold() in SHIPPED]
+        row['in_transit']=sum(e.quantity for e in shipping)
         row['review_hold']=''
         if row.get('rapida') is None:continue
         issues=[]
+        if row.get('kaspi_group_pending'):issues.append('Схема остатка нескольких карточек не подтверждена')
         # Financial totals can explain a hypothesis only with explicit quantity.
         if 'Количество продажи не подтверждено' in row.get('movement_note',''):
             issues.append('Количество продажи не подтверждено')
         expected=row.get('expected')
+        # Financial/ledger sales and their delivery status are one order. Only
+        # shipments not already included there can explain an additional change.
+        order_delta=sum(e.quantity for e in shipping if timezone.localdate(e.occurred_at)>baseline.as_of
+                        and e.order_id not in row.get('sale_order_ids',set()))
+        if expected is not None and order_delta:
+            expected-=order_delta
+            row['expected']=expected
+            row['delta_rapida']=row['rapida']-expected
+            row['delta_kaspi']=row['kaspi']-expected if row.get('kaspi') is not None else None
         proof_delta=0
         for e in evidence:
             if e.batch.kind!='rapida_events' or e.occurred_at.date()<=baseline.as_of or e.status.casefold() not in POSTED:continue
@@ -91,6 +105,8 @@ def attach_evidence(analysis, baseline):
                        else 'Увеличение остатка — причина не подтверждена')
                 issues.append(label)
                 row['change_kind']=label
+                if row.get('handover') and reference-row['rapida']==row['handover']:
+                    row['change_kind']='Уменьшение совпадает с резервом — на проверке'
         difference=row.get('difference')
         if difference not in (None,0):
             row['availability_note']='Разница доступного и физического остатка'
