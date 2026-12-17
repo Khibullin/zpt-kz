@@ -63,6 +63,11 @@ body.office-inventory #stock-desk .check-rules{font-size:14px;margin:6px 0}
 body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 @media(max-width:1250px){body.office-inventory #stock-desk .check-layout{grid-template-columns:1fr}}
 @media(max-width:600px){body.office-inventory #stock-desk .check-fields{grid-template-columns:1fr auto}body.office-inventory #stock-desk .check-fields .check-file-field{grid-column:1/-1;grid-row:2}body.office-inventory #stock-desk .check-fields .clear-file{grid-column:2;grid-row:1}body.office-inventory #stock-desk .check-filters label{flex:1 1 170px}}
+
+body.office-inventory #stock-desk .check-sticky-header{position:fixed;z-index:30;overflow:hidden;background:#f2f5f7;pointer-events:none}
+body.office-inventory #stock-desk .check-sticky-header[hidden]{display:none}
+body.office-inventory #stock-desk .check-sticky-header table{margin:0}
+@media print{body.office-inventory #stock-desk .check-sticky-header{display:none}}
 </style>
 <div id="stock-desk">
 <div class="check-header"><h1>Сверка остатков</h1></div>
@@ -213,4 +218,58 @@ body.office-inventory #stock-desk .errorlist{margin:4px 0;padding-left:18px}
 <p class="check-small">Загрузка и анализ не меняют складской журнал. После проверки изменений и подтверждения остатки PP2 обновляются по Rapida. Продажи повторно не списываются; отсутствие строки не считается нулём.</p>
 </div>
 <script>document.querySelectorAll('#stock-desk .clear-file').forEach(function(button){button.addEventListener('click',function(){var input=button.closest('.check-source').querySelector('input[type=file]');if(input)input.value='';});});</script>
+<script>
+(function(){
+    var wrapper=document.querySelector('#stock-results .check-results');
+    if(!wrapper)return;
+    var table=wrapper.querySelector('table'),head=table.tHead;
+    if(!head)return;
+    var pinned=document.createElement('div');
+    pinned.className='check-results check-sticky-header';
+    pinned.hidden=true;
+    pinned.setAttribute('aria-hidden','true');
+    pinned.inert=true;
+    var copy=document.createElement('table');
+    copy.style.tableLayout='fixed';
+    copy.removeAttribute('aria-label');
+    var columns=document.createElement('colgroup');
+    copy.appendChild(columns);
+    copy.appendChild(head.cloneNode(true));
+    pinned.appendChild(copy);
+    document.getElementById('stock-desk').appendChild(pinned);
+    var frame=0;
+    function update(){
+        frame=0;
+        var bounds=table.getBoundingClientRect(),header=head.getBoundingClientRect();
+        var viewport=wrapper.getBoundingClientRect(),height=header.height;
+        if(header.top>=0||bounds.bottom<=0||viewport.right<=0||viewport.left>=window.innerWidth){
+            pinned.hidden=true;return;
+        }
+        var cells=table.tBodies[0]&&table.tBodies[0].rows[0];
+        cells=cells&&cells.cells.length===9?Array.from(cells.cells):[];
+        if(!cells.length){pinned.hidden=true;return;}
+        while(columns.children.length<cells.length)columns.appendChild(document.createElement('col'));
+        cells.forEach(function(cell,index){columns.children[index].style.width=cell.getBoundingClientRect().width+'px';});
+        var left=Math.max(0,viewport.left),right=Math.min(window.innerWidth,viewport.left+wrapper.clientWidth);
+        pinned.style.left=left+'px';
+        pinned.style.width=Math.max(0,right-left)+'px';
+        pinned.style.top=Math.min(0,bounds.bottom-height)+'px';
+        copy.style.width=bounds.width+'px';
+        copy.style.minWidth=bounds.width+'px';
+        copy.style.transform='translateX('+(bounds.left-left)+'px)';
+        pinned.hidden=false;
+    }
+    function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+    window.addEventListener('scroll',schedule,{passive:true});
+    window.addEventListener('resize',schedule,{passive:true});
+    wrapper.addEventListener('scroll',schedule,{passive:true});
+    if(window.ResizeObserver){
+        var observer=new ResizeObserver(schedule);
+        observer.observe(table);
+        observer.observe(wrapper);
+        observer.observe(head);
+    }
+    schedule();
+})();
+</script>
 {% endblock %}
