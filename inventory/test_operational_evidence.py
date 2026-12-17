@@ -198,6 +198,31 @@ class KaspiGroupsTests(TestCase):
         self.confirm('shared')
         self.assertEqual(analyze(['pp2','stock'])['comparisons'][0]['kaspi'],20)
 
+    def test_confirmed_shared_stock_displays_twenty_with_forty_as_evidence_only(self):
+        from .reconciliation_report import row_note
+        self.confirm('shared')
+        row=analyze(['pp2','stock'])['comparisons'][0]
+        self.assertEqual(row['kaspi'],20)
+        self.assertEqual(row['kaspi_listed_total'],40)
+        self.assertFalse(row['kaspi_group_pending'])
+        summary,details=row_note(row)
+        self.assertIn(('Схема остатка','Общий запас · учитывается один раз'),details)
+        self.assertIn(('Сумма по карточкам',40),details)
+        response=self.client.get(reverse('inventory:updates'))
+        self.assertNotContains(response,'сумма SKU')
+        self.assertContains(response,'Общий запас · учитывается один раз')
+
+    def test_confirmed_allocated_stock_matches_and_keeps_both_cards_visible(self):
+        self.confirm('allocated')
+        row=analyze(['pp2','stock'])['comparisons'][0]
+        self.assertEqual((row['kaspi'],row['difference'],row['status']),(40,0,'matched'))
+        response=self.client.get(reverse('inventory:updates'))
+        self.assertContains(response,'SKU S1')
+        self.assertContains(response,'SKU S2')
+        self.assertContains(response,'Распределён между SKU')
+        self.assertNotContains(response,'сумма SKU')
+        self.assertFalse(StockEntry.objects.exists())
+
     def test_new_sku_invalidates_previous_group_confirmation(self):
         self.confirm('allocated')
         StockSnapshot.objects.create(batch=self.kaspi,warehouse='PP2',sku='S3',name='Фильтр FILTER12345',quantity=1)

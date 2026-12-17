@@ -161,6 +161,10 @@ def analyze(chosen, batches=None):
                 'different' if la['qty']!=lb['qty'] else 'matched')
         result['comparisons'].append({
             'group_confirmed':group_confirmed,
+            'kaspi_rows':b,
+            'kaspi_listed_total':sum(r['qty'] for r in b) if b and all(r['qty'] is not None for r in b) else None,
+            'kaspi_group_pending':len(b)>1 and not group_confirmed,
+            'kaspi_stock_mode':inventory_items[key[1]].kaspi_stock_mode if group_confirmed else '',
             'article':item_articles.get(key[1],'') if key[0]=='item' else '',
             'status':status,'needs_review':status=='review' or provisional,
             'rapida_code':', '.join(r['code'] for r in a),

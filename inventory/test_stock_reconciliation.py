@@ -144,6 +144,48 @@ class ArticleReconciliationTests(TestCase):
         self.assertIsNone(row['difference'])
         self.assertEqual(result['quantity_mismatch'], 0)
 
+    def test_multiple_kaspi_cards_show_quantities_and_sum_without_confirming_stock(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        self.row(self.rapida, '1056022300', 40)
+        self.listing('784189420', 'AG Parts масляный фильтр 1056022300', 20)
+        self.listing('123554287_737968474', 'Масляный фильтр 1056022300', 20)
+        response = self.client.get(reverse('inventory:updates'))
+        row = response.context['analysis']['comparisons'][0]
+        self.assertEqual(row['kaspi_listed_total'], 40)
+        self.assertTrue(row['kaspi_group_pending'])
+        self.assertEqual([s['qty'] for s in row['kaspi_rows']], [20, 20])
+        self.assertIsNone(row['kaspi'])
+        self.assertIsNone(row['difference'])
+        self.assertEqual(row['status'], 'review')
+        self.assertContains(response, '2 карточки Kaspi · проверить схему остатка')
+        self.assertContains(response, 'сумма SKU')
+        self.assertContains(response, 'SKU 784189420')
+        self.assertContains(response, 'SKU 123554287_737968474')
+        self.assertContains(response, '20 · AG Parts масляный фильтр 1056022300')
+        response = self.client.get(reverse('inventory:updates'), {'export': 'xlsx'})
+        sheet = load_workbook(BytesIO(response.content)).active
+        values = list(sheet.values)
+        header = next(r for r in values if r[0] == 'Код Rapida')
+        exported = dict(zip(header, values[-1]))
+        self.assertIsNone(exported['Kaspi, шт.'])
+        self.assertEqual(exported['Сумма количеств по карточкам Kaspi (справочно)'], 40)
+        self.assertIn('784189420 — 20', exported['Карточки Kaspi: SKU — количество'])
+        self.assertEqual(exported['Схема остатка Kaspi'], 'Требует подтверждения')
+        self.assertFalse(ItemAlias.objects.exists())
+        self.assertFalse(StockEntry.objects.exists())
+
+    def test_missing_quantity_in_one_card_keeps_sum_unknown(self):
+        self.row(self.rapida, '1056022300', 40)
+        self.listing('784189420', 'Фильтр 1056022300', 20)
+        self.listing('other', 'Фильтр 1056022300', None)
+        response = self.client.get(reverse('inventory:updates'))
+        row = response.context['analysis']['comparisons'][0]
+        self.assertIsNone(row['kaspi_listed_total'])
+        self.assertIsNone(row['kaspi'])
+        self.assertContains(response, 'не указано · Фильтр 1056022300')
+        self.assertNotContains(response, 'сумма SKU')
+
     def test_two_possible_articles_do_not_choose_first_or_report_missing(self):
         self.row(self.rapida, 'ABC12345', 2)
         self.row(self.rapida, 'DEF12345', 3)

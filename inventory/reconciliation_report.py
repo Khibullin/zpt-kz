@@ -26,9 +26,13 @@ def row_note(row, sales_ready=None):
     difference=row.get('difference')
     deviations=[row.get(k) for k in ('delta_rapida','delta_kaspi') if row.get(k) not in (None,0)]
     status=row.get('status')
+    listings=row.get('kaspi_rows',[])
+    group_pending=row.get('kaspi_group_pending',False)
+    allocation_only=group_pending and reason.startswith('Несколько строк / карточек') and ',' not in row.get('rapida_code','')
     if row.get('review_hold'):summary=row.get('change_kind') or row['review_hold'].split(';')[0]
     elif status=='missing_rapida':summary='Нет в Rapida'
     elif status=='missing_kaspi':summary='Нет в Kaspi'
+    elif allocation_only:summary=f'{len(listings)} карточки Kaspi · проверить схему остатка'
     elif ambiguous:summary='Неоднозначное сопоставление'
     elif row.get('rapida') is None or row.get('kaspi') is None:
         missing_both=row.get('rapida') is None and row.get('kaspi') is None and ('отсутствует' in reason or 'Нет строки' in reason)
@@ -51,6 +55,13 @@ def row_note(row, sales_ready=None):
             (('rapida_code','Коды Rapida'),('kaspi_code','SKU Kaspi'),
              ('rapida_name','Название Rapida'),('kaspi_name','Название Kaspi')))
         details.append(('Причина',reason))
+    if len(listings)>1:
+        for listing in listings:
+            quantity=listing['qty'] if listing['qty'] is not None else 'не указано'
+            details.append((f"SKU {listing['code']}",f"{quantity} · {listing['name']}"))
+        details.append(('Сумма по карточкам',row.get('kaspi_listed_total') if row.get('kaspi_listed_total') is not None else 'Не определена'))
+        details.append(('Схема остатка','Требует подтверждения' if group_pending else
+                        'Распределён между SKU' if row.get('kaspi_stock_mode')=='allocated' else 'Общий запас · учитывается один раз'))
     note=row.get('movement_note','')
     routine=('Начало + проведённые приходы − проведённые выбытия − новые покупки.',
              'Нет исходного остатка Rapida.','Нет отчёта продаж на дату новых остатков.',
@@ -120,7 +131,8 @@ def export_xlsx(rows, analysis, filters):
         kaspi_date=analysis['sources']['stock']['batch'].as_of.strftime('%d.%m.%Y')
         headings += [f'Предыдущая Rapida · {old}',f'Предыдущая Kaspi · {old}',f'Предыдущие продажи · {old}',
                      f'Новая Rapida · {rapida_date}',f'Новая Kaspi · {kaspi_date}',f'Продано · {old} — {current}','Проверка']
-    headings+=['Причина проверки','Резерв','Документы заказов / движений']
+    headings+=['Причина проверки','Резерв','Документы заказов / движений',
+               'Сумма количеств по карточкам Kaspi (справочно)','Карточки Kaspi: SKU — количество','Схема остатка Kaspi']
     append(headings)
     header=sheet.max_row
     for r in rows:
@@ -128,6 +140,12 @@ def export_xlsx(rows, analysis, filters):
         if rolling:values+=[r.get(k) for k in ('opening','incoming','outgoing','sales_since','expected','delta_rapida','delta_kaspi','returns_review','movement_note')]
         if rolling:values += [r.get(k) for k in ('previous_rapida','previous_kaspi','previous_sold','rapida','kaspi','sold','check_label')]
         values += [r.get('review_hold',''),r.get('reserved'),' | '.join(r.get('evidence',[]))]
+        listings=r.get('kaspi_rows',[])
+        values += [r.get('kaspi_listed_total') if len(listings)>1 else None,
+                   ' | '.join(f"{s['code']} — {s['qty'] if s['qty'] is not None else 'Не указано'}" for s in listings) if len(listings)>1 else '',
+                   'Требует подтверждения' if r.get('kaspi_group_pending') else
+                   'Распределён между SKU' if r.get('kaspi_stock_mode')=='allocated' else
+                   'Общий запас · учитывается один раз' if r.get('kaspi_stock_mode')=='shared' else '']
         append(values)
     for cell in sheet[header]:cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='167F89')
     sheet.freeze_panes=f'F{header+1}';sheet.auto_filter.ref=f'A{header}:{get_column_letter(len(headings))}{sheet.max_row}'

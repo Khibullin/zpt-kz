@@ -192,7 +192,7 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 <td class="result-code">{{ row.rapida_code|default:row.article|default:'—' }}</td>
 <td class="result-name"><span class="result-title" title="{{ row.kaspi_name|default:row.rapida_name }}">{{ row.kaspi_name|default:row.rapida_name|default:'—' }}</span></td>
 <td class="result-number previous-block">{{ row.previous_rapida|default_if_none:'—' }}</td><td class="result-number previous-block">{{ row.previous_kaspi|default_if_none:'—' }}</td><td class="result-number previous-block">{{ row.previous_sold|default_if_none:'—' }}</td>
-<td class="result-number current-block">{{ row.rapida|default_if_none:'—' }}</td><td class="result-number current-block">{{ row.kaspi|default_if_none:'—' }}</td><td class="result-number current-block">{{ row.sold|default_if_none:'—' }}</td>
+<td class="result-number current-block">{{ row.rapida|default_if_none:'—' }}</td><td class="result-number current-block">{% if row.kaspi_group_pending and row.kaspi_listed_total != None %}<span title="Сумма количеств из карточек. Схема общего или распределённого запаса пока не подтверждена.">{{ row.kaspi_listed_total }}<br><small>сумма SKU</small></span>{% else %}{{ row.kaspi|default_if_none:'—' }}{% endif %}</td><td class="result-number current-block">{{ row.sold|default_if_none:'—' }}</td>
 <td class="result-detail">{% if row.note_details %}<details><summary>{{ row.note_summary }}</summary>
 <dl class="result-info">{% for label,value in row.note_details %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
 </details>{% else %}{{ row.note_summary }}{% endif %}</td></tr>
