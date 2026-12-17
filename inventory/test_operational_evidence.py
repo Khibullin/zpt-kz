@@ -186,6 +186,7 @@ class EvidenceTests(TestCase):
         before=StockEntry.objects.count()
         row=self.audit(sales)['comparisons'][0]
         self.assertEqual((row['expected'],row['in_transit'],row['review_hold']),(9,1,''))
+        self.assertEqual(row['status'],'matched')
         sales,_=import_file(report([('new','10.12.2026','Покупка','Фильтр FILTER12345',100)]),
                            'sales','later.xlsx',date(2026,12,11),self.user)
         row=self.audit(sales)['comparisons'][0]

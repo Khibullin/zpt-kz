@@ -115,5 +115,11 @@ def attach_evidence(analysis, baseline):
         if issues:
             row['review_hold']='; '.join(dict.fromkeys(issues))
             row['needs_review']=True
+        elif order_delta and row.get('difference')==0 and row.get('delta_rapida')==0:
+            # Roll-forward marked this as different before delivery evidence was
+            # attached. Keep filters consistent with the corrected expectation.
+            row['status']='matched'
+            row['reason']=row.get('reason','').replace(' · не совпадает с расчётом от контрольной точки','')
         row['movement_note']=' '.join(filter(None,[row.get('movement_note',''),row['review_hold'],*row['evidence']]))
     analysis['unexplained_count']=sum(bool(r.get('review_hold')) for r in analysis['comparisons'])
+    analysis['quantity_mismatch']=sum(r['status']=='different' for r in analysis['comparisons'])
