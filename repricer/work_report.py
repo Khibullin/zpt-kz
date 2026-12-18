@@ -42,6 +42,23 @@ def card_facts(raw):
     return result
 
 
+def validated_monitoring(payload):
+    if not isinstance(payload, dict):
+        raise ValueError('Результаты Work должны быть объектом.')
+    if 'monitoring' not in payload:
+        return None
+    value = payload['monitoring']
+    if not isinstance(value, dict) or value.get('status') not in ('running', 'blocked', 'completed'):
+        raise ValueError('Неизвестное состояние мониторинга.')
+    note = value.get('note', '')
+    if not isinstance(note, str) or len(note) > 1000 or (value['status'] == 'blocked' and not note.strip()):
+        raise ValueError('Укажите причину остановки мониторинга.')
+    checked = parse_datetime(str(value.get('checked_at', '')))
+    if not checked or timezone.is_naive(checked) or checked > timezone.now() + timedelta(minutes=5):
+        raise ValueError('Нужна фактическая дата состояния мониторинга с часовым поясом.')
+    return {'status': value['status'], 'note': note.strip(), 'checked_at': checked.isoformat()}
+
+
 def validated_report(payload, batch):
     from .apify_output import own_merchant_ids
     from .services import configured_own_merchants
@@ -51,7 +68,8 @@ def validated_report(payload, batch):
         raise ValueError('Результаты относятся к другому ACTIVE. Обновите исходные данные Work.')
     rows = {row.pk: row for row in batch.repricer_active_rows.select_related('listing__product__brand')}
     incoming = payload.get('rows')
-    if not isinstance(incoming, list) or not incoming or len(incoming) > len(rows):
+    monitoring = validated_monitoring(payload)
+    if not isinstance(incoming, list) or (not incoming and monitoring is None) or len(incoming) > len(rows):
         raise ValueError('Нужен непустой список проверенных строк ACTIVE.')
     result = {}
     for item in incoming:
@@ -62,7 +80,7 @@ def validated_report(payload, batch):
             raise ValueError('Повторная строка в результатах Work.')
         row = rows[item['row_id']]
         status = item.get('status')
-        if status not in ('verified', 'analogue', 'unconfirmed', 'not_found'):
+        if status not in ('verified', 'analogue', 'unconfirmed', 'not_found', 'no_competitors'):
             raise ValueError('Неизвестный статус Work.')
         note = item.get('note', '')
         if not isinstance(note, str) or not note.strip() or len(note) > 2000:
@@ -106,10 +124,15 @@ def validated_report(payload, batch):
                             'city': str(offer.get('city', ''))[:80], 'checked_at': checked.isoformat()})
         if status in ('verified', 'analogue') and not cleaned:
             raise ValueError('Для найденного товара нужны предложения продавцов.')
-        if status == 'not_found' and cleaned:
+        if status in ('not_found', 'no_competitors') and cleaned:
             raise ValueError('Найденные предложения не могут иметь статус «не найдено».')
         result[key] = {'status': status, 'note': note, 'article': article[:150],
                        'manufacturer': manufacturer[:150], 'offers': cleaned}
+        if 'checked_at' in item or status == 'no_competitors':
+            checked = parse_datetime(str(item.get('checked_at', '')))
+            if not checked or timezone.is_naive(checked) or checked > timezone.now() + timedelta(minutes=5):
+                raise ValueError('Нужна фактическая дата проверки отсутствия предложений.')
+            result[key]['checked_at'] = checked.isoformat()
         if 'own_card' in item:
             result[key]['own_card'] = card_facts(item['own_card'])
     return result
@@ -145,6 +168,7 @@ def work_report(request):
             if _latest_active_batch().pk != batch.pk:
                 raise ValueError('ACTIVE изменился. Обновите исходные данные Work.')
             rows = validated_report(payload, batch)
+            monitoring = validated_monitoring(payload)
             report, _ = KaspiWorkReport.objects.select_for_update().get_or_create(batch=batch)
             from .manager_review import card_url
             def source_key(offer):
@@ -160,13 +184,27 @@ def work_report(request):
                         if field not in offer and field in facts:
                             offer[field] = facts[field]
             report.rows = {**report.rows, **rows}
-            report.save(update_fields=['rows', 'updated_at'])
+            if monitoring is not None:
+                if monitoring['status'] == 'completed':
+                    from .market_policy import is_fresh
+                    for active in batch.repricer_active_rows.all():
+                        entry = report.rows.get(str(active.pk), {})
+                        observed = any(is_fresh(parse_datetime(o['checked_at'])) for o in entry.get('offers', []))
+                        empty_checked = (entry.get('status') in ('not_found', 'no_competitors')
+                                         and is_fresh(parse_datetime(entry.get('checked_at', ''))))
+                        if not (observed or empty_checked):
+                            raise ValueError('Мониторинг не завершён: остались непроверенные товары.')
+                previous_clock = parse_datetime(report.monitoring.get('checked_at', ''))
+                if previous_clock and parse_datetime(monitoring['checked_at']) < previous_clock:
+                    raise ValueError('Состояние мониторинга устарело. Обновите результаты Work.')
+                report.monitoring = monitoring
+            report.save(update_fields=['rows', 'monitoring', 'updated_at'])
             from procurement.models import Activity
             Activity.objects.create(user=request.user, action='repricer_work_import',
                                     details={'batch_id': batch.pk, 'source_sha256': batch.file_sha256,
-                                             'rows': rows})
+                                             'rows': rows, 'monitoring': monitoring})
         if form_submission:
-            messages.success(request, f'Результаты Work сохранены: {len(rows)} товаров.')
+            messages.success(request, f'Результаты Work сохранены: {len(rows)} товаров.' if rows else 'Состояние мониторинга сохранено.')
             return redirect('repricer:dashboard')
         return JsonResponse({'saved': len(rows), 'batch_id': batch.pk})
     except (ValueError, TypeError, OverflowError) as exc:

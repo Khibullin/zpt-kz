@@ -6,7 +6,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 from .permissions import repricer_access
 
-FILTERS = ('all', 'review', 'confirmed', 'no_competitors', 'changes')
+FILTERS = ('all', 'review', 'confirmed', 'unverified', 'no_competitors', 'changes')
 
 
 def selected_filter(request):

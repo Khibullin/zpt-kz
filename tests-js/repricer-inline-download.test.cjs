@@ -40,6 +40,15 @@ test('native file download stays on the page and reports prepared prices', async
   assert.match(result.status, /Изменений: 3/);
 });
 
+test('original download reports unchanged source instead of completed repricing', async () => {
+  const response = {ok: true, headers: {get: key => ({'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': 'attachment; filename="ACTIVE_original.xlsx"', 'X-Kaspi-Changed': '0'}[key])}, blob: async () => ({})};
+  const result = await submit('download_source', response);
+  assert.equal(result.clicked, true);
+  assert.match(result.status, /Скачан исходный ACTIVE без изменения цен/);
+  assert.doesNotMatch(result.status, /Файл подготовлен|Загрузите файл в Kaspi/);
+});
+
 test('saving floors replaces the same panel with the recalculated result', async () => {
   const result = await submit('save_floors', {ok: true, headers: {get: () => 'application/json'},
     json: async () => ({panel: '<div>Updated plan</div>', status: 'Расчёт обновлён.'})});

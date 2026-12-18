@@ -139,7 +139,9 @@
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      setStatus('Файл подготовлен. Изменений: ' + response.headers.get('X-Kaspi-Changed') + '. Загрузите файл в Kaspi самостоятельно.');
+      setStatus(data.get('action') === 'download_source'
+        ? 'Скачан исходный ACTIVE без изменения цен. Файл репрайсинга не сформирован.'
+        : 'Файл подготовлен. Изменений: ' + response.headers.get('X-Kaspi-Changed') + '. Загрузите файл в Kaspi самостоятельно.');
     } catch (error) {
       setStatus(error.message || 'Ошибка сохранения. Повторите действие.');
     } finally {
