@@ -348,6 +348,7 @@ class KaspiWorkReport(models.Model):
     )
     discount_percent = models.DecimalField(max_digits=4, decimal_places=2, default=3)
     rows = models.JSONField(default=dict, blank=True)
+    monitoring = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
 

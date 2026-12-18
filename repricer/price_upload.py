@@ -67,6 +67,9 @@ def price_plan(batch, user=None):
         decision = manager_rows.get(str(record.pk), {})
         decision_valid = decision.get('own_identity') == own_identity
         display_offers = prepare_offers(own_identity, work_offers, decision)
+        from .monitoring_status import row_status
+        monitoring_state, monitoring_label, empty_reason = row_status(
+            record, work, display_offers, cities, checks)
         fresh_work = [o for o in display_offers if not o['rejected'] and (work or o.get('city') in cities) and is_fresh(parse_datetime(o['checked_at']))]
         approved_offer = next((o for o in display_offers if not o['rejected']
                                and o['key'] == decision.get('offer_key')), None) if decision_valid else None
@@ -96,7 +99,7 @@ def price_plan(batch, user=None):
         elif manual_price is not None and not confirmed:
             reason = 'Подтвердите ручную цену'
         elif not manager_confirmed and not manual_ready:
-            reason = 'Откройте сравнение и подтвердите товар' if display_offers else 'Нет предложений конкурента для сравнения'
+            reason = 'Откройте сравнение и подтвердите товар' if display_offers else empty_reason
         elif not work_best and not manual_ready:
             reason = 'Нет свежей цены конкурента — обновите мониторинг'
         elif not work and not manual_ready and (record.competitor_scan_status != 'MATCHED' or not record.competitor_min_price):
@@ -137,7 +140,10 @@ def price_plan(batch, user=None):
             'own_card': own_card,
             'manager_decision': decision, 'manager_confirmed': manager_confirmed,
             'manual_ready': manual_ready,
-            'decision_label': 'Наша цена сохранена' if decision_valid and decision.get('decision') == 'keep' else 'Ручная цена сохранена' if manual_ready else 'Подтверждено' if manager_confirmed else 'Проверить' if display_offers else 'Без конкурентов',
+            'decision_label': 'Наша цена сохранена' if decision_valid and decision.get('decision') == 'keep' else 'Ручная цена сохранена' if manual_ready else 'Подтверждено' if manager_confirmed else monitoring_label,
+            'monitoring_label': monitoring_label, 'monitoring_state': monitoring_state,
+            'filter_unverified': monitoring_state in ('unverified', 'stale'),
+            'filter_no_competitors': monitoring_state == 'no_competitors',
             'filter_confirmed': manager_confirmed or manual_ready or (decision_valid and decision.get('decision') == 'keep'),
             'filter_review': not (manager_confirmed or manual_ready or (decision_valid and decision.get('decision') == 'keep')),
             'note': work['note'] if work else record.competitor_scan_note,
@@ -219,6 +225,7 @@ def price_panel(request, batch):
     digest = plan_digest(batch, plan)
     downloaded = request.session.get('repricer_download_result', {})
     from .comparison import selected_filter, cheaper_first
+    from .monitoring_status import summary
     return {
         'active_filter': selected_filter(request),
         'cheaper_first': cheaper_first(request),
@@ -227,13 +234,14 @@ def price_panel(request, batch):
         'percent': report.discount_percent if report else Decimal('3'),
         'work_checked': len(report.rows) if report else 0,
         'lower': counts['lower'], 'unchanged': counts['unchanged'], 'review': counts['review'],
-        'manager_counts': {'all': len(plan), 'review': sum(i['filter_review'] for i in plan), 'confirmed': sum(i['filter_confirmed'] for i in plan), 'no_competitors': sum(not i['offers'] for i in plan), 'changes': len(eligible)},
+        'manager_counts': {'all': len(plan), 'review': sum(i['filter_review'] for i in plan), 'confirmed': sum(i['filter_confirmed'] for i in plan), 'unverified': sum(i['filter_unverified'] for i in plan), 'no_competitors': sum(i['filter_no_competitors'] for i in plan), 'changes': len(eligible)},
         'floor_rows': [item for item in plan if item['needs_floor']],
         'reasons': [{'reason': reason, 'count': count} for reason, count in Counter(
             item['reason'] for item in plan if item['reason']).items()],
         'has_source': has_source, 'needs_source': bool(batch and not source),
         'unsupported_source': bool(source and not has_source),
         'monitored': monitored, 'batch': batch,
+        'monitoring_summary': summary(plan, report.monitoring if report else {}),
         'downloaded': downloaded if downloaded.get('digest') == digest else None,
         'plan_token': signing.dumps({'digest': digest, 'user': request.user.pk}, salt=SALT),
     }
@@ -377,6 +385,7 @@ def prepare_kaspi_prices(request):
         filename = f'ACTIVE_original_{stamp}.xlsx' if action == 'download_source' else f'Kaspi_prices_{stamp}.xlsx'
         request.session['repricer_download_result'] = {
             'digest': digest, 'filename': filename, 'count': len(selected),
+            'source_only': action == 'download_source',
             'at': timezone.localtime().strftime('%d.%m.%Y %H:%M')}
         response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
