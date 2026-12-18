@@ -40,6 +40,16 @@ class StockConfirmationTests(TestCase):
     def token(self,sales=None):
         return review_token(stock_plan(self.rapida,self.kaspi,sales),self.user)
 
+    def test_sync_is_above_upload_and_requires_review(self):
+        response = self.client.get(reverse('inventory:updates'))
+        label = 'Синхронизировать складские остатки'
+        self.assertContains(response, label, count=1)
+        html = response.content.decode()
+        self.assertLess(html.index(label), html.index('multipart/form-data'))
+        self.assertContains(response, 'value="stock_review"')
+        self.assertNotContains(response, 'value="stock_confirm"')
+        self.assertFalse(ReconciliationStockChange.objects.exists())
+
     def test_unexplained_preview_and_final_confirmation_never_post(self):
         before=StockEntry.objects.count()
         response=self.client.post(reverse('inventory:updates'),{'action':'stock_review','rapida':self.rapida.pk,'kaspi':self.kaspi.pk})

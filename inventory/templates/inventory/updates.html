@@ -70,7 +70,23 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 @media print{body.office-inventory #stock-desk .check-sticky-header{display:none}}
 </style>
 <div id="stock-desk">
-<div class="check-header"><h1>Сверка остатков</h1></div>
+<div class="check-header">
+<h1>Сверка остатков</h1>
+{% if can_apply_stock %}
+<form method="post" action="{% url 'inventory:updates' %}#stock-confirmation" class="check-actions">{% csrf_token %}
+{% if analysis.sources.pp2.batch and analysis.sources.stock.batch %}
+<input type="hidden" name="rapida" value="{{ analysis.sources.pp2.batch.pk }}">
+<input type="hidden" name="kaspi" value="{{ analysis.sources.stock.batch.pk }}">
+<input type="hidden" name="sales" value="{{ analysis.sources.sales.batch.pk|default:'' }}">
+<button name="action" value="stock_review" type="submit">Синхронизировать складские остатки</button>
+<span class="check-small">PP2 по сохранённым данным Rapida на {{ analysis.sources.pp2.batch.as_of|date:'d.m.Y' }}. Сначала проверьте изменения.</span>
+{% else %}
+<button type="button" disabled>Синхронизировать складские остатки</button>
+<span class="check-small">Для сверки выберите сохранённые файлы Rapida и Kaspi PP2.</span>
+{% endif %}
+</form>
+{% endif %}
+</div>
 <p class="check-small">Rapida PP2 ↔ Kaspi PP2{% if sales_mode %} и отчёт продаж{% endif %}. Для сверки используйте файлы на одну дату.</p>
 <form method="post" enctype="multipart/form-data" action="{% url 'inventory:updates' %}">
 {% csrf_token %}{{ form.non_field_errors }}
@@ -108,15 +124,16 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 </section>
 {% if stock_review %}
 <section class="panel" id="stock-confirmation">
-<h2>Обновление основного учёта PP2</h2>
-<p>Остаток будет приведён к Rapida на {{ stock_review.as_of }}. Изменятся {{ stock_review.changed }} товаров; без изменения — {{ stock_review.unchanged }}. На проверке — {{ stock_review.skipped }}. Уже применено — {{ stock_review.already }}.</p>
+<h2>Синхронизация склада PP2 с Rapida</h2>
+<p>Данные на {{ stock_review.as_of }}. К изменению — {{ stock_review.changed }}. Без изменений — {{ stock_review.unchanged }}. На проверке — {{ stock_review.skipped }}. Уже применено — {{ stock_review.already }}.</p>
+<p>Строки на проверке будут пропущены. Отсутствие артикула в файле не обнуляет его остаток.</p>
 <p>Продажи уже учтены в Rapida и повторно не списываются. PP1 сохраняется. При добавлении излишка закупочная цена не придумывается.</p>
 <div class="tablewrap"><table><thead><tr><th>Артикул / код Rapida</th><th>Товар</th><th>Было в учёте PP2</th><th>Станет</th><th>Изменение</th><th>Примечание</th></tr></thead><tbody>
 {% for row in stock_review.rows %}<tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.before|default_if_none:'—' }}</td><td>{{ row.target|default_if_none:'—' }}</td><td>{{ row.delta|default_if_none:'—' }}</td><td>{{ row.reason|default:'Применить' }}</td></tr>{% endfor %}
 </tbody></table></div>
 {% if stock_review.eligible %}<form method="post" action="{% url 'inventory:updates' %}">{% csrf_token %}
 <input type="hidden" name="stock_token" value="{{ stock_review.token }}"><input type="hidden" name="sales" value="{{ stock_review.sales|default_if_none:'' }}">
-<button name="action" value="stock_confirm" type="submit">Подтвердить сверку и обновить учёт</button>
+<button name="action" value="stock_confirm" type="submit">Подтвердить и обновить остатки PP2</button>
 </form>{% endif %}
 </section>
 {% endif %}
@@ -212,11 +229,6 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 <form method="post" action="{% url 'inventory:delete_original' b.latest.pk %}" onsubmit="return confirm('Удалить сохранённый Excel-файл? Учётные данные останутся.');">{% csrf_token %}<input type="hidden" name="confirm" value="delete_original">{{ b.latest.filename }} <button class="secondary" type="submit">Удалить оригинал</button></form>
 {% endif %}{% endfor %}
 </details>
-{% if can_apply_stock and analysis.sources.pp2.batch and analysis.sources.stock.batch %}
-<form method="post" action="{% url 'inventory:updates' %}#stock-confirmation" class="check-actions">{% csrf_token %}
-<input type="hidden" name="rapida" value="{{ analysis.sources.pp2.batch.pk }}"><input type="hidden" name="kaspi" value="{{ analysis.sources.stock.batch.pk }}"><input type="hidden" name="sales" value="{{ analysis.sources.sales.batch.pk|default:'' }}">
-<button name="action" value="stock_review" type="submit">Подтвердить сверку: проверить изменения учёта</button>
-</form>{% endif %}
 <p class="check-small">Загрузка и анализ не меняют складской журнал. После проверки изменений и подтверждения остатки PP2 обновляются по Rapida. Продажи повторно не списываются; отсутствие строки не считается нулём.</p>
 </div>
 <script>document.querySelectorAll('#stock-desk .clear-file').forEach(function(button){button.addEventListener('click',function(){var input=button.closest('.check-source').querySelector('input[type=file]');if(input)input.value='';});});</script>
