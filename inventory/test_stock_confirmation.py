@@ -195,3 +195,37 @@ class StockConfirmationTests(TestCase):
             post.assert_not_called()
         self.assertEqual(balance(self.item,'PP2'),10)
         self.assertFalse(ReconciliationStockChange.objects.exists())
+
+    def test_pp2_excel_roundtrip_no_duplicate_or_pp1_change(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from io import BytesIO
+        from openpyxl import load_workbook
+        url = reverse('inventory:updates')
+        export = self.client.get(url, {'export':'pp2','batch':self.rapida.pk})
+        self.assertEqual(export.status_code, 200)
+        sheet = load_workbook(BytesIO(export.content)).active
+        self.assertEqual((sheet['A2'].value,sheet['D2'].value),('ABC12345',8))
+        self.assertContains(self.client.get(reverse('inventory:items')), 'Загрузить остатки из Excel')
+        def preview(content):
+            return self.client.post(url, {'action':'stock_review','pp2_mode':'excel',
+                'pp2_excel':SimpleUploadedFile('PP2.xlsx',content)})
+        self.assertNotContains(preview(export.content+b'bad'), 'name="stock_token"')
+        response = preview(export.content)
+        self.assertContains(response, 'Excel проверен')
+        self.assertEqual(balance(self.item,'PP2'),10)
+        token = response.context['stock_review']['token']
+        result = self.client.post(url, {'action':'stock_confirm','stock_token':token},follow=True)
+        self.assertContains(result,'Показаны только проведённые')
+        self.assertEqual(balance(self.item,'PP2'),8)
+        self.assertNotContains(preview(export.content),'name="stock_token"')
+        self.assertEqual(ReconciliationStockChange.objects.count(),1)
+        self.assertFalse(StockEntry.objects.filter(warehouse='PP1').exists())
+
+    def test_direct_review_includes_physical_count_without_double_posting(self):
+        response = self.client.post(reverse('inventory:updates'), {'action':'stock_review',
+            'pp2_mode':'direct','rapida':self.rapida.pk,'kaspi':self.kaspi.pk})
+        token = response.context['stock_review']['token']
+        confirm_stock(token,self.user)
+        with self.assertRaises(ValueError):
+            confirm_stock(token,self.user)
+        self.assertEqual(balance(self.item,'PP2'),8)

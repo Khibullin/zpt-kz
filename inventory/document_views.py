@@ -47,6 +47,14 @@ def items(request):
     if state=='no':rows=rows.filter(aliases__isnull=True)
     rows=rows.order_by(request.GET.get('sort') if request.GET.get('sort') in ['name','-name','code','-code'] else 'code')
     from .stock_reporting import stock_rows, stock_summary
+    from .models import ReconciliationStockChange
+    from .rapida_excel import latest
+    from procurement.staff_access import allowed
+    rapida = latest('pp2')
+    can_sync = allowed(request.user,'stock','change') and allowed(request.user,'reconciliation','change')
+    selected_batch = rapida and request.GET.get('rapida') == str(rapida.pk)
+    if selected_batch:
+        rows = rows.filter(pk__in=ReconciliationStockChange.objects.filter(rapida_batch=rapida).values('item_id'))
     rows=stock_rows(rows,supplier=request.GET.get('supplier',''))
     supplier_options=sorted({name for item in rows for name in item.supplier_names})
     if request.GET.get('supplier'):
@@ -99,7 +107,7 @@ def items(request):
     page=Paginator(rows,50).get_page(request.GET.get('page'))
     query=request.GET.copy();query.pop('page',None)
     selected_summary=next((s for s in summary if s['label']=={'PP1':'PP1','PP2':'PP2 · Rapida','Kaspi':'Kaspi'}.get(request.GET.get('warehouse'),'Всего PP1 + PP2')),summary[-1])
-    return render(request,'inventory/items.html',{'value_sorts':[('price','Закупочная цена ↑'),('-price','Закупочная цена ↓'),('value','Стоимость остатка ↑'),('-value','Стоимость остатка ↓')],'balance_summary':balance_summary,'supplier_options':supplier_options,'selected_supplier':supplier_name(request.GET.get('supplier','')),'selected_brand':brand_name(request.GET.get('brand','')),'selected_summary':selected_summary,'selected_warehouse':request.GET.get('warehouse',''),'compare':request.GET.get('compare')=='1','summary':summary,'item_count':len(rows),'page':page,'q':q,'query':query.urlencode(),'brands':Item.objects.exclude(brand='').values_list('brand',flat=True).distinct().order_by('brand'),'units':Item._meta.get_field('unit').choices})
+    return render(request,'inventory/items.html',{'can_sync':can_sync,'rapida':rapida,'selected_batch':selected_batch,'value_sorts':[('price','Закупочная цена ↑'),('-price','Закупочная цена ↓'),('value','Стоимость остатка ↑'),('-value','Стоимость остатка ↓')],'balance_summary':balance_summary,'supplier_options':supplier_options,'selected_supplier':supplier_name(request.GET.get('supplier','')),'selected_brand':brand_name(request.GET.get('brand','')),'selected_summary':selected_summary,'selected_warehouse':request.GET.get('warehouse',''),'compare':request.GET.get('compare')=='1','summary':summary,'item_count':len(rows),'page':page,'q':q,'query':query.urlencode(),'brands':Item.objects.exclude(brand='').values_list('brand',flat=True).distinct().order_by('brand'),'units':Item._meta.get_field('unit').choices})
 
 @never_cache
 @accounting_access

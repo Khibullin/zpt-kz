@@ -78,6 +78,7 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 <input type="hidden" name="rapida" value="{{ analysis.sources.pp2.batch.pk }}">
 <input type="hidden" name="kaspi" value="{{ analysis.sources.stock.batch.pk }}">
 <input type="hidden" name="sales" value="{{ analysis.sources.sales.batch.pk|default:'' }}">
+<input type="hidden" name="pp2_mode" value="direct">
 <button name="action" value="stock_review" type="submit">Синхронизировать складские остатки</button>
 <span class="check-small">PP2 по сохранённым данным Rapida на {{ analysis.sources.pp2.batch.as_of|date:'d.m.Y' }}. Сначала проверьте изменения.</span>
 {% else %}
@@ -126,10 +127,11 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 <section class="panel" id="stock-confirmation">
 <h2>Синхронизация склада PP2 с Rapida</h2>
 <p>Данные на {{ stock_review.as_of }}. К изменению — {{ stock_review.changed }}. Без изменений — {{ stock_review.unchanged }}. На проверке — {{ stock_review.skipped }}. Уже применено — {{ stock_review.already }}.</p>
-<p>Строки на проверке будут пропущены. Отсутствие артикула в файле не обнуляет его остаток.</p>
-<p>Продажи уже учтены в Rapida и повторно не списываются. PP1 сохраняется. При добавлении излишка закупочная цена не придумывается.</p>
+{% if stock_review.source %}<p><strong>{% if stock_review.source == 'Rapida' %}Rapida{% else %}Excel проверен{% endif %} · {{ stock_review.rows|length }} позиций · {{ stock_review.total }} ед.</strong> Подтверждение установит остатки PP2 по Rapida. Расхождения по продажам и карточкам остаются для анализа. Пропущенные и отсутствующие товары не меняются. Контрольная точка продаж не переносится.</p>
+{% else %}<p>Строки на проверке будут пропущены. Отсутствие артикула в файле не обнуляет его остаток.</p>
+{% endif %}<p>Продажи уже учтены в Rapida и повторно не списываются. PP1 сохраняется. При добавлении излишка закупочная цена не придумывается.</p>
 <div class="tablewrap"><table><thead><tr><th>Артикул / код Rapida</th><th>Товар</th><th>Было в учёте PP2</th><th>Станет</th><th>Изменение</th><th>Примечание</th></tr></thead><tbody>
-{% for row in stock_review.rows %}<tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.before|default_if_none:'—' }}</td><td>{{ row.target|default_if_none:'—' }}</td><td>{{ row.delta|default_if_none:'—' }}</td><td>{{ row.reason|default:'Применить' }}</td></tr>{% endfor %}
+{% for row in stock_review.rows %}<tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.before|default_if_none:'—' }}</td><td>{{ row.target|default_if_none:'—' }}</td><td>{{ row.delta|default_if_none:'—' }}</td><td>{{ row.reason|default:'Применить' }}{% if row.warning %} · Для анализа — {{ row.warning }}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% if stock_review.eligible %}<form method="post" action="{% url 'inventory:updates' %}">{% csrf_token %}
 <input type="hidden" name="stock_token" value="{{ stock_review.token }}"><input type="hidden" name="sales" value="{{ stock_review.sales|default_if_none:'' }}">
@@ -229,6 +231,13 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 <form method="post" action="{% url 'inventory:delete_original' b.latest.pk %}" onsubmit="return confirm('Удалить сохранённый Excel-файл? Учётные данные останутся.');">{% csrf_token %}<input type="hidden" name="confirm" value="delete_original">{{ b.latest.filename }} <button class="secondary" type="submit">Удалить оригинал</button></form>
 {% endif %}{% endfor %}
 </details>
+{% if analysis.sources.pp2.batch %}
+<form method="get" action="{% url 'inventory:updates' %}" class="check-actions">
+<input type="hidden" name="batch" value="{{ analysis.sources.pp2.batch.pk }}">
+<button name="export" value="pp2">Выгрузить остатки в Excel</button>
+<span>Все позиции Rapida PP2 на {{ analysis.sources.pp2.batch.as_of|date:'d.m.Y' }} для загрузки в «Товары и остатки»</span>
+</form>
+{% endif %}
 <p class="check-small">Загрузка и анализ не меняют складской журнал. После проверки изменений и подтверждения остатки PP2 обновляются по Rapida. Продажи повторно не списываются; отсутствие строки не считается нулём.</p>
 </div>
 <script>document.querySelectorAll('#stock-desk .clear-file').forEach(function(button){button.addEventListener('click',function(){var input=button.closest('.check-source').querySelector('input[type=file]');if(input)input.value='';});});</script>

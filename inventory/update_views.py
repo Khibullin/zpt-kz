@@ -153,10 +153,16 @@ def updates(request):
     can_sales=allowed(request.user,'money')
     can_set_baseline=can_sales and allowed(request.user,'reconciliation','change')
     can_apply_stock=allowed(request.user,'reconciliation','change') and allowed(request.user,'stock','change')
+    from .rapida_excel import download, latest, verify
+    if request.method == 'GET' and request.GET.get('export') == 'pp2':
+        batch = latest('pp2')
+        if not batch or str(batch.pk) != request.GET.get('batch'):
+            raise Http404('Обновите страницу сверки и скачайте текущий файл PP2.')
+        return download(batch)
     baseline_post=request.method=='POST' and request.POST.get('action')=='baseline'
     stock_action=request.POST.get('action') if request.method=='POST' else ''
     stock_review=None
-    form=UpdateForm(None if baseline_post or stock_action in ('stock_review','stock_confirm') else request.POST or None,request.FILES or None)
+    form=UpdateForm(None if baseline_post or stock_action in ('stock_review','stock_confirm') else request.POST or None,None if stock_action in ('stock_review','stock_confirm') else request.FILES or None)
     baseline_form=BaselineForm(request.POST if baseline_post else None) if can_sales else None
     if stock_action in ('stock_review','stock_confirm'):
         if not can_apply_stock or (request.POST.get('sales') and not can_sales):
@@ -165,18 +171,31 @@ def updates(request):
         from .stock_confirmation import source_batches, stock_plan, review_token, confirm_stock
         try:
             if stock_action=='stock_review':
-                rapida,kaspi,sales=source_batches(request.POST.get('rapida'),request.POST.get('kaspi'),request.POST.get('sales'))
-                stock_review=stock_plan(rapida,kaspi,sales)
+                source = ''
+                if request.POST.get('pp2_mode') == 'excel':
+                    r, k = latest('pp2'), latest('stock')
+                    if not r or not k:
+                        raise ValueError('Нужны файлы Rapida и Kaspi PP2 на одну дату.')
+                    s = latest('sales') if can_sales else None
+                    rapida, kaspi, sales = source_batches(r.pk, k.pk, s.pk if s and s.as_of == r.as_of else None)
+                    source = verify(request.FILES.get('pp2_excel'), rapida)
+                else:
+                    rapida,kaspi,sales=source_batches(request.POST.get('rapida'),request.POST.get('kaspi'),request.POST.get('sales'))
+                    if request.POST.get('pp2_mode') == 'direct':
+                        source = 'Rapida'
+                stock_review=stock_plan(rapida,kaspi,sales,source=source)
                 stock_review['token']=review_token(stock_review,request.user)
             else:
                 with transaction.atomic():
                     plan,changed=confirm_stock(request.POST.get('stock_token',''),request.user)
-                    if plan['sales'] and not plan['skipped']:
+                    if plan['sales'] and not plan['skipped'] and not plan['source']:
                         rapida,kaspi,sales=source_batches(plan['rapida'],plan['kaspi'],plan['sales'])
                         create_baseline(rapida.as_of,rapida,kaspi,sales,request.user)
                 messages.success(request,f'Сверка подтверждена. Остатки PP2 обновлены: {changed} товаров. '
                     f'Без изменения: {plan["eligible"]-changed}. Осталось на проверке: {plan["skipped"]}. '
                     'Продажи повторно не списывались. Результат доступен в «Товары и остатки».')
+                if plan['source']:
+                    return redirect(reverse('inventory:items') + '?warehouse=PP2&rapida=' + str(plan['rapida']))
                 return redirect('inventory:items')
         except (ValueError,ValidationError) as exc:
             messages.error(request,' '.join(exc.messages) if isinstance(exc,ValidationError) else str(exc))

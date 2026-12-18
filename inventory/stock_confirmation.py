@@ -34,7 +34,7 @@ def source_batches(rapida_id, kaspi_id, sales_id=None):
     return rapida, kaspi, sales
 
 
-def stock_plan(rapida, kaspi, sales=None):
+def stock_plan(rapida, kaspi, sales=None, *, source=''):
     """Only exact, unique, unit-confirmed links. Missing rows never mean zero."""
     items = list(Item.objects.all().order_by('pk'))
     by_article = defaultdict(list)
@@ -85,7 +85,9 @@ def stock_plan(rapida, kaspi, sales=None):
         if last_date and last_date > rapida.as_of:
             row['reason'] = 'Есть складские движения после даты файла Rapida.'
             continue
-        if snap.sku in holds:
+        if source and snap.sku in holds:
+            row['warning'] = holds[snap.sku]
+        elif snap.sku in holds:
             row['reason'] = 'На проверке: '+holds[snap.sku]+'; автоматическое списание запрещено.'
             continue
         row['before'] = balances.get(item.pk, {}).get('qty', 0)
@@ -94,7 +96,7 @@ def stock_plan(rapida, kaspi, sales=None):
         row['delta'] = row['target'] - row['before']
         if row['before'] < 0:
             row['reason'] = 'Отрицательный учётный остаток; сначала проверьте движения.'
-        elif row['delta'] != 0 and row['has_ledger'] and point is None:
+        elif row['delta'] != 0 and row['has_ledger'] and point is None and not source:
             row['reason'] = 'Изменение без документа: нет исходной сверки для проверки. Остаток остаётся на проверке.'
         elif row['delta'] < 0:
             try:
@@ -110,6 +112,8 @@ def stock_plan(rapida, kaspi, sales=None):
     eligible = [r for r in rows if not r['reason']]
     plan = dict(rapida=rapida.pk, kaspi=kaspi.pk, sales=sales.pk if sales else None,
                 as_of=rapida.as_of.isoformat(), rows=rows, identity_versions=list(Item.objects.order_by('pk').values_list('pk','catalog_product_id','kaspi_stock_mode')), alias_versions=list(ItemAlias.objects.order_by('pk').values_list('source','code','item_id','multiplier')), source_times=[b.observed_at.isoformat() if b.observed_at else None for b in (rapida,kaspi)], evidence_versions=[(pk,when.isoformat() if when else None) for pk,when in evidence_versions])
+    plan.update(source=source, total=sum(s.quantity or 0 for s in snapshots),
+                warnings=sum(bool(r.get('warning')) for r in rows))
     plan['fingerprint'] = hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     plan.update(eligible=len(eligible), changed=sum(r['delta'] != 0 for r in eligible),
                 unchanged=sum(r['delta'] == 0 for r in eligible),
@@ -119,7 +123,7 @@ def stock_plan(rapida, kaspi, sales=None):
 
 
 def review_token(plan, user):
-    return signing.dumps({k: plan[k] for k in ('rapida', 'kaspi', 'sales', 'fingerprint')} | {'user': user.pk}, salt=SALT, compress=True)
+    return signing.dumps({k: plan[k] for k in ('rapida', 'kaspi', 'sales', 'fingerprint', 'source')} | {'user': user.pk}, salt=SALT, compress=True)
 
 
 @transaction.atomic
@@ -137,7 +141,12 @@ def confirm_stock(token, user):
     # Serialize repeated confirmations of one source and concurrent stock postings.
     ImportBatch.objects.select_for_update().only('pk').get(pk=rapida.pk)
     list(Item.objects.select_for_update().order_by('pk').values_list('pk', flat=True))
-    plan = stock_plan(rapida, kaspi, sales)
+    source = data.get('source', '')
+    if source and source != 'Rapida':
+        from .rapida_excel import workbook
+        if hashlib.sha256(workbook(rapida)).hexdigest() != source:
+            raise ValueError('Данные файла изменились. Повторите выгрузку и проверку.')
+    plan = stock_plan(rapida, kaspi, sales, source=source)
     if plan['fingerprint'] != data.get('fingerprint'):
         raise ValueError('Остатки, связи или подтверждения изменились. Обновите предпросмотр; повторного списания нет.')
     changed = 0
@@ -151,7 +160,7 @@ def confirm_stock(token, user):
             doc = StockDocument.objects.create(kind=kind, item=item, warehouse='PP2',
                 quantity=abs(row['delta']), date=rapida.as_of, created_by=user,
                 external_number=f'СВ-R{rapida.pk}-{item.pk}', counterparty=item.source_supplier,
-                note=f'Подтверждение сверки Rapida №{rapida.pk} / Kaspi №{kaspi.pk}: '
+                note=(f'PP2 {source}. ' if source else '') + f'Подтверждение сверки Rapida №{rapida.pk} / Kaspi №{kaspi.pk}: '
                      f'{row["before"]} → {row["target"]}. Продажи уже учтены в остатке Rapida и повторно не списываются.')
             post_document(doc.pk, user)
             changed += 1
