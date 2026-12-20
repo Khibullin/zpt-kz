@@ -63,6 +63,21 @@ class AgentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Incomplete pass'):
                 agent.build_payload(manifest,folder)
 
+    def test_site_502_waits_for_deployment_without_changing_payload(self):
+        responses=[Mock(status_code=502) for _ in range(4)]+[Mock(status_code=200)]
+        responses[-1].json.return_value={'saved_cards':1,'created':0}
+        payload={'status':'card_evidence','cards':[{'card_id':'synthetic'}]}
+        with patch('agent.requests.request',side_effect=responses) as request, patch('agent.time.sleep') as sleep:
+            self.assertEqual(agent.api('synthetic-secret','observations/',payload)['saved_cards'],1)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list],[10,20,40,60])
+        self.assertTrue(all(c.kwargs['json'] is payload for c in request.call_args_list))
+
+    def test_persistent_502_stops_after_bounded_retries(self):
+        with patch('agent.requests.request',return_value=Mock(status_code=502)) as request, patch('agent.time.sleep'):
+            with self.assertRaisesRegex(RuntimeError,'HTTP 502'):
+                agent.api('synthetic-secret','observations/',{'synthetic':True})
+        self.assertEqual(request.call_count,6)
+
     def test_installer_continues_inside_its_venv_before_credentials(self):
         with tempfile.TemporaryDirectory() as temporary:
             windows = SimpleNamespace(name='nt',environ={'LOCALAPPDATA':temporary})
@@ -144,6 +159,23 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(task.find('.//t:MultipleInstancesPolicy',ns).text,'IgnoreNew')
         self.assertEqual(task.find('.//t:Arguments',ns).text,'"C:/Users/Owner/Kaspi Monitor/agent.py"')
 
+    def test_continuation_updater_runs_only_characteristics(self):
+        import update_and_run
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)/'KaspiMonitor107';root.mkdir()
+            (root/'connection.dpapi').write_bytes(b'existing-key')
+            windows=SimpleNamespace(name='nt',environ={'LOCALAPPDATA':temporary})
+            with patch.object(update_and_run,'os',windows), \
+                    patch.dict(sys.modules,{'msvcrt':SimpleNamespace(locking=Mock(),LK_NBLCK=1)}), \
+                    patch.object(update_and_run,'install_files') as install, \
+                    patch.object(update_and_run.subprocess,'call',return_value=0) as run, \
+                    patch.object(sys,'argv',['update_and_run.py','--details']):
+                self.assertEqual(update_and_run.main(),0)
+            install.assert_called_once()
+            self.assertEqual(Path(run.call_args.args[0][-1]),root/'card_details.py')
+            self.assertNotIn('agent.py',run.call_args.args[0])
+
 
 if __name__=='__main__':
     unittest.main()
+

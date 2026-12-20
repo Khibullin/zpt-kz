@@ -39,7 +39,8 @@ def main():
         install_files(Path(__file__).resolve().parent, root)
     # Existing key and scheduled task stay in place. The scheduled task already
     # points to agent.py, which now performs both stages under a single lock.
-    return subprocess.call([sys.executable, '-u', str(root / 'agent.py')], cwd=root)
+    target='card_details.py' if '--details' in sys.argv else 'agent.py'
+    return subprocess.call([sys.executable, '-u', str(root / target)], cwd=root)
 
 
 if __name__ == '__main__':
@@ -48,3 +49,4 @@ if __name__ == '__main__':
     except Exception as exc:
         print('Запуск не завершён: ' + str(exc), flush=True)
         sys.exit(1)
+

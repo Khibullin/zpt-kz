@@ -1,5 +1,5 @@
 """Read public card characteristics from the already connected Kazakhstan PC."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from html.parser import HTMLParser
 import hashlib
 import json
@@ -69,22 +69,86 @@ class CardText(HTMLParser):
         return text
 
 
-def collect(manifest=None):
-    root=Path(os.environ['LOCALAPPDATA'])/'KaspiMonitor107'
+def cached_card(folder, cid, manifest, card):
+    """Recover a fresh capture only when its source, scope and bytes still match."""
+    try:
+        payload=json.loads((folder/(cid+'.json')).read_text(encoding='utf-8'))
+        if (payload.get('batch_id') != manifest['batch_id']
+                or payload.get('source_sha256') != manifest['source_sha256']
+                or payload.get('status') != 'card_evidence'
+                or len(payload.get('cards',[])) != 1):
+            return None
+        item=payload['cards'][0]
+        stamp=datetime.fromisoformat(item['checked_at'])
+        current=datetime.now(timezone.utc)
+        if (item.get('card_id') != cid or item.get('source_url') != card['url']
+                or item.get('city_id') != '750000000' or item.get('http_status') != 200
+                or stamp.tzinfo is None or not current-timedelta(hours=6) <= stamp <= current+timedelta(minutes=5)
+                or not isinstance(item.get('text'),str) or not 20 <= len(item['text']) <= 50000
+                or hashlib.sha256((folder/(cid+'.html')).read_bytes()).hexdigest() != item.get('body_sha256')):
+            return None
+        return payload
+    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError):
+        return None
+
+
+def resume_folder(root, manifest, cards):
+    evidence=root/'evidence'
+    evidence.mkdir(parents=True,exist_ok=True)
+    for folder in sorted(evidence.iterdir(),reverse=True):
+        if not folder.is_dir():
+            continue
+        try:
+            previous=json.loads((folder/'manifest.json').read_text(encoding='utf-8'))
+            if previous != manifest:
+                continue
+        except (OSError,ValueError):
+            continue
+        if any(cached_card(folder,cid,manifest,card) for cid,card in cards.items()):
+            return folder
+    folder=evidence/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
+    folder.mkdir()
+    return folder
+
+
+def acknowledged(folder, cid):
+    try:
+        receipt=json.loads((folder/(cid+'.receipt.json')).read_text(encoding='utf-8'))
+        return receipt.get('saved_cards') == 1
+    except (OSError,ValueError,AttributeError):
+        return False
+
+
+def collect(manifest=None, root=None):
+    root=Path(root) if root is not None else Path(os.environ['LOCALAPPDATA'])/'KaspiMonitor107'
     sys.path.insert(0,str(root))
     from agent import api,protect,write_json
     token=protect((root/'connection.dpapi').read_bytes(),decrypt=True).decode()
     if manifest is None:
         manifest=api(token,'manifest/')
     cards={c['card_id']:c for p in manifest['products'] for c in p['cards']}
-    folder=root/'evidence'/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
-    folder.mkdir(parents=True)
+    folder=resume_folder(root,manifest,cards)
     write_json(folder/'manifest.json',manifest)
     print('Проверка характеристик: 107 товаров, карточек '+str(len(cards)),flush=True)
     captured=[]
     with requests.Session() as session:
         session.headers.update({'Accept':'text/html','User-Agent':'KaspiMonitorHTTP/0.3.1'})
         for index,(cid,card) in enumerate(cards.items(),1):
+            payload=cached_card(folder,cid,manifest,card)
+            if payload is not None and acknowledged(folder,cid):
+                captured.append(cid)
+                print('['+str(index)+'/'+str(len(cards))+'] '+cid+' — уже передано, пропуск',flush=True)
+                write_json(folder/'coverage.json',{'cards':captured,'expected':len(cards),'complete':len(captured)==len(cards)})
+                continue
+            if payload is not None:
+                print('['+str(index)+'/'+str(len(cards))+'] '+cid+' — передача сохранённых данных',flush=True)
+                receipt=api(token,'observations/',payload)
+                if receipt.get('saved_cards')!=1:
+                    raise RuntimeError('Сайт не подтвердил получение характеристик')
+                write_json(folder/(cid+'.receipt.json'),receipt)
+                captured.append(cid)
+                write_json(folder/'coverage.json',{'cards':captured,'expected':len(cards),'complete':len(captured)==len(cards)})
+                continue
             print('['+str(index)+'/'+str(len(cards))+'] '+cid,flush=True)
             response=session.get(card['url'],params={'c':'750000000'},timeout=(10,30),allow_redirects=False)
             body=response.content
@@ -104,6 +168,8 @@ def collect(manifest=None):
                   'checked_at':datetime.now(timezone.utc).isoformat(),'text':text}
             payload={'batch_id':manifest['batch_id'],'source_sha256':manifest['source_sha256'],
                      'status':'card_evidence','cards':[item]}
+            # A stale or corrupt previous capture must not lend its receipt to new bytes.
+            (folder/(cid+'.receipt.json')).unlink(missing_ok=True)
             write_json(folder/(cid+'.json'),payload)
             receipt=api(token,'observations/',payload)
             if receipt.get('saved_cards')!=1:
@@ -145,3 +211,4 @@ if __name__=='__main__':
     except Exception as exc:
         print('Проверка не завершена: '+str(exc),flush=True)
         sys.exit(1)
+

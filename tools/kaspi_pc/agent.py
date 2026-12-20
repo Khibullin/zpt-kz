@@ -52,21 +52,24 @@ def write_json(path, data):
 
 def api(token, endpoint, payload=None):
     # Fixed HTTPS origin. Never follow redirects carrying a collector credential.
-    for attempt in range(3):
+    delays = (10, 20, 40, 60, 60)
+    for attempt in range(len(delays) + 1):
         try:
             result = requests.request('GET' if payload is None else 'POST', BASE + endpoint,
                 headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
                 json=payload, timeout=(10, 120), allow_redirects=False)
-            if result.status_code >= 500 and attempt < 2:
-                time.sleep(10 * (attempt+1))
+            if result.status_code in (500, 502, 503, 504) and attempt < len(delays):
+                logging.warning('Site temporarily unavailable (HTTP %s); retry in %ss',
+                                result.status_code, delays[attempt])
+                time.sleep(delays[attempt])
                 continue
             if result.status_code != 200:
                 raise RuntimeError('Site API HTTP ' + str(result.status_code))
             return result.json()
         except requests.RequestException:
-            if attempt == 2:
+            if attempt == len(delays):
                 raise RuntimeError('Site connection failed; result retained locally') from None
-            time.sleep(10 * (attempt+1))
+            time.sleep(delays[attempt])
 
 
 def build_payload(manifest, folder):
@@ -214,3 +217,4 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
+

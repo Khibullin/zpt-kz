@@ -1,4 +1,12 @@
 import unittest
+import hashlib
+import json
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+import tempfile
+from unittest.mock import Mock,patch
+import agent
+import card_details
 from card_details import CardText
 
 
@@ -19,3 +27,93 @@ class CardTextTests(unittest.TestCase):
         text=parser.result()
         self.assertIn('EEP',text);self.assertIn('Количество',text)
         self.assertNotIn('999',text)
+
+
+class ResumeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        (self.root/'connection.dpapi').write_bytes(b'synthetic-encrypted-key')
+        self.cards={str(i):{'card_id':str(i),'url':f'https://kaspi.kz/shop/p/filter-{i}/'} for i in range(1,4)}
+        self.manifest={'batch_id':7,'source_sha256':'f'*64,'city_id':'750000000',
+            'products':[{'sku':'synthetic','cards':list(self.cards.values())}]}
+        self.folder=self.root/'evidence'/'20261220T100000Z-old'
+        self.folder.mkdir(parents=True)
+        agent.write_json(self.folder/'manifest.json',self.manifest)
+
+    def capture(self,cid,ack=False,age=0):
+        raw=b'<h1>Synthetic filter</h1><div>Article and characteristics</div>'
+        (self.folder/(cid+'.html')).write_bytes(raw)
+        payload={'batch_id':7,'source_sha256':'f'*64,'status':'card_evidence','cards':[{
+            'card_id':cid,'source_url':self.cards[cid]['url'],'http_status':200,'city_id':'750000000',
+            'body_sha256':hashlib.sha256(raw).hexdigest(),
+            'checked_at':(datetime.now(timezone.utc)-timedelta(hours=age)).isoformat(),
+            'text':'Synthetic article and characteristics'}]}
+        agent.write_json(self.folder/(cid+'.json'),payload)
+        if ack:
+            agent.write_json(self.folder/(cid+'.receipt.json'),{'saved_cards':1,'created':1})
+        return payload
+
+    def context(self,api):
+        session=Mock()
+        response=Mock(status_code=200)
+        response.content=b'<h1>Synthetic filter</h1><div>Article and characteristics</div>'
+        session.get.return_value=response
+        return session,patch.multiple(agent,api=api,protect=Mock(return_value=b'synthetic-secret'))
+
+    def test_resume_skips_received_and_uploads_pending_without_refetch(self):
+        self.capture('1',ack=True)
+        pending=self.capture('2')
+        api=Mock(return_value={'saved_cards':1,'created':1})
+        session,credentials=self.context(api)
+        with credentials,patch('card_details.requests.Session') as factory,patch('card_details.time.sleep'):
+            factory.return_value.__enter__.return_value=session
+            card_details.collect(self.manifest,root=self.root)
+        self.assertEqual(session.get.call_count,1)
+        self.assertEqual(session.get.call_args.args[0],self.cards['3']['url'])
+        self.assertEqual(api.call_count,2)
+        self.assertEqual(api.call_args_list[0].args[2],pending)
+        coverage=json.loads((self.folder/'coverage.json').read_text())
+        self.assertTrue(coverage['complete'])
+        self.assertEqual(coverage['cards'],['1','2','3'])
+        self.assertEqual(len(list((self.root/'evidence').iterdir())),1)
+
+    def test_repeated_502_keeps_pending_and_next_run_never_refetches_it(self):
+        self.capture('1',ack=True)
+        api=Mock(side_effect=RuntimeError('Site API HTTP 502'))
+        session,credentials=self.context(api)
+        with credentials,patch('card_details.requests.Session') as factory,patch('card_details.time.sleep'):
+            factory.return_value.__enter__.return_value=session
+            with self.assertRaisesRegex(RuntimeError,'502'):
+                card_details.collect(self.manifest,root=self.root)
+        self.assertTrue((self.folder/'2.json').is_file())
+        self.assertFalse((self.folder/'2.receipt.json').exists())
+        self.assertEqual(session.get.call_count,1)
+        api=Mock(return_value={'saved_cards':1,'created':0})
+        session,credentials=self.context(api)
+        with credentials,patch('card_details.requests.Session') as factory,patch('card_details.time.sleep'):
+            factory.return_value.__enter__.return_value=session
+            card_details.collect(self.manifest,root=self.root)
+        self.assertEqual(session.get.call_count,1)
+        self.assertEqual(session.get.call_args.args[0],self.cards['3']['url'])
+
+    def test_scope_change_stale_and_corrupt_bytes_are_not_reused(self):
+        self.capture('1',ack=True)
+        self.assertIsNotNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1']))
+        changed={**self.manifest,'source_sha256':'e'*64}
+        self.assertIsNone(card_details.cached_card(self.folder,'1',changed,self.cards['1']))
+        changed_card={**self.cards['1'],'url':'https://kaspi.kz/shop/p/other-1/'}
+        self.assertIsNone(card_details.cached_card(self.folder,'1',self.manifest,changed_card))
+        self.capture('1',age=7)
+        self.assertIsNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1']))
+        self.capture('1')
+        (self.folder/'1.html').write_bytes(b'changed')
+        self.assertIsNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1']))
+
+    def test_corrupt_receipt_reuploads_saved_capture(self):
+        self.capture('1',ack=True)
+        (self.folder/'1.receipt.json').write_text('broken')
+        self.assertFalse(card_details.acknowledged(self.folder,'1'))
+        self.assertIsNotNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1']))
+
