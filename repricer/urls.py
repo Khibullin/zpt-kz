@@ -14,7 +14,11 @@ from .comparison import comparison
 
 app_name = "repricer"
 
+from . import pc_collector
 urlpatterns = [
+    path('pc-collector/', pc_collector.settings_page, name='pc_settings'),
+    path('pc-collector/manifest/', pc_collector.manifest, name='pc_manifest'),
+    path('pc-collector/observations/', pc_collector.ingest, name='pc_ingest'),
     path('comparison/<int:row_id>/', comparison, name='comparison'),
     path('work-report/', work_report, name='work_report'),
     path("", repricer_dashboard, name="dashboard"),

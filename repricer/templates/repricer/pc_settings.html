@@ -1,0 +1,19 @@
+{% extends 'procurement/base.html' %}
+{% block title %}Сборщик на компьютере — Репрайсинг{% endblock %}
+{% block content %}
+<h1>Сборщик на компьютере</h1>
+<p><a href="{% url 'repricer:dashboard' %}">← Репрайсинг</a></p>
+<p>Компьютер собирает предложения по всем 107 товарам для Алматы и передаёт их в репрайсинг. Цены и остатки не меняются. Непроверенные карточки остаются неподтверждёнными.</p>
+<p>Для подключения один раз создайте ключ и вставьте его в окно установки сборщика на вашем компьютере. Ключ действует год и разрешает только получение списка карточек и загрузку наблюдений. Пароль сайта сборщику не нужен.</p>
+{% if token %}<div class="notice"><strong>Скопируйте ключ сейчас — повторно он не показывается.</strong><p><input type="text" readonly value="{{ token }}" aria-label="Ключ подключения компьютера" style="width:100%;max-width:900px"></p></div>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="create"><button class="button primary">Создать ключ для компьютера</button></form>
+<h2>Подключения</h2>
+<table><thead><tr><th>Номер</th><th>Создано</th><th>Состояние</th></tr></thead><tbody>
+{% for key in keys %}<tr><td>{{ key.pk }}</td><td>{{ key.created_at|date:"d.m.Y H:i" }}</td><td>{% if key.revoked %}Отключён{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="key_id" value="{{ key.pk }}"><button class="button">Отключить</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="3">Компьютер ещё не подключён.</td></tr>{% endfor %}
+</tbody></table>
+<h2>Последние запуски</h2>
+<p>Сведения появляются после связи компьютера с сайтом. При ошибке сохраняется предыдущий полный снимок с его исходной датой.</p>
+<table><thead><tr><th>Время Алматы</th><th>Результат</th><th>Охват</th></tr></thead><tbody>
+{% for run in runs %}<tr><td>{{ run.created_at|date:"d.m.Y H:i" }}</td><td>{% if run.details.status == 'complete' %}Полный проход сохранён{% elif run.details.status == 'running' %}Запуск{% else %}Сбор не завершён{% endif %}</td><td>{% if run.details.status == 'complete' %}Товаров {{ run.details.products }}, карточек {{ run.details.cards }}, предложений {{ run.details.offers }}{% else %}Завершено карточек {{ run.details.complete_cards }}{% endif %} {{ run.details.note }}</td></tr>{% empty %}<tr><td colspan="3">Запусков с компьютера пока нет.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}
