@@ -49,7 +49,8 @@ class ManagerReviewTests(TestCase):
         self.assertTrue(self.item()['reason'])
         self.assertFalse(self.page().context['eligible'])
         output = self.download(self.page())
-        self.assertNotIn('Content-Disposition', output)
+        self.assertIn('Content-Disposition', output)  # Explicit checkbox selection is sufficient.
+        self.assertFalse(Activity.objects.filter(action='repricer_manager_review').exists())
 
     def test_confirm_then_export_preserves_every_other_cell(self):
         self.observe()

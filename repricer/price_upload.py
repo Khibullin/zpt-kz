@@ -123,6 +123,7 @@ def price_plan(batch, user=None):
         plan.append({
             'id': record.pk, 'sku': record.master_sku, 'title': record.product_name,
             'current': record.price, 'minimum': minimum, 'floor': floor,
+            'quantity': record.quantity, 'listing_active': not record.listing_id or record.listing.is_active,
             'competitor_seller': work_best['seller'] if work_best else '',
             'manual_price': manual_price, 'our_pack': our_pack, 'competitor_pack': competitor_pack,
             'confirmed': confirmed, 'calculated': calculated, 'normalized': normalized,
@@ -241,11 +242,12 @@ def price_panel(request, batch):
         'history': history,
         'cheaper_first': cheaper_first(request),
         'cheaper_count': sum(bool(item['display_cheaper']) for item in plan),
+        'proposal_eligible': [item for item in plan if item['proposal_selectable']],
         'plan': plan, 'eligible': eligible, 'skipped': len(plan) - len(eligible),
         'percent': report.discount_percent if report else Decimal('3'),
         'work_checked': len(report.rows) if report else 0,
         'lower': counts['lower'], 'unchanged': counts['unchanged'], 'review': counts['review'],
-        'manager_counts': {'all': len(plan), 'review': sum(i['filter_review'] for i in plan), 'confirmed': sum(i['filter_confirmed'] for i in plan), 'no_competitors': sum(i['filter_no_competitors'] for i in plan), 'changes': len(eligible)},
+        'manager_counts': {'all': len(plan), 'review': sum(i['filter_review'] for i in plan), 'confirmed': sum(i['filter_confirmed'] for i in plan), 'no_competitors': sum(i['filter_no_competitors'] for i in plan), 'changes': sum(i['proposal_selectable'] for i in plan)},
         'floor_rows': [item for item in plan if item['needs_floor']],
         'reasons': [{'reason': reason, 'count': count} for reason, count in Counter(
             item['reason'] for item in plan if item['reason']).items()],
@@ -385,7 +387,7 @@ def prepare_kaspi_prices(request):
                 for item in panel['plan']):
             raise ValueError('Сначала нажмите «Сохранить цены», затем сформируйте файл.')
         ids = set(request.POST.getlist('selected'))
-        selected = [item for item in panel['eligible'] if str(item['id']) in ids]
+        selected = [{**item, 'new': item['proposal']} for item in panel['proposal_eligible'] if str(item['id']) in ids]
         if action == 'download' and (not selected or ids != {str(item['id']) for item in selected}):
             raise ValueError('Нет выбранных товаров, доступных для снижения цены. Проверьте причины в этом блоке.')
         source = KaspiActiveSourceFile.objects.filter(batch=batch).first()

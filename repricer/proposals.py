@@ -1,5 +1,10 @@
 """Editable export proposals; observation and live catalogue prices stay intact."""
+from collections import Counter
 from decimal import Decimal, ROUND_FLOOR
+
+from django.utils.dateparse import parse_datetime
+
+from .market_policy import is_fresh
 
 from procurement.models import Activity
 
@@ -9,6 +14,7 @@ ACTION = 'repricer_price_proposal'
 
 
 def apply_proposals(plan, saved):
+    counts = Counter(item['sku'] for item in plan)
     for item in plan:
         observation = item.get('new_monitoring') or {}
         current = observation.get('own_price') or item['current']
@@ -28,12 +34,28 @@ def apply_proposals(plan, saved):
             item.update(new=item['current'], final=item['current'], delta=0,
                         reason='Наша цена сохранена менеджером', outcome='unchanged')
         delta = proposed - current if proposed is not None and current else None
+        export_reason = ''
+        if keep:
+            export_reason = 'Оставить нашу цену'
+        elif not item['sku'] or counts[item['sku']] != 1:
+            export_reason = 'Пустой или повторяющийся SKU'
+        elif not item['listing_active'] or not item['quantity'] or not item['current']:
+            export_reason = 'Нет активного товара, остатка или нашей цены'
+        elif proposed is None or not 1 <= proposed <= 999999999:
+            export_reason = 'Нет положительной новой цены'
+        elif proposed >= item['current'] or (current and proposed >= current):
+            export_reason = 'Цена не требует снижения'
+        elif item['floor'] is not None and proposed < item['floor']:
+            export_reason = 'Предложенная цена ниже допустимого минимума'
+        elif custom is None and not item['manual_ready'] and not is_fresh(
+                parse_datetime(offer['checked_at']) if offer else item['checked_at']):
+            export_reason = 'Обновите мониторинг цен'
         item.update(proposal=proposed, proposal_current=current,
                     proposal_delta=delta,
                     proposal_percent=Decimal(delta) / current * 100 if delta is not None else None,
                     proposal_edited=custom is not None and not keep,
                     proposal_keep=keep,
-                    proposal_selectable=not item['reason'])
+                    proposal_selectable=not export_reason, proposal_export_reason=export_reason)
 
 
 def pending(request, plan):

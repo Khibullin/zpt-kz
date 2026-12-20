@@ -121,7 +121,7 @@ class MonitoringProposalTests(TestCase):
         price = item['new_monitoring']['best']['price']
         self.assertEqual(item['proposal'], int(price * 97 // 100))
         self.assertEqual(item['proposal_delta'], item['proposal'] - 2700)
-        self.assertFalse(item['proposal_selectable'])
+        self.assertTrue(item['proposal_selectable'])
         self.assertFalse(page.context['eligible'])
         result = self.client.post(reverse('repricer:prepare_prices'), {
             'plan_token': page.context['plan_token'], 'action': 'save_proposals',
@@ -131,3 +131,37 @@ class MonitoringProposalTests(TestCase):
         self.assertFalse(refreshed.context['eligible'])
         self.assertEqual(KaspiWorkReport.objects.get(batch=self.batch).rows, report)
         self.assertEqual(list(self.batch.repricer_active_rows.values()), before)
+
+    ready = monitoring_tests.MonitoringTests.ready
+    verified = monitoring_tests.MonitoringTests.verified
+    file = monitoring_tests.MonitoringTests.file
+
+    def test_checkbox_selection_exports_exact_displayed_proposal_without_approval_or_min(self):
+        self.ready()
+        Activity.objects.filter(action__in=['repricer_manager_review', 'repricer_price_floor']).delete()
+        self.assertEqual(self.send(self.payload()).status_code, 200)
+        before = list(self.batch.repricer_active_rows.values())
+        page = self.page()
+        item = next(row for row in page.context['plan'] if row['id'] == self.active.pk)
+        self.assertIsNone(item['floor'])
+        self.assertTrue(item['proposal_selectable'])
+        self.assertContains(page, 'Выберите галочками цены для файла Kaspi.')
+        self.assertNotContains(page, 'value="' + str(item['id']) + '" checked')
+        path = reverse('repricer:prepare_prices')
+        data = {'plan_token': page.context['plan_token'], 'action': 'download'}
+        self.assertEqual(self.client.post(path, data).status_code, 302)
+        data['selected'] = [str(item['id'])]
+        output = self.client.post(path, data)
+        self.assertEqual(output.status_code, 200)
+        self.assertEqual(output['X-Kaspi-Changed'], '1')
+        original = load_workbook(self.file())
+        changed = load_workbook(BytesIO(output.content))
+        for old_sheet, new_sheet in zip(original, changed):
+            for row in old_sheet:
+                for cell in row:
+                    expected = item['proposal'] if old_sheet == original.active and cell.coordinate == 'D2' else cell.value
+                    self.assertEqual(new_sheet[cell.coordinate].value, expected)
+        self.assertEqual(list(self.batch.repricer_active_rows.values()), before)
+        self.assertFalse(Activity.objects.filter(action='repricer_manager_review').exists())
+        data['selected'] = [str(item['id']), '999999']
+        self.assertEqual(self.client.post(path, data).status_code, 302)

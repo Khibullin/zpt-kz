@@ -19,3 +19,13 @@ selection. It remains excluded after a new monitoring or ACTIVE import.
 Checks cover readonly draft persistence, delta calculation, invalid and stale
 input, unconfirmed observations, floor enforcement, selected XLSX cells and the
 article exception. The client test verifies immediate change calculation.
+
+## Explicit selection replaces manager confirmation
+
+The owner now chooses prices using unchecked-by-default checkboxes. Download uses
+exactly those displayed proposals, without requiring a decision in Details.
+The server validates SKU uniqueness, quantity, positive price, reduction, known
+floor, source fingerprint and freshness for automatically calculated proposals.
+A missing cost/MIN does not block the owner's established cost-independent flow.
+No approval is invented or written. 8126100U851025 remains unselectable and its
+original ACTIVE price remains unchanged in the generated workbook.
