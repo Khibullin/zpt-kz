@@ -1,0 +1,19 @@
+{% load humanize %}
+{% if item.monitoring %}
+<section class="panel" style="margin-top:16px">
+  <h2>Наблюдения мониторинга — {{ item.monitoring.city }}</h2>
+  <p>Сбор {{ item.monitoring.checked_at|date:'d.m.Y H:i' }}. Карточек: {{ item.monitoring.cards|length }}; предложений: {{ item.monitoring.offers|length }}. {% if item.monitoring.stale %}Сохранённый снимок: для изменения цены нужна новая проверка свежести.{% endif %}</p>
+  <p><strong>Требует проверки.</strong> {% if item.monitoring.own_sku_found %}Наш merchantSku найден точно. Исполнение, производитель и комплектность конкурентов не подтверждены.{% else %}Наш merchantSku в просмотренных карточках не найден. Это не означает отсутствие товара или конкурентов.{% endif %}</p>
+  <p>Цены ниже — наблюдения, они не включены в расчёт или файл Kaspi автоматически. Предзаказ 0 не подтверждает физическое наличие на складе Алматы.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Карточка</th><th>Наименование продавца</th><th>Компания</th><th>Цена, ₸</th><th>Предзаказ, дней</th><th>Доставка, дней</th><th>Дата сбора</th><th>Проверка</th></tr></thead>
+    <tbody>{% for offer in item.monitoring.offers %}<tr>
+      <td><a href="{{ offer.url }}" target="_blank" rel="noopener noreferrer">{{ offer.card_id }}</a></td>
+      <td>{{ offer.title|default:'Название не получено' }}</td><td>{{ offer.seller }}{% if offer.is_own %} · наш магазин{% endif %}</td>
+      <td>{{ offer.price|intcomma }}</td><td>{{ offer.preorder|default_if_none:'Неизвестно' }}</td><td>{{ offer.delivery_days|default_if_none:'Неизвестно' }}</td>
+      <td>{{ offer.observed_at|date:'d.m.Y H:i' }}</td><td>{% if offer.same_own_card %}На нашей карточке{% else %}Кандидат: другая карточка{% endif %}; комплектность не проверена</td>
+    </tr>{% empty %}<tr><td colspan="8">На просмотренных карточках предложений не получено.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <details><summary>Все просмотренные карточки</summary><ul>{% for card in item.monitoring.cards %}<li><a href="{{ card.url }}" target="_blank" rel="noopener noreferrer">{{ card.card_id }}</a> — продавцов {{ card.seller_count }}, все страницы получены</li>{% endfor %}</ul></details>
+</section>
+{% endif %}

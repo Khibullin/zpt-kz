@@ -44,7 +44,7 @@ def price_plan(batch, user=None):
     report = KaspiWorkReport.objects.filter(batch=batch).first() if batch else None
     percent = report.discount_percent if report else Decimal('3')
     floors = floor_records(batch) if batch else {}
-    legacy_rows = [r for r in records if not report or str(r.pk) not in report.rows]
+    legacy_rows = [r for r in records if not report or not report.rows.get(str(r.pk), {}).get('status')]
     cities = set(saved_rules().cities) if legacy_rows else set()
     checks = {(c.active_row_id, c.city): c.checked_at for c in KaspiActiveCityCheck.objects.filter(active_row__batch=batch)} if legacy_rows else {}
     counts = Counter(record.master_sku for record in records)
@@ -55,6 +55,9 @@ def price_plan(batch, user=None):
     plan = []
     for record in records:
         work = report.rows.get(str(record.pk)) if report else None
+        # A read-only monitoring snapshot is not an approved Work price report.
+        if work and not work.get('status'):
+            work = None
         work_offers = work.get('offers', []) if work else [
             {'seller': o.seller_name or o.seller_id, 'seller_id': o.seller_id,
              'price': o.price, 'city': o.city, 'url': o.product_url,
@@ -154,6 +157,8 @@ def price_plan(batch, user=None):
             offer['observed_at'] = parse_datetime(offer['checked_at'])
         item['selected_offer_key'] = (item['manager_decision'].get('offer_key') if any(o['key'] == item['manager_decision'].get('offer_key') and not o['rejected'] for o in item['offers']) else '') or next((o['key'] for o in sorted(item['offers'], key=lambda o: o['price']) if not o['rejected']), '')
         item['review_hint'] = ('Уточните производителя, исполнение и комплектность по двум карточкам.' if item['match_status'] == 'unconfirmed' else 'Другой бренд или аналог — проверьте производителя.' if item['match_status'] == 'analogue' else '')
+    from .monitoring import apply_monitoring_display
+    apply_monitoring_display(plan, report.rows if report else {})
     return plan
 
 
@@ -215,19 +220,22 @@ def price_panel(request, batch):
     source = KaspiActiveSourceFile.objects.filter(batch=batch).defer('content').first() if batch else None
     has_source = bool(source and source.sha256 == batch.file_sha256 and source.filename.lower().endswith('.xlsx'))
     report = KaspiWorkReport.objects.filter(batch=batch).first() if batch else None
+    from .monitoring import apply_monitoring_display
+    monitoring = apply_monitoring_display(plan, report.rows if report else {})
     monitored = bool((report and report.rows) or (batch and KaspiActiveExportRow.objects.filter(batch=batch).exclude(competitor_scan_status='').exists()))
     digest = plan_digest(batch, plan)
     downloaded = request.session.get('repricer_download_result', {})
     from .comparison import selected_filter, cheaper_first
     return {
         'active_filter': selected_filter(request),
+        'monitoring': monitoring,
         'cheaper_first': cheaper_first(request),
         'cheaper_count': sum(bool(item['competitor_cheaper']) for item in plan),
         'plan': plan, 'eligible': eligible, 'skipped': len(plan) - len(eligible),
         'percent': report.discount_percent if report else Decimal('3'),
         'work_checked': len(report.rows) if report else 0,
         'lower': counts['lower'], 'unchanged': counts['unchanged'], 'review': counts['review'],
-        'manager_counts': {'all': len(plan), 'review': sum(i['filter_review'] for i in plan), 'confirmed': sum(i['filter_confirmed'] for i in plan), 'no_competitors': sum(not i['offers'] for i in plan), 'changes': len(eligible)},
+        'manager_counts': {'all': len(plan), 'review': sum(i['filter_review'] for i in plan), 'confirmed': sum(i['filter_confirmed'] for i in plan), 'no_competitors': sum(i['filter_no_competitors'] for i in plan), 'changes': len(eligible)},
         'floor_rows': [item for item in plan if item['needs_floor']],
         'reasons': [{'reason': reason, 'count': count} for reason, count in Counter(
             item['reason'] for item in plan if item['reason']).items()],

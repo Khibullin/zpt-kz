@@ -3,9 +3,12 @@
 {% block content %}
 <h1>Сохранение результатов Work</h1>
 <p>ACTIVE: {{ batch.filename }} · загрузка {{ batch.pk }}.</p>
-<form method="post">{% csrf_token %}
+<p>Наблюдения сборщика сохраняются отдельно от подтверждённых цен. Цены, остатки и решения менеджера не меняются.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<p><label for="monitoring-file">Файл результатов мониторинга</label>
+<input id="monitoring-file" name="monitoring_file" type="file" accept=".json,application/json"></p>
 <label for="work-report">Результаты проверки Work</label>
-<textarea id="work-report" name="report" rows="16" required></textarea>
+<textarea id="work-report" name="report" rows="16"></textarea>
 <button type="submit">Сохранить результаты мониторинга</button>
 </form>
 <p><a href="{% url 'repricer:dashboard' %}">Вернуться в репрайсинг</a></p>

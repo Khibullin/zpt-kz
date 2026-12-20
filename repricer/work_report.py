@@ -135,10 +135,21 @@ def work_report(request):
                              'filename': batch.filename, 'rows': rows})
     form_submission = request.content_type in ('application/x-www-form-urlencoded', 'multipart/form-data')
     try:
-        raw = request.POST.get('report', '') if form_submission else request.body
+        upload = request.FILES.get('monitoring_file') if form_submission else None
+        if upload and upload.size > 5 * 1024 * 1024:
+            raise ValueError('Отчёт больше 5 МБ.')
+        raw = upload.read() if upload else request.POST.get('report', '') if form_submission else request.body
         if len(raw) > 5 * 1024 * 1024:
             raise ValueError('Отчёт больше 5 МБ.')
         payload = json.loads(raw)
+        if isinstance(payload, dict) and 'monitoring_snapshot' in payload:
+            from .monitoring import save_monitoring
+            saved, changed = save_monitoring(request, batch, payload)
+            if form_submission:
+                messages.success(request, f'Наблюдения мониторинга сохранены: {saved} товаров. Цены и остатки не изменены.')
+                return redirect('repricer:dashboard')
+            return JsonResponse({'saved': saved, 'batch_id': batch.pk, 'changed': changed,
+                                 'prices_changed': False, 'stocks_changed': False})
         with transaction.atomic():
             # Serialize imports and percentage changes; a report never rebinds to a new file.
             batch.__class__.objects.select_for_update().get(pk=batch.pk)
@@ -151,6 +162,8 @@ def work_report(request):
                 return (card_url(offer.get('url')), offer.get('seller_id') or offer.get('seller'), offer.get('city', ''))
             for key, row in rows.items():
                 previous = report.rows.get(key, {})
+                if 'monitoring' in previous:
+                    row['monitoring'] = previous['monitoring']
                 if 'own_card' not in row and 'own_card' in previous:
                     row['own_card'] = previous['own_card']
                 previous_offers = {source_key(o): o for o in previous.get('offers', [])}
