@@ -80,7 +80,12 @@ def main():
     if not (root/'venv'/'Scripts'/'python.exe').exists():
         venv.EnvBuilder(with_pip=True).create(root/'venv')
     python=root/'venv'/'Scripts'/'python.exe'
-    subprocess.run([str(python),'-m','pip','install','-r',str(source/'requirements.txt')],check=True)
+    # The base Python need not have requests installed. Continue setup inside
+    # the venv whose dependencies we just installed, including interactive input.
+    if Path(sys.executable).resolve() != python.resolve():
+        subprocess.run([str(python),'-m','pip','install','-r',str(source/'requirements.txt')],check=True)
+        subprocess.run([str(python),str(source/'setup.py')],check=True)
+        return
     sys.path.insert(0,str(root))
     from agent import api, protect
     connection=root/'connection.dpapi'

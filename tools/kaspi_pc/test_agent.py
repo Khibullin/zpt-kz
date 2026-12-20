@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch, Mock
+from types import SimpleNamespace
 from xml.etree import ElementTree as ET
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -61,6 +62,18 @@ class AgentTests(unittest.TestCase):
             kaspi_http.write_json(folder/'progress.json',{'records':records})
             with self.assertRaisesRegex(ValueError,'Incomplete pass'):
                 agent.build_payload(manifest,folder)
+
+    def test_installer_continues_inside_its_venv_before_credentials(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            windows = SimpleNamespace(name='nt',environ={'LOCALAPPDATA':temporary})
+            with patch.object(setup,'os',windows), patch.object(setup.venv,'EnvBuilder') as builder, \
+                    patch.object(setup.subprocess,'run') as run, \
+                    patch.object(setup,'getpass',side_effect=AssertionError('base Python must not ask for key')):
+                setup.main()
+            self.assertEqual(run.call_count,2)
+            self.assertIn('pip',run.call_args_list[0].args[0])
+            self.assertEqual(Path(run.call_args_list[1].args[0][0]).name,'python.exe')
+            self.assertEqual(Path(run.call_args_list[1].args[0][1]).name,'setup.py')
 
     def test_scheduled_task_uses_almaty_and_least_privilege(self):
         ns={'t':'http://schemas.microsoft.com/windows/2004/02/mit/task'}
