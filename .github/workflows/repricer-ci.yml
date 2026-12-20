@@ -8,6 +8,7 @@ on:
       - 'catalog/tests/test_kaspi_repricing.py'
       - 'integrations/kaspi_competitors.py'
       - 'repricer/**'
+      - 'procurement/models.py'
       - 'tests-js/repricer-inline-download.test.cjs'
       - 'scripts/kaspi_readonly_pilot.py'
       - 'backend/settings.py'
@@ -22,6 +23,7 @@ on:
       - feature/kaspi-repricer-v1
     paths:
       - 'repricer/**'
+      - 'procurement/models.py'
       - 'tests-js/repricer-inline-download.test.cjs'
       - 'integrations/kaspi_competitors.py'
       - '.github/workflows/repricer-ci.yml'
