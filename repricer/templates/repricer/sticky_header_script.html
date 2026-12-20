@@ -1,0 +1,45 @@
+<script>
+(function () {
+  // Match the reconciliation header: pinned to the viewport, aligned with horizontal scrolling.
+  const pinned = document.createElement('div');
+  pinned.className = 'repricer-sticky-header'; pinned.hidden = true;
+  pinned.setAttribute('aria-hidden', 'true'); pinned.inert = true;
+  document.querySelector('.compact-dashboard').appendChild(pinned);
+  let originalHead, copy, columns, frame = 0;
+  function update() {
+    frame = 0;
+    const wrapper = document.querySelector('.repricer-results');
+    const table = wrapper?.querySelector('table'), head = table?.tHead;
+    if (!head) {pinned.hidden = true; return;}
+    if (head !== originalHead) {
+      originalHead = head;
+      copy = document.createElement('table'); copy.className = 'repricer-table';
+      columns = document.createElement('colgroup');
+      copy.appendChild(columns); copy.appendChild(head.cloneNode(true));
+      pinned.replaceChildren(copy);
+    }
+    const bounds = table.getBoundingClientRect(), header = head.getBoundingClientRect();
+    const viewport = wrapper.getBoundingClientRect(), height = header.height;
+    const cells = Array.from(table.tBodies[0]?.rows || []).find(row => !row.hidden)?.cells;
+    if (header.top >= 0 || bounds.bottom <= 0 || viewport.right <= 0 || viewport.left >= window.innerWidth || !cells) {
+      pinned.hidden = true; return;
+    }
+    while (columns.children.length < cells.length) columns.appendChild(document.createElement('col'));
+    Array.from(cells).forEach((cell, i) => {columns.children[i].style.width = cell.getBoundingClientRect().width + 'px';});
+    const left = Math.max(0, viewport.left), right = Math.min(window.innerWidth, viewport.left + wrapper.clientWidth);
+    pinned.style.left = left + 'px'; pinned.style.width = Math.max(0, right - left) + 'px';
+    pinned.style.top = Math.min(0, bounds.bottom - height) + 'px';
+    copy.style.width = bounds.width + 'px'; copy.style.minWidth = bounds.width + 'px';
+    copy.style.transform = 'translateX(' + (bounds.left - left) + 'px)';
+    pinned.hidden = false;
+  }
+  function schedule() {if (!frame) frame = requestAnimationFrame(update);}
+  window.addEventListener('scroll', schedule, {passive: true});
+  window.addEventListener('resize', schedule, {passive: true});
+  document.addEventListener('scroll', schedule, {passive: true, capture: true});
+  new MutationObserver(records => {
+    if (records.some(record => record.target !== pinned && !pinned.contains(record.target))) schedule();
+  }).observe(document.querySelector('.compact-dashboard'), {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden']});
+  schedule();
+})();
+</script>

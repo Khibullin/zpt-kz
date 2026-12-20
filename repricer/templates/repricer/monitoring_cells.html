@@ -1,0 +1,4 @@
+{% load humanize %}
+<td class="money {{ tone }}">{{ observation.own_price|default_if_none:'—'|intcomma }}{% if observation.checked_at %}<small>{{ observation.own_source }}</small><small>{{ observation.checked_at|date:'d.m.Y H:i' }}</small>{% else %}<small>Нет данных</small>{% endif %}</td>
+<td class="money {{ tone }}">{% if observation.best %}{{ observation.best.price|intcomma }}<small>Наблюдение · требует проверки</small>{% if observation.best.preorder %}<small>Предзаказ {{ observation.best.preorder }} дн.</small>{% elif observation.best.preorder == None %}<small>Предзаказ неизвестен</small>{% endif %}{% else %}—<small>Нет данных</small>{% endif %}</td>
+<td class="{{ tone }}">{% if observation.best %}<a href="{{ observation.best.url }}" target="_blank" rel="noopener noreferrer">{{ observation.best.seller }}</a><small>{% if observation.best.same_own_card %}На нашей карточке{% else %}Другая карточка — кандидат{% endif %}</small>{% else %}—{% endif %}</td>

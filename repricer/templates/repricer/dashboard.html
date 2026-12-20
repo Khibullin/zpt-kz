@@ -6,6 +6,7 @@
 .repricer-controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0}.repricer-controls label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#536b82}.repricer-controls input,.repricer-controls select{min-height:36px}.repricer-controls input[type=number]{width:100px}.repricer-controls input[type=file]{max-width:350px}.repricer-status{font-size:12px;color:#62748a;margin:8px 0}.repricer-table [hidden]{display:none!important}.repricer-table td.money strong{font-weight:700}.repricer-table .buying-title{color:#152d4c}.repricer-table .buying-more{color:#152d4c}.repricer-table .buying-more:hover{text-decoration:underline}
 .repricer-table tbody tr.pc-competitor-cheaper>td{background:#fff1f2}
 .repricer-table tbody tr.pc-competitor-cheaper:hover>td{background:#ffe4e6}
+.repricer-results{border-radius:4px}.repricer-results table{min-width:1480px;font-size:12px}.repricer-results th,.repricer-results td{padding:8px 9px}.repricer-results td.product{min-width:245px}.repricer-results .buying-thumb{width:40px;height:40px}.repricer-results .buying-title{font-size:12px}.repricer-table .monitor-previous{background:#f1f3f6}.repricer-table .monitor-current{background:#eaf8f5}.repricer-table th.monitor-current{background:#d6f0eb}.repricer-price-filters{margin:12px 0;gap:6px}.repricer-price-filters .button{padding:7px 10px;font-size:12px}.repricer-relation{min-width:165px}.repricer-sticky-header{position:fixed;z-index:30;overflow:hidden;pointer-events:none;background:#eef4fb}.repricer-sticky-header[hidden]{display:none}.repricer-sticky-header table{table-layout:fixed;border-collapse:collapse;margin:0}.repricer-sticky-header th{padding:8px 9px;font-size:12px}.repricer-sticky-header .monitor-previous{background:#f1f3f6}.repricer-sticky-header .monitor-current{background:#d6f0eb}@media print{.repricer-sticky-header{display:none}}
 </style>
 <div class="compact-dashboard">
 <header class="compact-header"><h1>Репрайсинг</h1><a class="button" href="{% url 'repricer:pc_settings' %}">Сборщик на компьютере</a><details class="panel" id="buying-policy" style="padding:5px 12px;margin:0 0 0 auto"><summary>Правила</summary>
@@ -22,4 +23,5 @@
 {% include 'repricer/price_panel.html' %}
 </div>
 {% include 'repricer/price_panel_script.html' %}
+{% include 'repricer/sticky_header_script.html' %}
 {% endblock %}

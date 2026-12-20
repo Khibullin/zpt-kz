@@ -2,6 +2,7 @@
 (function () {
   let activeFilter = (document.getElementById('kaspi-price-panel')?.dataset || {}).activeFilter || 'all';
   let cheaperFirst = (document.getElementById('kaspi-price-panel')?.dataset || {}).cheaperFirst === '1';
+  let priceFilter = (document.getElementById('kaspi-price-panel')?.dataset || {}).priceFilter || 'all';
   function applyFilter() {
     const rows = [...document.querySelectorAll('[data-review-row]')];
     const body = rows[0]?.parentNode;
@@ -13,7 +14,7 @@
     }
     let visible = 0;
     rows.forEach(row => {
-      const show = activeFilter === 'all' || row.dataset[activeFilter] === '1';
+      const show = (activeFilter === 'all' || row.dataset[activeFilter] === '1') && (priceFilter === 'all' || row.dataset.priceRelation === priceFilter);
       row.hidden = !show;
       const detail = document.getElementById('comparison-' + row.dataset.reviewRow);
       const button = row.querySelector('[data-open-review]');
@@ -22,8 +23,14 @@
     });
     const select = document.querySelector('[data-review-select]');
     if (select) select.value = activeFilter;
+    document.querySelectorAll('button[data-price-filter]').forEach(button => {
+      const selected = button.dataset.priceFilter === priceFilter;
+      button.classList.toggle('primary', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
     document.querySelectorAll('a[data-review-detail], a[data-review-refresh]').forEach(link => {
       const url = new URL(link.href); url.searchParams.set('review', activeFilter);
+      url.searchParams.set('price_view', priceFilter);
       if (cheaperFirst) url.searchParams.set('cheaper_first', '1'); else url.searchParams.delete('cheaper_first');
       link.href = url.href;
     });
@@ -60,6 +67,13 @@
     if (form) { form.dataset.dirty = '1'; preview(form); }
   });
   document.addEventListener('click', event => {
+    const priceButton = event.target.closest('button[data-price-filter]');
+    if (priceButton) {
+      priceFilter = priceButton.dataset.priceFilter;
+      applyFilter();
+      const url = new URL(window.location.href); url.searchParams.set('price_view', priceFilter); window.history.replaceState(null, '', url);
+      return;
+    }
     if (!event.target.closest('button[data-cheaper-first]')) return;
     cheaperFirst = !cheaperFirst;
     applyFilter();
@@ -80,6 +94,8 @@
     };
     const data = new FormData(form);
     data.set('list_cheaper_first', cheaperFirst ? '1' : '0');
+    data.set('list_price_view', priceFilter);
+    data.set('list_filter', activeFilter);
     if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
     const downloading = ['download', 'download_source'].includes(data.get('action'));
     if ((downloading || data.get('action') === 'save_percent') && document.querySelector('[data-review-form][data-dirty="1"]')) {

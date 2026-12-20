@@ -159,6 +159,8 @@ def price_plan(batch, user=None):
         item['review_hint'] = ('Уточните производителя, исполнение и комплектность по двум карточкам.' if item['match_status'] == 'unconfirmed' else 'Другой бренд или аналог — проверьте производителя.' if item['match_status'] == 'analogue' else '')
     from .monitoring import apply_monitoring_display
     apply_monitoring_display(plan, report.rows if report else {})
+    from .monitoring_history import monitoring_history
+    monitoring_history(plan, batch, report.rows if report else {})
     return plan
 
 
@@ -222,15 +224,19 @@ def price_panel(request, batch):
     report = KaspiWorkReport.objects.filter(batch=batch).first() if batch else None
     from .monitoring import apply_monitoring_display
     monitoring = apply_monitoring_display(plan, report.rows if report else {})
+    from .monitoring_history import monitoring_history
+    history = monitoring_history(plan, batch, report.rows if report else {})
     monitored = bool((report and report.rows) or (batch and KaspiActiveExportRow.objects.filter(batch=batch).exclude(competitor_scan_status='').exists()))
     digest = plan_digest(batch, plan)
     downloaded = request.session.get('repricer_download_result', {})
-    from .comparison import selected_filter, cheaper_first
+    from .comparison import selected_filter, cheaper_first, price_filter
     return {
         'active_filter': selected_filter(request),
+        'price_filter': price_filter(request),
         'monitoring': monitoring,
+        'history': history,
         'cheaper_first': cheaper_first(request),
-        'cheaper_count': sum(bool(item['competitor_cheaper']) for item in plan),
+        'cheaper_count': sum(bool(item['display_cheaper']) for item in plan),
         'plan': plan, 'eligible': eligible, 'skipped': len(plan) - len(eligible),
         'percent': report.discount_percent if report else Decimal('3'),
         'work_checked': len(report.rows) if report else 0,
@@ -267,8 +273,10 @@ def _panel_result(request, batch, status):
     messages.success(request, status)
     if request.POST.get('detail_row'):
         from django.urls import reverse
-        from .comparison import selected_filter, cheaper_first
+        from .comparison import selected_filter, cheaper_first, price_filter
         order_query = '&cheaper_first=1' if cheaper_first(request) else ''
+        if price_filter(request) != 'all':
+            order_query += '&price_view=' + price_filter(request)
         return redirect(reverse('repricer:comparison', args=[request.POST['detail_row']]) + '?review=' + selected_filter(request) + order_query)
     return _dashboard_redirect()
 

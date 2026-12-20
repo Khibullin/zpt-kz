@@ -139,6 +139,7 @@ def validated_monitoring(payload, batch):
         scoped = [o for o in offers if o['card_id'] in ids]
         own_cards = sorted({o['card_id'] for o in scoped if o['is_own'] and o['merchant_sku'] == sku})
         result[str(by_sku[sku].pk)] = {**common, 'snapshot_id': snapshot_id,
+            'active_price': by_sku[sku].price,
             'sku': sku, 'own_sku_found': bool(own_cards), 'own_card_ids': own_cards,
             'cards': [cards[cid] for cid in ids], 'offers': scoped}
     return result
@@ -154,6 +155,12 @@ def save_monitoring(request, batch, payload):
             raise ValueError('ACTIVE изменился. Обновите исходные данные мониторинга.')
         incoming = validated_monitoring(payload, batch)
         report, _ = KaspiWorkReport.objects.select_for_update().get_or_create(batch=batch)
+        from .monitoring_history import archive_monitoring
+        archive_monitoring(batch, report.rows)
+        previous_dates = [parse_datetime(row['monitoring']['captured_to'])
+                          for row in report.rows.values() if row.get('monitoring')]
+        if previous_dates and max(parse_datetime(s['captured_to']) for s in incoming.values()) < max(previous_dates):
+            raise ValueError('Новый мониторинг старше сохранённого снимка.')
         changed = False
         for key, snapshot in incoming.items():
             previous = report.rows.get(key, {})
@@ -161,6 +168,7 @@ def save_monitoring(request, batch, payload):
                 report.rows[key] = {**previous, 'monitoring': snapshot}
                 changed = True
         if changed:
+            archive_monitoring(batch, {key: {'monitoring': value} for key, value in incoming.items()})
             report.save(update_fields=['rows', 'updated_at'])
             Activity.objects.create(user=request.user, action='repricer_monitoring_import',
                 details={'batch_id': batch.pk, 'source_sha256': batch.file_sha256,

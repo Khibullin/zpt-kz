@@ -351,6 +351,20 @@ class KaspiWorkReport(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class KaspiMonitoringSnapshot(models.Model):
+    """Immutable observations for comparing runs; never approved export quotes."""
+    batch = models.ForeignKey('catalog.CatalogImportBatch', on_delete=models.PROTECT)
+    snapshot_id = models.CharField(max_length=64)
+    captured_at = models.DateTimeField(db_index=True)
+    rows = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-captured_at', '-pk')
+        constraints = [models.UniqueConstraint(fields=('batch', 'snapshot_id'),
+                                               name='repr_monitor_snapshot_unique')]
+
+
 class KaspiRepricerSearchSettings(models.Model):
     """Persisted operator choices for producing an Apify input file.
 

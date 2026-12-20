@@ -289,7 +289,7 @@ class WorkReportTests(TestCase):
         self.assertContains(page, 'class="buying-more"')
         detail = self.client.get(reverse('repricer:comparison', args=[self.active.pk]))
         self.assertContains(detail, '<th>Параметр</th>', html=True)
-        self.assertContains(page, '<th>Решение</th>', html=True)
+        self.assertContains(page, '<th rowspan="2" scope="col">Решение</th>', html=True)
         self.assertNotContains(page, '<th>Комплект, шт.</th>')
         self.assertNotContains(page, '<th>Допустимый минимум, ₸</th>')
         payload['rows'][0]['offers'] = []
