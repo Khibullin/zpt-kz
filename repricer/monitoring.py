@@ -192,7 +192,7 @@ def monitoring_display(snapshot):
     return {**snapshot, 'offers': sorted(offers, key=lambda o: (not o['same_own_card'], o['price'], o['seller_id'])),
         'best': best, 'competitor_count': len(competitors), 'same_card_competitor_count': len(same_card),
         'checked_at': parse_datetime(snapshot['captured_to']),
-        'label': 'Проверить исполнение и комплектность' if snapshot['own_sku_found'] else 'Проверить нашу карточку',
+        'label': '' if snapshot['own_sku_found'] else 'Проверить нашу карточку',
         'stale': timezone.now() - parse_datetime(snapshot['captured_to']) > timedelta(hours=1)}
 
 

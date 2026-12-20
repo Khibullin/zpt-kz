@@ -66,11 +66,14 @@ class MonitoringTests(TestCase):
         page = self.page()
         self.assertFalse(page.context['eligible'])
         self.assertEqual(page.context['monitoring']['offers'], 2)
-        self.assertContains(page, 'Наблюдение · требует проверки')
+
+        for text in ('Наблюдение · требует проверки', 'На нашей карточке',
+                     'Требует проверки комплектности и исполнения', 'Проверить исполнение и комплектность'):
+            self.assertNotContains(page, text)
         self.assertContains(page, 'Проверить нашу карточку')
         detail = self.client.get(reverse('repricer:comparison', args=[self.active.pk]))
         self.assertContains(detail, 'Предзаказ, дней')
-        self.assertContains(detail, 'комплектность не проверена')
+        self.assertNotContains(detail, 'На нашей карточке')
 
     def test_reject_wrong_source_sku_city_or_incomplete_counts_atomically(self):
         base = self.payload()
