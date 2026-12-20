@@ -435,3 +435,18 @@ class KaspiActiveCityCheck(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=('active_row', 'city'), name='repr_active_city_check_unique')]
 
+
+
+class KaspiCardEvidence(models.Model):
+    """Public card text captured by the authorized PC, never an approved quote."""
+    batch = models.ForeignKey('catalog.CatalogImportBatch', on_delete=models.CASCADE)
+    card_id = models.CharField(max_length=32)
+    source_url = models.URLField(max_length=500)
+    body_sha256 = models.CharField(max_length=64)
+    checked_at = models.DateTimeField()
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('batch', 'card_id', 'body_sha256'),
+                                               name='repr_card_evidence_unique')]

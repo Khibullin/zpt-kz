@@ -11,6 +11,8 @@
 <table><thead><tr><th>Номер</th><th>Создано</th><th>Состояние</th></tr></thead><tbody>
 {% for key in keys %}<tr><td>{{ key.pk }}</td><td>{{ key.created_at|date:"d.m.Y H:i" }}</td><td>{% if key.revoked %}Отключён{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="key_id" value="{{ key.pk }}"><button class="button">Отключить</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="3">Компьютер ещё не подключён.</td></tr>{% endfor %}
 </tbody></table>
+<h2>Характеристики карточек</h2>
+{% if card_evidence %}<p>Получены тексты {{ card_evidence.cards }} из {{ card_evidence.expected }} карточек за последние 6 часов. Охват товаров: {{ card_evidence.products }} из 107. Получение текста не подтверждает совпадение или комплектность автоматически.</p>{% else %}<p>Для сбора характеристик нужен текущий ACTIVE и справочник карточек.</p>{% endif %}
 <h2>Последние запуски</h2>
 <p>Сведения появляются после связи компьютера с сайтом. При ошибке сохраняется предыдущий полный снимок с его исходной датой.</p>
 <table><thead><tr><th>Время Алматы</th><th>Результат</th><th>Охват</th></tr></thead><tbody>

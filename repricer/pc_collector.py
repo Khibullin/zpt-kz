@@ -84,7 +84,19 @@ def settings_page(request):
     for key in keys:
         key.revoked = key.pk in revoked or timezone.now() - key.created_at > timedelta(days=365)
     runs = Activity.objects.filter(action=RUN, user=request.user).order_by('-pk')[:10]
-    return render(request, 'repricer/pc_settings.html', {'token': token, 'keys': keys, 'runs': runs})
+    evidence = None
+    try:
+        batch, source = current_manifest()
+        from .models import KaspiCardEvidence
+        received = set(KaspiCardEvidence.objects.filter(batch=batch,
+            checked_at__gte=timezone.now()-timedelta(hours=6)).values_list('card_id',flat=True))
+        expected = {c['card_id'] for p in source['products'] for c in p['cards']}
+        evidence = {'cards':len(received & expected),'expected':len(expected),
+            'products':sum(all(c['card_id'] in received for c in p['cards']) for p in source['products'])}
+    except ValueError:
+        pass
+    return render(request, 'repricer/pc_settings.html', {'token': token, 'keys': keys, 'runs': runs,
+                                                        'card_evidence':evidence})
 
 
 def current_manifest():
@@ -128,9 +140,14 @@ def ingest(request):
         payload = json.loads(request.body)
         if not isinstance(payload, dict):
             raise ValueError('Нужен объект JSON.')
-        batch, _ = current_manifest()
+        batch, source_manifest = current_manifest()
         if payload.get('batch_id') != batch.pk or payload.get('source_sha256') != batch.file_sha256:
             return response({'error': 'ACTIVE changed; refresh manifest'}, 409)
+        if payload.get('status') == 'card_evidence':
+            from .card_evidence import save_card_evidence
+            saved,created = save_card_evidence(batch, source_manifest, payload)
+            return response({'saved_cards':saved,'created':created,
+                             'prices_changed':False,'stocks_changed':False})
         if payload.get('status') in ('running', 'failed'):
             # A failed pass records coverage; it never replaces the last complete snapshot.
             Activity.objects.create(user=request.user, action=RUN, details={
