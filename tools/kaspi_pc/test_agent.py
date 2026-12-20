@@ -77,12 +77,13 @@ class AgentTests(unittest.TestCase):
 
     def test_scheduled_task_uses_almaty_and_least_privilege(self):
         ns={'t':'http://schemas.microsoft.com/windows/2004/02/mit/task'}
-        task=ET.fromstring(setup.task_xml(Path('C:/Users/Owner/Kaspi Monitor'),'S-1-5-synthetic'))
+        task=ET.fromstring(setup.task_xml(Path('C:/Users/Owner/Kaspi Monitor'),'S-1-5-synthetic',daily=True))
         self.assertTrue(task.find('.//t:StartBoundary',ns).text.endswith('+05:00'))
         self.assertEqual(task.find('.//t:LogonType',ns).text,'InteractiveToken')
         self.assertEqual(task.find('.//t:RunLevel',ns).text,'LeastPrivilege')
-        self.assertEqual([e.tag.rsplit('}',1)[-1] for e in task.find('.//t:DaysOfWeek',ns)],
-                         ['Monday','Wednesday','Friday'])
+        self.assertEqual(task.find('.//t:DaysInterval',ns).text,'1')
+        self.assertIn('T02:00:00+05:00',task.find('.//t:StartBoundary',ns).text)
+        self.assertIsNone(task.find('.//t:DaysOfWeek',ns))
         self.assertEqual(task.find('.//t:MultipleInstancesPolicy',ns).text,'IgnoreNew')
         self.assertEqual(task.find('.//t:Arguments',ns).text,'"C:/Users/Owner/Kaspi Monitor/agent.py"')
 

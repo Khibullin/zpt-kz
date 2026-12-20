@@ -18,8 +18,7 @@ to a separate bearer-only endpoint. It cannot access staff price or stock endpoi
   stop collection without bypass attempts.
 - The installer copies code to LOCALAPPDATA/KaspiMonitor107, creates its venv,
   registers a least-privilege InteractiveToken Windows task, verifies the task
-  registration and starts its first pass. Default: M/W/F 02:00 UTC+5. Daily 02:00
-  or 09:00 are available. No Windows/site password is retained.
+  registration and starts its first pass. Owner-approved schedule: daily 02:00 UTC+5. No Windows/site password is retained.
 - The user must execute SETUP_AUTO.cmd on the PC and authorize its dedicated key.
   Preparing/deploying these files does not prove Windows task registration or a
   live PC collection. A signed-in Windows session (which may be locked), power
