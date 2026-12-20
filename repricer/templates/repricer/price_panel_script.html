@@ -62,7 +62,20 @@
     const form = event.target.closest('[data-review-form]');
     if (form) { form.dataset.dirty = '1'; preview(form); }
   });
+  function updateProposal(input) {
+    const row = input.closest('[data-review-row]');
+    if (!row) return;
+    input.dataset.dirty = input.value !== input.dataset.original ? '1' : '0';
+    const current = Number(input.dataset.current);
+    const value = Number(input.value);
+    const valid = input.value !== '' && Number.isInteger(value) && value > 0 && current > 0 && value <= current;
+    const delta = row.querySelector('[data-proposal-delta]');
+    const percent = row.querySelector('[data-proposal-percent]');
+    if (delta) delta.textContent = valid ? (value - current).toLocaleString('ru-RU') + ' ₸' : '—';
+    if (percent) percent.textContent = valid ? ((value - current) / current * 100).toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '%' : '';
+  }
   document.addEventListener('input', event => {
+    if (event.target.matches('[data-proposal-input]')) { updateProposal(event.target); return; }
     const form = event.target.closest('[data-review-form]');
     if (form) { form.dataset.dirty = '1'; preview(form); }
   });
@@ -98,6 +111,11 @@
     data.set('list_filter', activeFilter);
     if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
     const downloading = ['download', 'download_source'].includes(data.get('action'));
+    const proposalDrafts = [...document.querySelectorAll('[data-proposal-input][data-dirty="1"]')].map(input => ({name: input.name, value: input.value}));
+    if ((downloading || data.get('action') === 'save_percent') && proposalDrafts.length) {
+      setStatus('Сначала нажмите «Сохранить предложения».');
+      return;
+    }
     if ((downloading || data.get('action') === 'save_percent') && document.querySelector('[data-review-form][data-dirty="1"]')) {
       setStatus('Сначала сохраните решение в открытом сравнении.');
       return;
@@ -117,6 +135,10 @@
         const result = await response.json();
         if (result.error && form.dataset.reviewForm) drafts.push({id: form.dataset.reviewForm, values: [...data].filter(([key]) => !['csrfmiddlewaretoken', 'plan_token', 'row_id', 'action'].includes(key))});
         if (result.panel) document.getElementById('kaspi-price-panel').outerHTML = result.panel;
+        if (result.error || data.get('action') !== 'save_proposals') proposalDrafts.forEach(draft => {
+          const input = document.querySelector('[data-proposal-input][name="' + draft.name + '"]');
+          if (input) { input.value = draft.value; updateProposal(input); }
+        });
         opened.forEach(id => {
           const trigger = document.querySelector('[data-open-review="' + id + '"]');
           if (trigger) trigger.setAttribute('aria-expanded', 'true');

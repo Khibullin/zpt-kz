@@ -49,7 +49,7 @@ def price_plan(batch, user=None):
     checks = {(c.active_row_id, c.city): c.checked_at for c in KaspiActiveCityCheck.objects.filter(active_row__batch=batch)} if legacy_rows else {}
     counts = Counter(record.master_sku for record in records)
     from .manual_prices import corrections
-    manual_rows = corrections(batch)
+    manual_rows, proposal_rows = corrections(batch, include_proposals=True)
     from .manager_review import decisions, prepare_offers, card_url
     manager_rows = decisions(batch)
     plan = []
@@ -86,6 +86,8 @@ def price_plan(batch, user=None):
         normalized = Decimal(minimum) * our_pack / competitor_pack if minimum else None
         calculated = int((normalized * (100 - percent) / 100).to_integral_value(rounding=ROUND_FLOOR)) if normalized else None
         proposed = manual_price if manual_price is not None else min(record.price, calculated) if record.price and calculated is not None else calculated
+        if proposal_rows.get(str(record.pk)) is not None:
+            proposed = proposal_rows[str(record.pk)]
         manual_ready = confirmed and manual_price is not None
         reason = ''
         if not record.master_sku or counts[record.master_sku] != 1:
@@ -161,6 +163,8 @@ def price_plan(batch, user=None):
     apply_monitoring_display(plan, report.rows if report else {})
     from .monitoring_history import monitoring_history
     monitoring_history(plan, batch, report.rows if report else {})
+    from .proposals import apply_proposals
+    apply_proposals(plan, proposal_rows)
     return plan
 
 
@@ -336,6 +340,10 @@ def prepare_kaspi_prices(request):
         if action.startswith('review_'):
             from .manager_review import save_decision
             return _panel_result(request, batch, save_decision(request, batch, panel['plan']))
+        if action == 'save_proposals':
+            from .proposals import save
+            count = save(request, batch, panel['plan'])
+            return _panel_result(request, batch, f'Предложения сохранены: {count}. Цены товаров не изменены.')
         if action == 'save_percent':
             try:
                 raw = request.POST.get('discount_percent', '').strip().replace(',', '.')
@@ -367,6 +375,9 @@ def prepare_kaspi_prices(request):
             return _panel_result(request, batch, 'Минимальные цены сохранены. Расчёт обновлён.')
         if action not in ('download', 'download_source'):
             raise ValueError('Неизвестное действие.')
+        from .proposals import pending
+        if pending(request, panel['plan']):
+            raise ValueError('Сначала нажмите «Сохранить предложения», затем сформируйте файл.')
         from .manual_prices import pending_corrections
         if pending_corrections(request, panel['plan']) or any(
                 'floor_' + str(item['id']) in request.POST

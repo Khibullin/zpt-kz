@@ -60,3 +60,23 @@ test('server failure does not leave a perpetual preparation status', async () =>
   assert.match(result.status, /Не удалось получить файл/);
   assert.equal(result.clicked, false);
 });
+
+test('editing a proposal updates its change and marks only the draft dirty', () => {
+  const handlers = {};
+  const delta = {textContent: ''}, percent = {textContent: ''};
+  const row = {querySelector: selector => selector === '[data-proposal-delta]' ? delta : percent};
+  const input = {value: '2036', dataset: {original: '2050', current: '2100'},
+    matches: selector => selector === '[data-proposal-input]', closest: () => row};
+  const document = {addEventListener: (name, handler) => {handlers[name] = handler;},
+    getElementById: () => null, querySelector: () => null, querySelectorAll: () => []};
+  vm.runInNewContext(source, {document});
+  handlers.input({target: input});
+  assert.equal(input.dataset.dirty, '1');
+  assert.equal(delta.textContent, '-64 ₸');
+  assert.equal(percent.textContent, '-3,05%');
+  input.value = '2050'; handlers.input({target: input});
+  assert.equal(input.dataset.dirty, '0');
+  input.value = '0'; handlers.input({target: input});
+  assert.equal(delta.textContent, '—');
+  assert.equal(percent.textContent, '');
+});

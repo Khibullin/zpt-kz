@@ -3,12 +3,16 @@ from django.db import transaction
 from procurement.models import Activity
 
 
-def corrections(batch):
-    result = {}
+def corrections(batch, include_proposals=False):
+    result, proposals = {}, {}
     if batch:
-        for event in Activity.objects.filter(action='repricer_manual_price', details__batch_id=batch.pk).order_by('pk'):
-            result[str(event.details['row_id'])] = event.details
-    return result
+        actions = ['repricer_manual_price', 'repricer_price_proposal'] if include_proposals else ['repricer_manual_price']
+        for event in Activity.objects.filter(action__in=actions, details__batch_id=batch.pk).order_by('pk'):
+            if event.action == 'repricer_price_proposal':
+                proposals[str(event.details['row_id'])] = event.details.get('price')
+            else:
+                result[str(event.details['row_id'])] = event.details
+    return (result, proposals) if include_proposals else result
 
 
 def pending_corrections(request, plan):
