@@ -34,3 +34,15 @@ registration require the first install on the actual PC for acceptance.
 Microsoft references:
 https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/register-scheduledtask
 https://learn.microsoft.com/en-us/windows/win32/taskschd/weekly-trigger-example--xml-
+
+## Unified run (20 December 2026)
+
+`agent.py` holds one Windows lock across the price pass and card evidence pass.
+The second stage uses the exact manifest of the successfully published price pass;
+it calls `card_details.collect()` directly to avoid reacquiring its own lock.
+If prices fail, characteristics do not start. If characteristics fail, the published
+prices stay intact and last_run.json records characteristics_failed.
+Both RUN_NOW.cmd and the existing scheduled task use this pipeline.
+RUN_NOW.cmd updates an existing installation from the unpacked package under the
+same lock, without replacing its key or changing/enabling its scheduled task.
+The owner must run the new package once on the PC to install these changes.

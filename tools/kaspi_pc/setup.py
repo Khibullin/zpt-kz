@@ -73,7 +73,7 @@ def main():
     source=Path(__file__).resolve().parent
     root=Path(os.environ['LOCALAPPDATA'])/'KaspiMonitor107'
     root.mkdir(exist_ok=True)
-    for name in ('agent.py','kaspi_http.py','README_RU.txt','RUN_NOW.cmd','DISABLE_AUTO.cmd'):
+    for name in ('agent.py','kaspi_http.py','card_details.py','update_and_run.py','README_RU.txt','RUN_NOW.cmd','DISABLE_AUTO.cmd'):
         if (source/name).resolve() != (root/name).resolve():
             shutil.copy2(source/name,root/name)
     print('Подготовка Python...')

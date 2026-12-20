@@ -75,6 +75,63 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(Path(run.call_args_list[1].args[0][0]).name,'python.exe')
             self.assertEqual(Path(run.call_args_list[1].args[0][1]).name,'setup.py')
 
+    def test_pipeline_prices_before_characteristics_same_manifest(self):
+        import card_details
+        manifest = {'batch_id': 12, 'products': []}
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            def prices():
+                events.append('prices')
+                agent.write_json(root / 'last_run.json', {'status': 'complete'})
+                return manifest
+            def details(**kwargs):
+                self.assertIs(kwargs['manifest'], manifest)
+                events.append('details')
+            with patch.object(agent, 'ROOT', root), patch.object(agent, 'run', side_effect=prices), \
+                    patch.object(card_details, 'collect', side_effect=details):
+                agent.run_pipeline()
+            self.assertEqual(events, ['prices', 'details'])
+            self.assertEqual(json.loads((root / 'last_run.json').read_text())['characteristics_status'], 'complete')
+
+    def test_failed_prices_skip_details_and_failed_details_keep_prices(self):
+        import card_details
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch.object(agent, 'ROOT', root), patch.object(agent, 'run', side_effect=RuntimeError('prices')), \
+                    patch.object(card_details, 'collect') as details:
+                with self.assertRaisesRegex(RuntimeError, 'prices'):
+                    agent.run_pipeline()
+                details.assert_not_called()
+            with patch.object(agent, 'ROOT', root), patch.object(agent, 'run', return_value={}), \
+                    patch.object(card_details, 'collect', side_effect=RuntimeError('details')):
+                with self.assertRaisesRegex(RuntimeError, 'details'):
+                    agent.run_pipeline()
+            state = json.loads((root / 'last_run.json').read_text())
+            self.assertEqual(state['status'], 'characteristics_failed')
+            self.assertEqual(state['prices_status'], 'complete')
+
+    def test_update_preserves_key_and_results(self):
+        import update_and_run
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / 'package'; source.mkdir()
+            root = Path(temporary) / 'installed'; root.mkdir()
+            for name in update_and_run.FILES:
+                (source / name).write_text('new')
+            (root / 'connection.dpapi').write_bytes(b'existing encrypted key')
+            (root / 'task.xml').write_text('existing schedule')
+            (root / 'last_run.json').write_text('existing results')
+            update_and_run.install_files(source, root)
+            self.assertEqual((root / 'agent.py').read_text(), 'new')
+            self.assertEqual((root / 'connection.dpapi').read_bytes(), b'existing encrypted key')
+            self.assertEqual((root / 'task.xml').read_text(), 'existing schedule')
+            self.assertEqual((root / 'last_run.json').read_text(), 'existing results')
+            (source / 'card_details.py').unlink()
+            (root / 'agent.py').write_text('preserved')
+            with self.assertRaises(RuntimeError):
+                update_and_run.install_files(source, root)
+            self.assertEqual((root / 'agent.py').read_text(), 'preserved')
+
     def test_scheduled_task_uses_almaty_and_least_privilege(self):
         ns={'t':'http://schemas.microsoft.com/windows/2004/02/mit/task'}
         task=ET.fromstring(setup.task_xml(Path('C:/Users/Owner/Kaspi Monitor'),'S-1-5-synthetic',daily=True))

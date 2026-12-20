@@ -145,6 +145,7 @@ def run():
         logging.info('Uploaded all 107 products; prices and stock unchanged')
         write_json(ROOT / 'last_run.json', {'status':'complete', 'at':datetime.now(timezone.utc).isoformat(),
                                           'folder':str(folder), 'receipt':receipt})
+        return manifest
     except Exception as exc:
         complete_cards = 0
         for progress_file in parent.glob('runs/*/progress.json'):
@@ -156,6 +157,29 @@ def run():
         except Exception:
             logging.error('Could not report failure to site; see local log')
         raise
+
+
+def run_pipeline():
+    logging.info('Этап 1/2: сбор цен и продавцов')
+    manifest = run()
+    logging.info('Этап 2/2: сбор характеристик карточек')
+    # The outer agent lock covers both stages. Do not call card_details.main(),
+    # which would try to acquire that same lock again.
+    from card_details import collect
+    try:
+        collect(manifest=manifest)
+    except Exception as exc:
+        path = ROOT / 'last_run.json'
+        state = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+        state.update(status='characteristics_failed', prices_status='complete',
+                     at=datetime.now(timezone.utc).isoformat(), reason=str(exc))
+        write_json(path, state)
+        raise
+    result = json.loads((ROOT / 'last_run.json').read_text(encoding='utf-8'))
+    result.update(status='complete', characteristics_status='complete',
+                  completed_at=datetime.now(timezone.utc).isoformat())
+    write_json(ROOT / 'last_run.json', result)
+    logging.info('Готово: цены и характеристики переданы на сайт')
 
 
 def main():
@@ -174,12 +198,17 @@ def main():
             logging.info('Another collection is running')
             return 0
         try:
-            run()
+            write_json(ROOT / 'last_run.json', {'status': 'running',
+                       'at': datetime.now(timezone.utc).isoformat()})
+            run_pipeline()
             return 0
         except Exception as exc:
             logging.error('%s: %s', type(exc).__name__, exc)
-            write_json(ROOT / 'last_run.json', {'status':'failed','at':datetime.now(timezone.utc).isoformat(),
-                                              'reason':str(exc)})
+            previous = ROOT / 'last_run.json'
+            state = json.loads(previous.read_text(encoding='utf-8')) if previous.exists() else {}
+            if state.get('status') != 'characteristics_failed':
+                write_json(previous, {'status':'failed','at':datetime.now(timezone.utc).isoformat(),
+                                     'reason':str(exc)})
             return 1
 
 

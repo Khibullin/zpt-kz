@@ -69,12 +69,13 @@ class CardText(HTMLParser):
         return text
 
 
-def collect():
+def collect(manifest=None):
     root=Path(os.environ['LOCALAPPDATA'])/'KaspiMonitor107'
     sys.path.insert(0,str(root))
     from agent import api,protect,write_json
     token=protect((root/'connection.dpapi').read_bytes(),decrypt=True).decode()
-    manifest=api(token,'manifest/')
+    if manifest is None:
+        manifest=api(token,'manifest/')
     cards={c['card_id']:c for p in manifest['products'] for c in p['cards']}
     folder=root/'evidence'/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
     folder.mkdir(parents=True)
