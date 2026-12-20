@@ -495,6 +495,8 @@ class OmegaPriceList(models.Model):
 
 class KaspiPresenceReview(models.Model):
     """Manual discovery queue; never an admission to the buying register."""
+    # Preserve the existing 0163 primary-key type under Django 6's BigAutoField default.
+    id = models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')
     STATUS_CHOICES = [('pending', 'Ожидает проверки'), ('found', 'Найден тот же товар'),
         ('analogue', 'Найден аналог'), ('no_sellers', 'Карточка без продавцов'),
         ('candidate', 'Кандидат на размещение'), ('not_interested', 'Не интересен')]
