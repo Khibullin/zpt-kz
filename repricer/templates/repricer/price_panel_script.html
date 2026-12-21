@@ -3,6 +3,49 @@
   let activeFilter = (document.getElementById('kaspi-price-panel')?.dataset || {}).activeFilter || 'all';
   let cheaperFirst = (document.getElementById('kaspi-price-panel')?.dataset || {}).cheaperFirst === '1';
   let priceFilter = (document.getElementById('kaspi-price-panel')?.dataset || {}).priceFilter || 'all';
+  function selectionKey() {
+    const scope = document.getElementById('kaspi-price-panel')?.dataset.selectionScope;
+    return scope ? 'kaspi-export-selection:v1:' + scope : null;
+  }
+  function selectionBoxes() {
+    return [...document.querySelectorAll('#kaspi-price-panel input[name="selected"]')];
+  }
+  function selectionPrice(box) {
+    return box.closest('[data-review-row]')?.querySelector('[data-proposal-input]')?.value || '';
+  }
+  function updateSelectionControls() {
+    const boxes = selectionBoxes();
+    const visible = boxes.filter(box => !box.disabled && !box.closest('[data-review-row]')?.hidden);
+    const count = document.querySelector('[data-selected-count]');
+    if (count) count.textContent = 'Выбрано: ' + boxes.filter(box => !box.disabled && box.checked).length;
+    const all = document.querySelector('[data-select-all]');
+    if (all) all.disabled = !visible.some(box => !box.checked);
+    const clear = document.querySelector('[data-clear-selection]');
+    if (clear) clear.disabled = !visible.some(box => box.checked);
+  }
+  function saveSelection() {
+    const key = selectionKey();
+    if (key) {
+      const selected = selectionBoxes().filter(box => box.checked && !box.disabled)
+        .map(box => [box.value, selectionPrice(box)]);
+      try { sessionStorage.setItem(key, JSON.stringify(selected)); } catch (_) {}
+    }
+    updateSelectionControls();
+  }
+  function restoreSelection() {
+    const key = selectionKey();
+    if (!key) return;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (raw === null) return;
+      const saved = new Map(JSON.parse(raw));
+      selectionBoxes().forEach(box => {
+        // A changed price must be selected again, including after a new scan.
+        box.checked = !box.disabled && saved.has(box.value) && saved.get(box.value) === selectionPrice(box);
+      });
+    } catch (_) { return; }
+    saveSelection();
+  }
   function applyFilter() {
     const rows = [...document.querySelectorAll('[data-review-row]')];
     const body = rows[0]?.parentNode;
@@ -38,6 +81,7 @@
     if (count) count.textContent = String(visible);
     const empty = document.getElementById('pc-empty-filter');
     if (empty) empty.hidden = visible > 0;
+    updateSelectionControls();
   }
   function preview(form) {
     const select = form.querySelector('[data-offer-select]');
@@ -52,6 +96,9 @@
     if (target) target.textContent = value > 0 ? 'Предварительная цена: ' + value.toLocaleString('ru-RU') + ' ₸' : '';
   }
   document.addEventListener('change', event => {
+    if (event.target.matches('input[name="selected"][form="kaspi-export-form"]')) {
+      saveSelection(); return;
+    }
     if (event.target.matches('[data-review-select]')) {
       activeFilter = event.target.value; applyFilter();
       const url = new URL(window.location.href); url.searchParams.set('review', activeFilter); window.history.replaceState(null, '', url);
@@ -80,6 +127,14 @@
     if (form) { form.dataset.dirty = '1'; preview(form); }
   });
   document.addEventListener('click', event => {
+    const selectionButton = event.target.closest('[data-select-all], [data-clear-selection]');
+    if (selectionButton) {
+      selectionBoxes().forEach(box => {
+        if (!box.disabled && !box.closest('[data-review-row]')?.hidden) box.checked = selectionButton.hasAttribute('data-select-all');
+      });
+      saveSelection(); return;
+    }
+    if (event.target.closest('a[data-review-refresh]')) saveSelection();
     const priceButton = event.target.closest('button[data-price-filter]');
     if (priceButton) {
       priceFilter = priceButton.dataset.priceFilter;
@@ -132,7 +187,7 @@
     }
     const opened = [...document.querySelectorAll('[data-open-review][aria-expanded="true"]')].map(node => node.dataset.openReview);
     const drafts = [...document.querySelectorAll('[data-review-form][data-dirty="1"]')].filter(node => node !== form).map(node => ({id: node.dataset.reviewForm, values: [...new FormData(node)].filter(([key]) => !['csrfmiddlewaretoken', 'plan_token', 'row_id'].includes(key))}));
-    const checked = new Set([...document.querySelectorAll('input[name="selected"]:checked')].map(node => node.value));
+    saveSelection();
     const offset = window.scrollY;
     if (button) button.disabled = true;
     setStatus(downloading ? 'Подготавливается файл…' : 'Сохраняется решение…');
@@ -164,7 +219,7 @@
           const select = target.querySelector('[data-offer-select]');
           if (select) target.querySelectorAll('[data-offer-card]').forEach(card => { card.hidden = card.dataset.offerCard !== select.value; });
         });
-        document.querySelectorAll('input[name="selected"]').forEach(node => { node.checked = !node.disabled && checked.has(node.value); });
+        restoreSelection();
         applyFilter();
         const message = result.error || result.status || '';
         setStatus(message);
@@ -193,6 +248,7 @@
       if (button && button.isConnected) button.disabled = false;
     }
   });
+  restoreSelection();
   applyFilter();
 })();
 </script>

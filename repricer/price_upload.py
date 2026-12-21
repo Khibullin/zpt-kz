@@ -265,6 +265,7 @@ def price_panel(request, batch):
             item['reason'] for item in plan if item['reason']).items()],
         'has_source': has_source, 'needs_source': bool(batch and not source),
         'export_block_reason': export_block_reason(plan, has_source),
+        'selection_scope': f'{request.user.pk}:{batch.pk}:{batch.file_sha256}' if batch else '',
         'unsupported_source': bool(source and not has_source),
         'monitored': monitored, 'batch': batch,
         'downloaded': downloaded if downloaded.get('digest') == digest else None,
