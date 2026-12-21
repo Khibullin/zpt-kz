@@ -15,7 +15,9 @@ from .comparison import comparison
 app_name = "repricer"
 
 from . import pc_collector
+from .collector_rules import collector_rules
 urlpatterns = [
+    path('pc-collector/rules/', collector_rules, name='pc_rules'),
     path('pc-collector/', pc_collector.settings_page, name='pc_settings'),
     path('pc-collector/manifest/', pc_collector.manifest, name='pc_manifest'),
     path('pc-collector/observations/', pc_collector.ingest, name='pc_ingest'),
@@ -42,3 +44,4 @@ urlpatterns = [
     path("manual/<int:run_id>/pause/", manual_pause, name="manual_pause"),
     path("manual/<int:run_id>/resume/", manual_resume, name="manual_resume"),
 ]
+

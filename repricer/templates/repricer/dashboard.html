@@ -29,7 +29,7 @@
 @media print{.repricer-sticky-header{display:none}}
 </style>
 <div class="compact-dashboard">
-<header class="compact-header"><h1>Репрайсинг</h1><a class="button" href="{% url 'repricer:pc_settings' %}">Сборщик на компьютере</a><details class="panel" id="buying-policy" style="padding:5px 12px;margin:0 0 0 auto"><summary>Правила</summary>
+<header class="compact-header"><h1>Репрайсинг</h1><a class="button" href="{% url 'repricer:pc_settings' %}">Сборщик на компьютере</a><a class="button" href="{% url 'repricer:pc_rules' %}">Правила сборщика цен</a><details class="panel" id="buying-policy" style="padding:5px 12px;margin:0 0 0 auto"><summary>Правила</summary>
     <p>Один запуск RUN_NOW.cmd на вашем компьютере: сначала сбор цен и продавцов Kaspi для Алматы, затем характеристик карточек — артикула, производителя, исполнения и комплектности. Оба этапа также выполняются по ночному расписанию. Результаты автоматически передаются на сайт; пересылать файлы вручную не нужно.</p>
     <p>В таблице показаны предыдущий и новый мониторинг с датами. Фильтры и подсветка помогают найти продавцов дешевле нас. Собранные характеристики используются для сравнения одинаковых товаров; аналоги и другой бренд учитываются отдельно. Цены для файла вы выбираете галочками; подтверждение в «Подробнее» не требуется.</p>
     <p>Новая цена рассчитывается от предложения конкурента с заданным процентом снижения (сейчас 3%), с округлением вниз до тенге. Если результат выше текущей цены, текущая сохраняется. В файл Kaspi включаются только отмеченные вами новые цены. Остатки, склады и остальные данные ACTIVE сохраняются. Готовый файл вы загружаете в Kaspi самостоятельно.</p>
@@ -45,3 +45,4 @@
 {% include 'repricer/price_panel_script.html' %}
 {% include 'repricer/sticky_header_script.html' %}
 {% endblock %}
+
