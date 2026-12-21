@@ -8,8 +8,6 @@ from .market_policy import is_fresh
 
 from procurement.models import Activity
 
-# Owner's explicit exception, retained when a new ACTIVE or monitoring arrives.
-KEEP_PRICE_ARTICLES = {'8126100U851025'}
 ACTION = 'repricer_price_proposal'
 
 
@@ -24,9 +22,8 @@ def apply_proposals(plan, saved):
                        .to_integral_value(rounding=ROUND_FLOOR)) if minimum else None
         if computed is not None and item['current'] and current:
             computed = min(computed, item['current'], current)
-        keep = item['article'].strip().upper() in KEEP_PRICE_ARTICLES or (
-            item['manager_decision'].get('decision') == 'keep'
-            and item['manager_decision'].get('own_identity') == item['own_identity'])
+        keep = (item['manager_decision'].get('decision') == 'keep'
+                and item['manager_decision'].get('own_identity') == item['own_identity'])
         custom = saved.get(str(item['id']))
         proposed = current if keep else custom if custom is not None else (
             item['new'] if item['manual_ready'] or item['manager_confirmed'] else computed)

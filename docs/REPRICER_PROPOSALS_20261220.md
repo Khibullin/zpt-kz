@@ -13,12 +13,13 @@ Export still requires existing approval, source fingerprint and price validation
 A changed draft must be saved before download; the signed plan rejects concurrent
 monitoring or edits. Existing unchecked rows stay unchecked after panel refresh.
 
-The owner's exception 8126100U851025 always keeps our price and has no export
-selection. It remains excluded after a new monitoring or ACTIVE import.
+On 2026-12-21 the owner revoked the article exception for 8126100U851025.
+It now follows the standard competitor-minus-3% proposal (1990 KZT -> 1930 KZT).
+Explicit per-row manager keep decisions remain available. No prices are pushed to Kaspi.
 
 Checks cover readonly draft persistence, delta calculation, invalid and stale
 input, unconfirmed observations, floor enforcement, selected XLSX cells and the
-article exception. The client test verifies immediate change calculation.
+revoked article exception. The client test verifies immediate change calculation.
 
 ## Explicit selection replaces manager confirmation
 
@@ -27,5 +28,5 @@ exactly those displayed proposals, without requiring a decision in Details.
 The server validates SKU uniqueness, quantity, positive price, reduction, known
 floor, source fingerprint and freshness for automatically calculated proposals.
 A missing cost/MIN does not block the owner's established cost-independent flow.
-No approval is invented or written. 8126100U851025 remains unselectable and its
-original ACTIVE price remains unchanged in the generated workbook.
+No approval is invented or written. 8126100U851025 follows the same selection
+rules as other articles; only an explicit file export can change its workbook cell.

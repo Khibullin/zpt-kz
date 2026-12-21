@@ -89,7 +89,7 @@ class ProposalTests(TestCase):
         self.assertEqual(self.item()['proposal'], 2700)
         self.assertFalse(self.item()['proposal_selectable'])
 
-    def test_explicit_keep_article_stays_current_and_cannot_be_selected(self):
+    def test_revoked_article_exception_uses_standard_proposal(self):
         self.ready()
         self.active.product_name = 'Воздушный фильтр 8126100U851025'
         self.active.save(update_fields=['product_name'])
@@ -98,12 +98,13 @@ class ProposalTests(TestCase):
         self.product.save(update_fields=['article'])
         item = self.item()
         self.assertEqual(item['article'], '8126100U851025')
-        self.assertTrue(item['proposal_keep'])
-        self.assertEqual(item['proposal'], 2700)
-        self.assertEqual(item['proposal_delta'], 0)
-        self.assertFalse(item['proposal_selectable'])
-        self.assertEqual(self.post(**{'proposal_' + str(self.active.pk): '2000'}).status_code, 400)
-        self.assertNotIn('Content-Disposition', self.download(self.page()))
+        self.assertFalse(item['proposal_keep'])
+        self.assertEqual(item['proposal'], 2134)
+        self.assertEqual(item['proposal_delta'], -566)
+        self.assertTrue(item['proposal_selectable'])
+        self.assertEqual(self.post(**{'proposal_' + str(self.active.pk): '2000'}).status_code, 200)
+        self.assertEqual(self.item()['proposal'], 2000)
+        self.assertIn('Content-Disposition', self.download(self.page()))
 
 
 class MonitoringProposalTests(TestCase):
