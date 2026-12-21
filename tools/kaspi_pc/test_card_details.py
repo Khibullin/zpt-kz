@@ -71,7 +71,7 @@ class ResumeTests(unittest.TestCase):
             factory.return_value.__enter__.return_value=session
             card_details.collect(self.manifest,root=self.root)
         self.assertEqual(session.get.call_count,1)
-        self.assertEqual(session.get.call_args.args[0],self.cards['3']['url'])
+        self.assertEqual(session.get.call_args.args[0],self.cards['3']['url']+'?c=750000000')
         self.assertEqual(api.call_count,2)
         self.assertEqual(api.call_args_list[0].args[2],pending)
         coverage=json.loads((self.folder/'coverage.json').read_text())
@@ -96,7 +96,7 @@ class ResumeTests(unittest.TestCase):
             factory.return_value.__enter__.return_value=session
             card_details.collect(self.manifest,root=self.root)
         self.assertEqual(session.get.call_count,1)
-        self.assertEqual(session.get.call_args.args[0],self.cards['3']['url'])
+        self.assertEqual(session.get.call_args.args[0],self.cards['3']['url']+'?c=750000000')
 
     def test_scope_change_stale_and_corrupt_bytes_are_not_reused(self):
         self.capture('1',ack=True)
@@ -116,4 +116,97 @@ class ResumeTests(unittest.TestCase):
         (self.folder/'1.receipt.json').write_text('broken')
         self.assertFalse(card_details.acknowledged(self.folder,'1'))
         self.assertIsNotNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1']))
+
+    def test_overnight_continuation_of_279_cards_resumes_at_96_through_301(self):
+        self.cards={str(i):{'card_id':str(i),'url':f'https://kaspi.kz/shop/p/filter-{i}/'} for i in range(1,280)}
+        self.manifest['products'][0]['cards']=list(self.cards.values())
+        agent.write_json(self.folder/'manifest.json',self.manifest)
+        for i in range(1,96):
+            self.capture(str(i),ack=True,age=12)
+        old=(self.folder/'1.json').read_bytes()
+        api=Mock(return_value={'saved_cards':1,'created':1})
+        session,credentials=self.context(api)
+        normal=session.get.return_value
+        redirect=Mock(status_code=301,headers={'Location':'/shop/p/canonical-filter-96/'})
+        session.get.side_effect=[redirect]+[normal]*184
+        with credentials,patch('card_details.requests.Session') as factory,patch('card_details.time.sleep'),patch('builtins.print'):
+            factory.return_value.__enter__.return_value=session
+            card_details.collect(self.manifest,root=self.root,resume=True)
+        self.assertEqual(session.get.call_count,185)
+        self.assertEqual(session.get.call_args_list[0].args[0],self.cards['96']['url']+'?c=750000000')
+        self.assertEqual(api.call_count,184)
+        self.assertEqual((self.folder/'1.json').read_bytes(),old)
+        coverage=json.loads((self.folder/'coverage.json').read_text())
+        self.assertEqual(len(coverage['cards']),279)
+        self.assertTrue(coverage['complete'])
+
+    def test_overnight_reuse_requires_receipt_and_exact_scope(self):
+        self.capture('1',ack=True,age=12)
+        self.assertIsNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1']))
+        self.assertIsNotNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1'],resume=True))
+        changed={**self.manifest,'batch_id':99}
+        self.assertIsNone(card_details.cached_card(self.folder,'1',changed,self.cards['1'],resume=True))
+        (self.folder/'1.receipt.json').unlink()
+        self.assertIsNone(card_details.cached_card(self.folder,'1',self.manifest,self.cards['1'],resume=True))
+
+
+class RedirectTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.folder=Path(self.temp.name)
+        self.card={'card_id':'179333322','url':'https://kaspi.kz/shop/p/filter-179333322/'}
+
+    def test_redirect_types_follow_relative_same_card_and_preserve_almaty(self):
+        for code in (301,302,303,307,308):
+            with self.subTest(code=code):
+                final=Mock(status_code=200)
+                session=Mock()
+                session.get.side_effect=[Mock(status_code=code,headers={'Location':'/shop/p/canonical-filter-179333322/'}),final]
+                with patch('card_details.time.sleep'):
+                    response,url,history=card_details.fetch_card(session,self.card,self.folder)
+                self.assertIs(response,final)
+                self.assertEqual(url,'https://kaspi.kz/shop/p/canonical-filter-179333322/?c=750000000')
+                self.assertEqual(len(history),2)
+                self.assertTrue(all(c.kwargs['allow_redirects'] is False for c in session.get.call_args_list))
+
+    def test_different_product_host_protocol_city_and_login_are_not_followed(self):
+        for location in ('https://other.example/shop/p/filter-179333322/',
+                         '//kaspi.kz.other.example/shop/p/filter-179333322/',
+                         'http://kaspi.kz/shop/p/filter-179333322/',
+                         'https://user:pass@kaspi.kz/shop/p/filter-179333322/',
+                         '/shop/p/filter-111111111/', '/login/', '/captcha/',
+                         '/shop/p/filter-179333322/?c=710000000'):
+            with self.subTest(location=location):
+                session=Mock()
+                session.get.return_value=Mock(status_code=301,headers={'Location':location})
+                with self.assertRaisesRegex(RuntimeError,'не принято'):
+                    card_details.fetch_card(session,self.card,self.folder)
+                self.assertEqual(session.get.call_count,1)
+
+    def test_loop_missing_location_and_long_chain_stop(self):
+        session=Mock()
+        session.get.return_value=Mock(status_code=301,headers={'Location':self.card['url']})
+        with patch('card_details.time.sleep'),self.assertRaisesRegex(RuntimeError,'Циклическое'):
+            card_details.fetch_card(session,self.card,self.folder)
+        self.assertEqual(session.get.call_count,1)
+        session.get.reset_mock()
+        session.get.return_value=Mock(status_code=301,headers={})
+        with self.assertRaisesRegex(RuntimeError,'нет адреса'):
+            card_details.fetch_card(session,self.card,self.folder)
+        self.assertEqual(session.get.call_count,1)
+        session.get.reset_mock()
+        session.get.side_effect=[Mock(status_code=301,headers={'Location':f'/shop/p/canonical-{i}-179333322/'}) for i in range(4)]
+        with patch('card_details.time.sleep'),self.assertRaisesRegex(RuntimeError,'превышено'):
+            card_details.fetch_card(session,self.card,self.folder)
+        self.assertEqual(session.get.call_count,4)
+
+    def test_access_denial_is_returned_without_followup(self):
+        for code in (401,403,405,429):
+            session=Mock()
+            session.get.return_value=Mock(status_code=code)
+            response,_,_=card_details.fetch_card(session,self.card,self.folder)
+            self.assertEqual(response.status_code,code)
+            self.assertEqual(session.get.call_count,1)
+
 

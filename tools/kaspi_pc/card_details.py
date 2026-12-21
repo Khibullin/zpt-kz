@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import time
 import uuid
+from urllib.parse import urljoin, urlsplit, urlunsplit, parse_qsl, urlencode
 import requests
 
 
@@ -69,7 +70,49 @@ class CardText(HTMLParser):
         return text
 
 
-def cached_card(folder, cid, manifest, card):
+def card_request_url(url, cid):
+    """Only the same public product on HTTPS Kaspi, always for Almaty."""
+    from kaspi_http import card_id
+    if not isinstance(url,str) or any(ord(c)<32 for c in url):
+        raise ValueError('Некорректный адрес карточки')
+    if card_id(url) != cid:
+        raise ValueError('Перенаправление на другую карточку')
+    parts=urlsplit(url)
+    query=parse_qsl(parts.query,keep_blank_values=True)
+    if any(k=='c' and v!='750000000' for k,v in query):
+        raise ValueError('Перенаправление меняет город')
+    query=[(k,v) for k,v in query if k!='c']+[('c','750000000')]
+    return urlunsplit((parts.scheme,parts.netloc,parts.path,urlencode(query),''))
+
+
+def fetch_card(session, card, folder):
+    """Follow bounded same-card redirects; never follow access checks or other hosts."""
+    from agent import write_json
+    url=card_request_url(card['url'],card['card_id'])
+    seen=set()
+    history=[]
+    for hop in range(4):
+        if url in seen:
+            raise RuntimeError('Циклическое перенаправление Kaspi; карточка не завершена')
+        seen.add(url)
+        response=session.get(url,timeout=(10,30),allow_redirects=False)
+        redirect=response.status_code in (301,302,303,307,308)
+        location=response.headers.get('Location') if redirect else None
+        history.append({'url':url,'http_status':response.status_code,'location':location,
+                        'checked_at':datetime.now(timezone.utc).isoformat()})
+        write_json(folder/(card['card_id']+'.http.json'),history)
+        if not redirect:
+            return response,url,history
+        if not location or hop==3:
+            raise RuntimeError('Kaspi: нет адреса перенаправления или превышено 3 перехода')
+        try:
+            url=card_request_url(urljoin(url,location),card['card_id'])
+        except ValueError as exc:
+            raise RuntimeError('Перенаправление Kaspi не принято: '+str(exc)) from exc
+        time.sleep(3)
+
+
+def cached_card(folder, cid, manifest, card, *, resume=False):
     """Recover a fresh capture only when its source, scope and bytes still match."""
     try:
         payload=json.loads((folder/(cid+'.json')).read_text(encoding='utf-8'))
@@ -81,9 +124,11 @@ def cached_card(folder, cid, manifest, card):
         item=payload['cards'][0]
         stamp=datetime.fromisoformat(item['checked_at'])
         current=datetime.now(timezone.utc)
+        historical=resume and acknowledged(folder,cid)
         if (item.get('card_id') != cid or item.get('source_url') != card['url']
                 or item.get('city_id') != '750000000' or item.get('http_status') != 200
-                or stamp.tzinfo is None or not current-timedelta(hours=6) <= stamp <= current+timedelta(minutes=5)
+                or stamp.tzinfo is None or stamp > current+timedelta(minutes=5)
+                or (stamp < current-timedelta(hours=6) and not historical)
                 or not isinstance(item.get('text'),str) or not 20 <= len(item['text']) <= 50000
                 or hashlib.sha256((folder/(cid+'.html')).read_bytes()).hexdigest() != item.get('body_sha256')):
             return None
@@ -92,7 +137,7 @@ def cached_card(folder, cid, manifest, card):
         return None
 
 
-def resume_folder(root, manifest, cards):
+def resume_folder(root, manifest, cards, *, resume=False):
     evidence=root/'evidence'
     evidence.mkdir(parents=True,exist_ok=True)
     for folder in sorted(evidence.iterdir(),reverse=True):
@@ -104,7 +149,7 @@ def resume_folder(root, manifest, cards):
                 continue
         except (OSError,ValueError):
             continue
-        if any(cached_card(folder,cid,manifest,card) for cid,card in cards.items()):
+        if any(cached_card(folder,cid,manifest,card,resume=resume) for cid,card in cards.items()):
             return folder
     folder=evidence/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
     folder.mkdir()
@@ -119,7 +164,7 @@ def acknowledged(folder, cid):
         return False
 
 
-def collect(manifest=None, root=None):
+def collect(manifest=None, root=None, *, resume=False):
     root=Path(root) if root is not None else Path(os.environ['LOCALAPPDATA'])/'KaspiMonitor107'
     sys.path.insert(0,str(root))
     from agent import api,protect,write_json
@@ -127,14 +172,18 @@ def collect(manifest=None, root=None):
     if manifest is None:
         manifest=api(token,'manifest/')
     cards={c['card_id']:c for p in manifest['products'] for c in p['cards']}
-    folder=resume_folder(root,manifest,cards)
+    folder=resume_folder(root,manifest,cards,resume=resume)
     write_json(folder/'manifest.json',manifest)
     print('Проверка характеристик: 107 товаров, карточек '+str(len(cards)),flush=True)
+    if resume:
+        done=sum(cached_card(folder,cid,manifest,card,resume=True) is not None
+                 and acknowledged(folder,cid) for cid,card in cards.items())
+        print('Продолжение: уже передано '+str(done)+', осталось '+str(len(cards)-done),flush=True)
     captured=[]
     with requests.Session() as session:
         session.headers.update({'Accept':'text/html','User-Agent':'KaspiMonitorHTTP/0.3.1'})
         for index,(cid,card) in enumerate(cards.items(),1):
-            payload=cached_card(folder,cid,manifest,card)
+            payload=cached_card(folder,cid,manifest,card,resume=resume)
             if payload is not None and acknowledged(folder,cid):
                 captured.append(cid)
                 print('['+str(index)+'/'+str(len(cards))+'] '+cid+' — уже передано, пропуск',flush=True)
@@ -150,7 +199,7 @@ def collect(manifest=None, root=None):
                 write_json(folder/'coverage.json',{'cards':captured,'expected':len(cards),'complete':len(captured)==len(cards)})
                 continue
             print('['+str(index)+'/'+str(len(cards))+'] '+cid,flush=True)
-            response=session.get(card['url'],params={'c':'750000000'},timeout=(10,30),allow_redirects=False)
+            response,fetched_url,redirects=fetch_card(session,card,folder)
             body=response.content
             (folder/(cid+'.html')).write_bytes(body)
             if response.status_code != 200:
@@ -164,6 +213,7 @@ def collect(manifest=None, root=None):
             if len(text)<20:
                 raise RuntimeError('Нет читаемого содержимого карточки; ответ сохранён')
             item={'card_id':cid,'source_url':card['url'],'http_status':200,'city_id':'750000000',
+                  'fetched_url':fetched_url,'redirects':redirects,
                   'body_sha256':hashlib.sha256(body).hexdigest(),
                   'checked_at':datetime.now(timezone.utc).isoformat(),'text':text}
             payload={'batch_id':manifest['batch_id'],'source_sha256':manifest['source_sha256'],
@@ -202,7 +252,7 @@ def main():
                     raise RuntimeError('Основной сборщик всё ещё занят')
                 print('Основной сбор ещё работает. Ожидаю его завершения...',flush=True)
                 time.sleep(30)
-        collect()
+        collect(resume=True)
 
 
 if __name__=='__main__':
@@ -211,4 +261,5 @@ if __name__=='__main__':
     except Exception as exc:
         print('Проверка не завершена: '+str(exc),flush=True)
         sys.exit(1)
+
 
