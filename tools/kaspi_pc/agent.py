@@ -12,6 +12,7 @@ import sys
 import time
 import uuid
 import requests
+from recovery import RetryableError
 
 BASE = 'https://zpt.kz/office/repricer/pc-collector/'
 ROOT = Path(__file__).resolve().parent
@@ -64,11 +65,15 @@ def api(token, endpoint, payload=None):
                 time.sleep(delays[attempt])
                 continue
             if result.status_code != 200:
+                if result.status_code in (500, 502, 503, 504):
+                    raise RetryableError('Site API HTTP '+str(result.status_code))
                 raise RuntimeError('Site API HTTP ' + str(result.status_code))
             return result.json()
-        except requests.RequestException:
+        except requests.RequestException as exc:
+            if isinstance(exc,requests.exceptions.SSLError):
+                raise RuntimeError('Site TLS verification failed; stopped') from exc
             if attempt == len(delays):
-                raise RuntimeError('Site connection failed; result retained locally') from None
+                raise RetryableError('Site connection failed; result retained locally') from None
             time.sleep(delays[attempt])
 
 
@@ -101,7 +106,7 @@ def run():
     if pending.exists():
         payload = json.loads(pending.read_text(encoding='utf-8'))
         current = api(token, 'manifest/')
-        dates = [datetime.fromisoformat(o['checked_at']) for o in payload['monitoring_snapshot']['offers']]
+        dates = [datetime.fromisoformat(c['checked_at']) for c in payload['monitoring_snapshot']['cards']]
         fresh = dates and min(dates) > datetime.now(timezone.utc) - timedelta(hours=6)
         if (fresh and payload['batch_id'] == current['batch_id']
                 and payload['source_sha256'] == current['source_sha256']):
@@ -110,6 +115,8 @@ def run():
                 if receipt.get('saved') != 107:
                     raise RuntimeError('Site did not acknowledge all 107 products')
                 logging.info('Previous upload acknowledged: 107 products')
+                pending.unlink()
+                return current
             except RuntimeError as exc:
                 if 'HTTP 409' not in str(exc):
                     raise
@@ -121,17 +128,41 @@ def run():
     if manifest['city_id'] != '750000000' or len(manifest['products']) != 107:
         raise ValueError('Expected exactly 107 products / Almaty')
     status = {'batch_id': manifest['batch_id'], 'source_sha256': manifest['source_sha256']}
-    parent = ROOT / 'output' / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8])
-    parent.mkdir(parents=True)
-    write_json(parent / 'input.json', manifest)
+    checkpoint=ROOT/'price_resume.json'
+    parent=None
+    if checkpoint.exists():
+        saved=json.loads(checkpoint.read_text(encoding='utf-8'))
+        candidate=Path(saved['parent'])
+        if (saved.get('manifest')==manifest and candidate.resolve().is_relative_to((ROOT/'output').resolve())
+                and (candidate/'input.json').is_file()):
+            parent=candidate
+    if parent is None:
+        parent = ROOT / 'output' / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8])
+        parent.mkdir(parents=True)
+        write_json(parent / 'input.json', manifest)
+        write_json(checkpoint,{'parent':str(parent),'manifest':manifest})
     api(token, 'observations/', dict(status, status='running', complete_cards=0))
     try:
-        with (parent / 'collector.log').open('w', encoding='utf-8') as log:
-            completed = subprocess.run([sys.executable, str(ROOT / 'kaspi_http.py'),
-                '--input', str(parent / 'input.json'), '--output', str(parent / 'runs')],
+        existing=list((parent/'runs').glob('*/progress.json'))
+        command=[sys.executable,str(ROOT/'kaspi_http.py'),'--input',str(parent/'input.json'),'--output',str(parent/'runs')]
+        if len(existing)==1:
+            command.extend(['--resume',str(existing[0].parent)])
+            logging.info('Продолжаю сбор цен по сохранённым карточкам')
+        with (parent / 'collector.log').open('a', encoding='utf-8') as log:
+            completed = subprocess.run(command,
                 stdout=log, stderr=subprocess.STDOUT, check=False)
         folders = list((parent / 'runs').iterdir())
         if completed.returncode != 0 or len(folders) != 1:
+            if 'Another price worker holds the OS lock' in (parent/'collector.log').read_text(encoding='utf-8')[-2000:]:
+                raise RetryableError('Предыдущий процесс ещё завершает сбор; подожду освобождения блокировки')
+            for progress_file in (parent/'runs').glob('*/progress.json'):
+                records=json.loads(progress_file.read_text(encoding='utf-8'))['records']
+                failed=[r for r in records.values() if not r.get('offers_complete')]
+                hard=any(not r.get('retryable') and r.get('status')!='PARTIAL' for r in failed)
+                if not hard and any(r.get('retryable') or r.get('status')=='PARTIAL' for r in failed):
+                    raise RetryableError('Временная ошибка сбора цен; продолжу по сохранённым карточкам')
+            if completed.returncode not in (0,2):
+                raise RetryableError('Процесс сбора цен прерван; продолжу по сохранённым карточкам')
             raise RuntimeError('Kaspi pass not complete; inspect collector.log')
         folder = folders[0]
         # build_payload expects the manifest beside the run folder's parent.
@@ -145,6 +176,7 @@ def run():
             raise RuntimeError('Unexpected site acknowledgement')
         write_json(folder / 'site_receipt.json', receipt)
         pending.unlink()
+        checkpoint.unlink(missing_ok=True)
         logging.info('Uploaded all 107 products; prices and stock unchanged')
         write_json(ROOT / 'last_run.json', {'status':'complete', 'at':datetime.now(timezone.utc).isoformat(),
                                           'folder':str(folder), 'receipt':receipt})
@@ -163,14 +195,25 @@ def run():
 
 
 def run_pipeline():
-    logging.info('Этап 1/2: сбор цен и продавцов')
-    manifest = run()
+    pipeline=ROOT/'pipeline.json'
+    state=json.loads(pipeline.read_text(encoding='utf-8')) if pipeline.exists() else {}
+    continuing=state.get('status')=='running' and state.get('phase')=='details'
+    if continuing:
+        token=protect((ROOT/'connection.dpapi').read_bytes(),decrypt=True).decode()
+        manifest=api(token,'manifest/')
+        if manifest!=state.get('manifest'):
+            raise RuntimeError('ACTIVE изменился; старую проверку автоматически продолжать нельзя')
+        logging.info('Цены уже переданы. Продолжаю только характеристики')
+    else:
+        logging.info('Этап 1/2: сбор цен и продавцов')
+        manifest = run()
+        write_json(pipeline,{'status':'running','phase':'details','manifest':manifest})
     logging.info('Этап 2/2: сбор характеристик карточек')
     # The outer agent lock covers both stages. Do not call card_details.main(),
     # which would try to acquire that same lock again.
     from card_details import collect
     try:
-        collect(manifest=manifest)
+        collect(manifest=manifest, **({'resume':True} if continuing else {}))
     except Exception as exc:
         path = ROOT / 'last_run.json'
         state = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
@@ -178,10 +221,11 @@ def run_pipeline():
                      at=datetime.now(timezone.utc).isoformat(), reason=str(exc))
         write_json(path, state)
         raise
-    result = json.loads((ROOT / 'last_run.json').read_text(encoding='utf-8'))
+    result = json.loads((ROOT / 'last_run.json').read_text(encoding='utf-8')) if (ROOT/'last_run.json').exists() else {}
     result.update(status='complete', characteristics_status='complete',
                   completed_at=datetime.now(timezone.utc).isoformat())
     write_json(ROOT / 'last_run.json', result)
+    write_json(pipeline,{'status':'complete','phase':'complete'})
     logging.info('Готово: цены и характеристики переданы на сайт')
 
 
@@ -203,18 +247,35 @@ def main():
         try:
             write_json(ROOT / 'last_run.json', {'status': 'running',
                        'at': datetime.now(timezone.utc).isoformat()})
-            run_pipeline()
+            from recovery import run as recover
+            marker=ROOT/'pipeline_job.json'
+            job=json.loads(marker.read_text(encoding='utf-8')) if marker.exists() else {}
+            if job.get('status')!='running':
+                job={'status':'running','key':uuid.uuid4().hex}
+                write_json(marker,job)
+            recover(run_pipeline,ROOT,'pipeline:'+job['key'])
+            write_json(marker,{'status':'complete','key':job['key']})
             return 0
         except Exception as exc:
             logging.error('%s: %s', type(exc).__name__, exc)
+            if 'marker' in locals() and 'job' in locals():
+                write_json(marker,{'status':'stopped','key':job.get('key')})
             previous = ROOT / 'last_run.json'
             state = json.loads(previous.read_text(encoding='utf-8')) if previous.exists() else {}
             if state.get('status') != 'characteristics_failed':
                 write_json(previous, {'status':'failed','at':datetime.now(timezone.utc).isoformat(),
                                      'reason':str(exc)})
-            return 1
+            # Controlled failures are recorded, not multiplied by Task Scheduler.
+            # Unexpected process exits are restarted by Windows with the same budget.
+            return 0
+        except KeyboardInterrupt:
+            logging.info('Остановлено пользователем; прогресс сохранён')
+            if 'marker' in locals() and 'job' in locals():
+                write_json(marker,{'status':'cancelled','key':job.get('key')})
+            return 0
 
 
 if __name__ == '__main__':
     sys.exit(main())
+
 

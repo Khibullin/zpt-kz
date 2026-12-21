@@ -154,6 +154,7 @@ class HttpCollector:
                 if response.status_code in BLOCK_CODES:
                     raise SourceStopped(f'HTTP {response.status_code}; stopped without bypass/retry')
                 if response.status_code != 200:
+                    record['retryable']=response.status_code in (500,502,503,504)
                     raise SourceStopped(f'Unexpected HTTP {response.status_code}')
                 if len(raw) > 4 * 1024 * 1024:
                     raise ValueError('Response exceeds 4 MiB')
@@ -184,6 +185,7 @@ class HttpCollector:
             raise
         except requests.RequestException as exc:
             record.update(status='SOURCE_STOPPED', reason=f'{type(exc).__name__}: {exc}')
+            record['retryable']=isinstance(exc,(requests.Timeout,requests.ConnectionError)) and not isinstance(exc,requests.exceptions.SSLError)
             raise SourceStopped(record['reason']) from exc
         except (ValueError, TypeError, AttributeError, KeyError) as exc:
             record.update(status='FORMAT_CHANGED', reason=str(exc))
@@ -287,12 +289,20 @@ def main(argv=None):
         parser.error('Resume progress.json does not exist')
     folder.mkdir(parents=True, exist_ok=True)
     lock = folder / 'worker.lock'
+    handle=lock.open('a+b')
     try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError:
-        parser.error('Run is locked. Remove worker.lock only after confirming no collector process is running.')
-    os.write(fd, str(os.getpid()).encode())
-    os.close(fd)
+        if os.name=='nt':
+            import msvcrt
+            if handle.seek(0,2)==0:
+                handle.write(b'0');handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        parser.error('Another price worker holds the OS lock')
     records, state, reason = {}, 'RUNNING', ''
     if args.resume:
         try:
@@ -301,7 +311,7 @@ def main(argv=None):
                 raise ValueError('Input/version/city changed; start a new run')
             records = saved['records']
         except Exception:
-            lock.unlink(missing_ok=True)
+            handle.close()
             raise
     try:
         def checkpoint():
@@ -340,9 +350,10 @@ def main(argv=None):
             print(json.dumps(summary, ensure_ascii=False, indent=2), flush=True)
             print('OUTPUT=' + str(folder.resolve()), flush=True)
         finally:
-            lock.unlink(missing_ok=True)
+            handle.close()
     return 0 if state.endswith('FINISHED') and summary['complete_fresh_cards'] == len(selected) else 2
 
 
 if __name__ == '__main__':
     sys.exit(main())
+

@@ -168,6 +168,7 @@ class AgentTests(unittest.TestCase):
             with patch.object(update_and_run,'os',windows), \
                     patch.dict(sys.modules,{'msvcrt':SimpleNamespace(locking=Mock(),LK_NBLCK=1)}), \
                     patch.object(update_and_run,'install_files') as install, \
+                    patch('recovery.configure_task'), \
                     patch.object(update_and_run.subprocess,'call',return_value=0) as run, \
                     patch.object(sys,'argv',['update_and_run.py','--details']):
                 self.assertEqual(update_and_run.main(),0)
@@ -178,4 +179,5 @@ class AgentTests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
 

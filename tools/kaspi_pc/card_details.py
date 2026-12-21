@@ -203,6 +203,9 @@ def collect(manifest=None, root=None, *, resume=False):
             body=response.content
             (folder/(cid+'.html')).write_bytes(body)
             if response.status_code != 200:
+                if response.status_code in (500,502,503,504):
+                    from recovery import RetryableError
+                    raise RetryableError('Kaspi HTTP '+str(response.status_code))
                 raise RuntimeError('Kaspi HTTP '+str(response.status_code)+'; остановка без повторов/обхода')
             if len(body)>4*1024*1024:
                 raise RuntimeError('Слишком большой ответ карточки')
@@ -252,7 +255,19 @@ def main():
                     raise RuntimeError('Основной сборщик всё ещё занят')
                 print('Основной сбор ещё работает. Ожидаю его завершения...',flush=True)
                 time.sleep(30)
-        collect(resume=True)
+        from agent import write_json
+        from recovery import run as recover
+        marker=root/'details_job.json'
+        job=json.loads(marker.read_text(encoding='utf-8')) if marker.exists() else {}
+        if job.get('status')!='running':
+            job={'status':'running','key':uuid.uuid4().hex}
+            write_json(marker,job)
+        try:
+            recover(lambda:collect(resume=True),root,'details:'+job['key'])
+        except BaseException:
+            write_json(marker,{'status':'stopped','key':job['key']})
+            raise
+        write_json(marker,{'status':'complete','key':job['key']})
 
 
 if __name__=='__main__':

@@ -60,6 +60,9 @@ def task_xml(root, sid, daily=True, hour=2):
             ('RunOnlyIfNetworkAvailable','true'),('WakeToRun','true'),('Enabled','true'),
             ('ExecutionTimeLimit','PT2H')]:
         node(settings,name,value)
+    restart=node(settings,'RestartOnFailure')
+    node(restart,'Interval','PT5M')
+    node(restart,'Count','3')
     action=node(node(task,'Actions',Context='Owner'),'Exec')
     node(action,'Command',root/'venv'/'Scripts'/'python.exe')
     node(action,'Arguments','"'+str(root/'agent.py')+'"')
@@ -73,7 +76,7 @@ def main():
     source=Path(__file__).resolve().parent
     root=Path(os.environ['LOCALAPPDATA'])/'KaspiMonitor107'
     root.mkdir(exist_ok=True)
-    for name in ('agent.py','kaspi_http.py','card_details.py','update_and_run.py','README_RU.txt','RUN_NOW.cmd','DISABLE_AUTO.cmd'):
+    for name in ('agent.py','kaspi_http.py','card_details.py','recovery.py','update_and_run.py','README_RU.txt','RUN_NOW.cmd','DISABLE_AUTO.cmd'):
         if (source/name).resolve() != (root/name).resolve():
             shutil.copy2(source/name,root/name)
     print('Подготовка Python...')
@@ -138,3 +141,4 @@ if __name__=='__main__':
     except Exception as exc:
         print('Установка не завершена: '+str(exc))
         sys.exit(1)
+
