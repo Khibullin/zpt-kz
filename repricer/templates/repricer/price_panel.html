@@ -23,10 +23,11 @@
   {% elif kaspi_price_panel.unsupported_source %}<p>Загрузите ACTIVE в формате XLSX для формирования файла.</p>{% endif %}
   <form id="kaspi-export-form" method="post" action="{% url 'repricer:prepare_prices' %}">{% csrf_token %}
     <input type="hidden" name="plan_token" value="{{ kaspi_price_panel.plan_token }}">
-    <div class="results-toolbar"><div class="actions"><strong>Найдено <span data-review-count>{{ kaspi_price_panel.plan|length }}</span></strong><button class="button" type="button" data-cheaper-first aria-pressed="{{ kaspi_price_panel.cheaper_first|yesno:'true,false' }}">Сначала дешевле нас · {{ kaspi_price_panel.cheaper_count }}</button></div><div class="actions"><button class="button" name="action" value="save_proposals" type="submit">Сохранить предложения</button><button class="button primary" name="action" value="download" type="submit" {% if not kaspi_price_panel.proposal_eligible or not kaspi_price_panel.has_source %}disabled{% endif %}>Сформировать файл Kaspi</button>
-    {% if kaspi_price_panel.has_source %}<button class="button" name="action" value="download_source" type="submit">Скачать исходный ACTIVE</button>{% endif %}
+    <div class="results-toolbar"><div class="actions"><strong>Найдено <span data-review-count>{{ kaspi_price_panel.plan|length }}</span></strong><button class="button" type="button" data-cheaper-first aria-pressed="{{ kaspi_price_panel.cheaper_first|yesno:'true,false' }}">Сначала дешевле нас · {{ kaspi_price_panel.cheaper_count }}</button></div><div class="actions"><button class="button" name="action" value="save_proposals" type="submit">Сохранить предложения</button><button class="button primary" name="action" value="download" type="submit" formnovalidate data-export-block-reason="{{ kaspi_price_panel.export_block_reason }}" aria-describedby="kaspi-export-feedback">Сформировать файл Kaspi</button>
+    {% if kaspi_price_panel.has_source %}<button class="button" name="action" value="download_source" type="submit" formnovalidate>Скачать исходный ACTIVE</button>{% endif %}
     <a class="button" data-review-refresh href="{% url 'repricer:dashboard' %}">Обновить результаты</a></div></div>
   </form>
+  <p id="kaspi-export-feedback" class="repricer-status" role="status" aria-live="polite">{{ kaspi_price_panel.export_block_reason }}</p>
   <p class="muted">В файл входят только отмеченные вами новые цены. Остальные цены и остатки сохраняются.</p>
   <div class="actions repricer-price-filters" aria-label="Сравнение цен">
     <button type="button" class="button" data-price-filter="all">Все · {{ kaspi_price_panel.plan|length }}</button>

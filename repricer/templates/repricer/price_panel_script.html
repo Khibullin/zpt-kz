@@ -100,8 +100,10 @@
     event.preventDefault();
     const button = event.submitter || form.querySelector('button[type="submit"]');
     const setStatus = text => {
-      const node = document.getElementById('kaspi-file-status');
-      if (node) node.textContent = text;
+      ['kaspi-file-status', 'kaspi-export-feedback'].forEach(id => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = text;
+      });
       const row = form.querySelector('.pc-row-status');
       if (row) row.textContent = text;
     };
@@ -111,6 +113,14 @@
     data.set('list_filter', activeFilter);
     if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
     const downloading = ['download', 'download_source'].includes(data.get('action'));
+    if (data.get('action') === 'download') {
+      const blocked = button?.dataset.exportBlockReason;
+      if (blocked) { setStatus(blocked); return; }
+      if (!data.getAll('selected').length) {
+        setStatus('Выберите хотя бы одну доступную цену галочкой «В файл».');
+        return;
+      }
+    }
     const proposalDrafts = [...document.querySelectorAll('[data-proposal-input][data-dirty="1"]')].map(input => ({name: input.name, value: input.value}));
     if ((downloading || data.get('action') === 'save_percent') && proposalDrafts.length) {
       setStatus('Сначала нажмите «Сохранить предложения».');
@@ -122,7 +132,7 @@
     }
     const opened = [...document.querySelectorAll('[data-open-review][aria-expanded="true"]')].map(node => node.dataset.openReview);
     const drafts = [...document.querySelectorAll('[data-review-form][data-dirty="1"]')].filter(node => node !== form).map(node => ({id: node.dataset.reviewForm, values: [...new FormData(node)].filter(([key]) => !['csrfmiddlewaretoken', 'plan_token', 'row_id'].includes(key))}));
-    const unchecked = [...document.querySelectorAll('input[name="selected"]:not(:checked)')].map(node => node.value);
+    const checked = new Set([...document.querySelectorAll('input[name="selected"]:checked')].map(node => node.value));
     const offset = window.scrollY;
     if (button) button.disabled = true;
     setStatus(downloading ? 'Подготавливается файл…' : 'Сохраняется решение…');
@@ -154,11 +164,10 @@
           const select = target.querySelector('[data-offer-select]');
           if (select) target.querySelectorAll('[data-offer-card]').forEach(card => { card.hidden = card.dataset.offerCard !== select.value; });
         });
-        document.querySelectorAll('input[name="selected"]').forEach(node => { if (unchecked.includes(node.value)) node.checked = false; });
+        document.querySelectorAll('input[name="selected"]').forEach(node => { node.checked = !node.disabled && checked.has(node.value); });
         applyFilter();
         const message = result.error || result.status || '';
-        const status = document.getElementById('kaspi-file-status');
-        if (status) status.textContent = message;
+        setStatus(message);
         const newForm = document.querySelector('[data-review-form="' + (form.dataset.reviewForm || '') + '"]');
         if (newForm) newForm.querySelector('.pc-row-status').textContent = message;
         window.scrollTo(0, offset);

@@ -219,6 +219,18 @@ def update_price_file(upload, selected):
     return output.getvalue()
 
 
+def export_block_reason(plan, has_source):
+    if not has_source:
+        return 'Для файла Kaspi нужен сохранённый оригинал ACTIVE в формате XLSX. Восстановите оригинал или загрузите ACTIVE.'
+    if any(item['proposal_selectable'] for item in plan):
+        return ''
+    stale = sum(item['proposal_export_reason'] == 'Обновите мониторинг цен' for item in plan)
+    if stale:
+        return (f'Файл пока недоступен: у {stale} товаров истёк срок актуальности цен. '
+                'Запустите RUN_NOW.cmd на компьютере и после завершения сбора нажмите «Обновить результаты».')
+    return 'Нет товаров, доступных для снижения цены. Проверьте новые цены и причины у галочек «В файл».'
+
+
 def price_panel(request, batch):
     """One authoritative plan for the dashboard, across all pages and filters."""
     plan = price_plan(batch, request.user)
@@ -252,6 +264,7 @@ def price_panel(request, batch):
         'reasons': [{'reason': reason, 'count': count} for reason, count in Counter(
             item['reason'] for item in plan if item['reason']).items()],
         'has_source': has_source, 'needs_source': bool(batch and not source),
+        'export_block_reason': export_block_reason(plan, has_source),
         'unsupported_source': bool(source and not has_source),
         'monitored': monitored, 'batch': batch,
         'downloaded': downloaded if downloaded.get('digest') == digest else None,
@@ -389,7 +402,7 @@ def prepare_kaspi_prices(request):
         ids = set(request.POST.getlist('selected'))
         selected = [{**item, 'new': item['proposal']} for item in panel['proposal_eligible'] if str(item['id']) in ids]
         if action == 'download' and (not selected or ids != {str(item['id']) for item in selected}):
-            raise ValueError('Нет выбранных товаров, доступных для снижения цены. Проверьте причины в этом блоке.')
+            raise ValueError(panel['export_block_reason'] or 'Выберите хотя бы одну доступную цену галочкой «В файл».')
         source = KaspiActiveSourceFile.objects.filter(batch=batch).first()
         if not source:
             raise ValueError('Оригинал прежнего ACTIVE не сохранён. Восстановите его один раз в этом блоке.')
@@ -419,5 +432,3 @@ def prepare_kaspi_prices(request):
             return JsonResponse({'error': error, 'panel': html}, status=400)
         messages.error(request, error)
         return _dashboard_redirect()
-
-
