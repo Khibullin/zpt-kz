@@ -240,7 +240,8 @@ def purchases(request):
         document__item_id__in=item_ids,warehouse__in=('PP1','PP2')
     ).values('document__item_id').annotate(q=Sum('quantity')).values_list('document__item_id','q')) if item_ids else {}
     for e in entries:
-        e['invoice_lines'] = list({(line.reference, line.date, line.amount):line for line in e['invoice_lines']}.values())
+        from .supplier_statements import unique_invoice_lines
+        e['invoice_lines'] = unique_invoice_lines(e['invoice_lines'])
         e['stock_available']=sum(min(qty,max(0,current_stock.get(item_id,0) or 0))
                                  for item_id,qty in e['item_quantities'].items())
         e['stock_denominator']=e['receipt_quantity']

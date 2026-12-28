@@ -29,6 +29,16 @@ def balance_totals(statements):
     return list(totals.values())
 
 
+def unique_invoice_lines(lines):
+    """The act's 31981 and cabinet's 00ТК-031981 reference one invoice."""
+    result = {}
+    for line in lines:
+        if line.kind == 'invoice':
+            reference = line.reference.removeprefix('00ТК-').lstrip('0')
+            result[(reference, line.date, line.amount)] = line
+    return list(result.values())
+
+
 @never_cache
 @accounting_access
 def statement_file(request, pk):

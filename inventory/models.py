@@ -254,6 +254,11 @@ class PurchaseListing(models.Model):
 
 class GoodsDocument(models.Model):
     """One external document, many immutable stock movements/acceptance events."""
+    @property
+    def invoice_evidence(self):
+        from .supplier_statements import unique_invoice_lines
+        return unique_invoice_lines(self.statement_lines.all())
+
     kind = models.CharField('Операция', max_length=15, choices=StockDocument.Kind.choices)
     number = models.CharField('Номер накладной / документа', max_length=120, blank=True)
     source_kind = models.CharField('Документ-основание', max_length=15, default='waybill', choices=[('waybill', 'Накладная'), ('order', 'Заказ поставщика'), ('other', 'Другой документ')])
