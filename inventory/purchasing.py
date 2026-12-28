@@ -144,12 +144,28 @@ def purchases(request):
                         'item_quantities':{},'receipt_quantity':0,'stock_known':False})
 
     receipts=[] if deleted or (profile(request.user) is not None and not allowed(request.user, 'receipts', 'export' if request.GET.get('export') else 'view')) else list(GoodsDocument.objects.filter(
-        kind='receipt',purchase_order__isnull=True,evidence_only=False,
+        kind='receipt',purchase_order__isnull=True,
     ).prefetch_related('lines__item','statement_lines').order_by('-date','-pk'))
     supplier_name=Supplier.objects.filter(pk=int(supplier_id)).values_list('name',flat=True).first() if supplier_id.isdigit() else None
     for doc in receipts:
         if warehouse in ('PP1','PP2') and doc.warehouse!=warehouse:continue
         if supplier_id.isdigit() and (not supplier_name or doc.counterparty.casefold()!=supplier_name.casefold()):continue
+        if doc.evidence_only:
+            from .bundles import describe
+            describe(doc)
+            searchable = ' '.join([doc.number, doc.counterparty, doc.note, doc.buyer, str(doc.source_lines)])
+            if query_text and query_text.casefold() not in searchable.casefold():continue
+            if stage in ('partial', 'received') or payment in ('unpaid', 'paid'):continue
+            qty = sum(r.get('planned', 0) for r in doc.source_lines)
+            entries.append({'kind':'receipt','receipt':doc,'number':doc.number,'title':'Накладная поставщика',
+                'supplier':doc.counterparty,'buyer':doc.buyer,'date':doc.date,'sort_date':doc.date,
+                'created_date':doc.created_at.date(),'accepted_on':None,'source_number':doc.source_number,
+                'source_label':doc.get_source_kind_display(),'invoice_lines':[],
+                'ordered_amount':None,'received_amount':None,'document_amount':doc.amount,
+                'positions':doc.position_count,'quantity':qty,'received':0,'awaiting':qty,'amount':doc.amount,
+                'status':doc.state,'payment':'Расчёты по документам','item_quantities':{},
+                'receipt_quantity':0,'stock_known':False})
+            continue
         lines=[line for line in doc.lines.all() if line.kind=='receipt' and line.status=='posted']
         if not lines:continue
         if query_text:
@@ -224,6 +240,7 @@ def purchases(request):
         document__item_id__in=item_ids,warehouse__in=('PP1','PP2')
     ).values('document__item_id').annotate(q=Sum('quantity')).values_list('document__item_id','q')) if item_ids else {}
     for e in entries:
+        e['invoice_lines'] = list({(line.reference, line.date, line.amount):line for line in e['invoice_lines']}.values())
         e['stock_available']=sum(min(qty,max(0,current_stock.get(item_id,0) or 0))
                                  for item_id,qty in e['item_quantities'].items())
         e['stock_denominator']=e['receipt_quantity']
@@ -258,12 +275,15 @@ def purchases(request):
               '; '.join(f'{line.reference} от {line.date:%d.%m.%Y}: {line.amount}' for line in e['invoice_lines'])] for e in entries))
     statements=visible_statements(request.user).order_by('-as_of','-pk') if not deleted else []
     if supplier_id.isdigit() and not deleted:statements=statements.filter(supplier_id=int(supplier_id))
+    from .supplier_statements import balance_totals
+    statements=list(statements)
     query=request.GET.copy();query.pop('page',None)
     return render(request,'inventory/purchases.html',{**procurement_context(request),
         'page':Paginator(entries,25).get_page(request.GET.get('page')),
         'query':query.urlencode(),'count':count,'total':total,'unpriced_count':total_unpriced,
         'ordered':ordered,'received':accepted,'awaiting':awaiting,
-        'suppliers':Supplier.objects.order_by('name'),'deleted':deleted,'supplier_statements':statements})
+        'suppliers':Supplier.objects.order_by('name'),'deleted':deleted,'supplier_statements':statements,
+        'supplier_balance_totals':balance_totals(statements)})
 
 
 @never_cache

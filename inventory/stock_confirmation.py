@@ -58,6 +58,9 @@ def stock_plan(rapida, kaspi, sales=None, *, source=''):
         audit=add_rollforward(analyze(['pp2','stock']+(['sales'] if sales else []),batches={'pp2':rapida,'stock':kaspi,'sales':sales}),point)
         holds={r.get('rapida_code'):r['review_hold'] for r in audit['comparisons'] if r.get('review_hold')}
     evidence_versions=list(ImportBatch.objects.filter(kind__in=('orders','rapida_events')).values_list('pk','observed_at'))
+    from .pending_receipts import pending_documents, pending_keys
+    pending = list(pending_documents())
+    pending_identity = pending_keys(pending)
     rows = []
     for snap in snapshots:
         alias = aliases.get(snap.sku)
@@ -72,6 +75,9 @@ def stock_plan(rapida, kaspi, sales=None, *, source=''):
         row.update(item_id=item.pk, name=item.name, unit=item.unit,
                    multiplier=alias.multiplier if alias else 1,
                    cursor=cursors.get(item.pk, {}).get('cursor', 0))
+        if (item.brand.strip().casefold(), item.article.strip().casefold()) in pending_identity:
+            row['reason'] = 'Есть поставка, которую Рапида ещё не оприходовала. Сначала подтвердите её учёт; списание по сверке заблокировано.'
+            continue
         if item.pk in applied:
             row.update(applied=True, reason='Этот остаток Rapida уже применён; последующие движения сохранены.')
             continue
@@ -114,6 +120,7 @@ def stock_plan(rapida, kaspi, sales=None, *, source=''):
                 as_of=rapida.as_of.isoformat(), rows=rows, identity_versions=list(Item.objects.order_by('pk').values_list('pk','catalog_product_id','kaspi_stock_mode')), alias_versions=list(ItemAlias.objects.order_by('pk').values_list('source','code','item_id','multiplier')), source_times=[b.observed_at.isoformat() if b.observed_at else None for b in (rapida,kaspi)], evidence_versions=[(pk,when.isoformat() if when else None) for pk,when in evidence_versions])
     plan.update(source=source, total=sum(s.quantity or 0 for s in snapshots),
                 warnings=sum(bool(r.get('warning')) for r in rows))
+    plan['pending_receipts'] = [(d.pk, d.source_lines) for d in pending]
     plan['fingerprint'] = hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     plan.update(eligible=len(eligible), changed=sum(r['delta'] != 0 for r in eligible),
                 unchanged=sum(r['delta'] == 0 for r in eligible),

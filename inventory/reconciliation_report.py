@@ -44,6 +44,8 @@ def row_note(row, sales_ready=None):
     elif sales_ready and row.get('sold') is None:
         summary='Нет исходного остатка' if row.get('opening') is None else 'Нет данных о количестве продаж'
     else:summary='Совпадает'
+    if row.get('pending_receipt_note'):
+        summary='Поставка ожидает учёта Rapida; Kaspi загружен частично'
     details=[]
     for key,label in (('handover','В передаче, шт.'),('in_transit','В доставке, шт.')):
         if row.get(key):details.append((label,row[key]))
@@ -71,6 +73,8 @@ def row_note(row, sales_ready=None):
     if note and note not in routine:
         details.append(('Пояснение',note))
     details.extend(row.get('financial_details',[]))
+    if row.get('pending_receipt_note'):
+        details.append(('Поставка',row['pending_receipt_note']))
     return summary,details
 
 
@@ -124,6 +128,12 @@ def export_xlsx(rows, analysis, filters):
     append(['Фильтр',dict(STATUSES)[filters['status']],'Поиск',filters['q']])
     append(['Сортировка',dict(SORTS)[filters['sort']],'Позиций',len(rows)])
     append(['Нет строки в файле — не подтверждение нулевого остатка. Предварительная связь требует проверки.'])
+    for doc in analysis.get('pending_receipts', []):
+        append(['Поставка ожидает учёта Rapida', doc.number, doc.date.isoformat(),
+                'Kaspi загружен частично; отсутствие в файлах не является недостачей'])
+        for line in doc.source_lines:
+            append(['По документу поставщика', line.get('brand'), line.get('article'),
+                    line.get('name'), line.get('planned'), line.get('amount')])
     if analysis['warning']:append([analysis['warning']])
     if analysis.get('sales_period_note'):append([analysis['sales_period_note']])
     headings=['Код Rapida','SKU Kaspi','Наименование Rapida','Наименование Kaspi','Бренд','Rapida, шт.','Kaspi, шт.','Разница Rapida − Kaspi','Причина','Требует сопоставления']

@@ -49,7 +49,7 @@ def describe(bundle, warehouse_labels=None):
     from .labels import supplier_name
     bundle.supplier_label=supplier_name(bundle.counterparty) or 'Не указан'
     if bundle.evidence_only:
-        bundle.state='Архивный документ'
+        bundle.state='Рапида ещё не оприходовала' if bundle.kind == 'receipt' else 'Архивный документ'
         bundle.position_count=len(bundle.source_lines)
         bundle.quantity_groups={}
         bundle.accepted_groups={}
@@ -62,9 +62,10 @@ def describe(bundle, warehouse_labels=None):
                 bundle.accepted_groups[unit]=bundle.accepted_groups.get(unit,0)+row['accepted']
                 if row['difference']:bundle.difference_count+=1
         bundle.acceptance_count=0
-        bundle.amount=None
+        bundle.amount = (sum((Decimal(row['amount']) for row in bundle.source_lines), Decimal(0))
+                         if bundle.kind == 'receipt' and bundle.source_lines and all('amount' in r for r in bundle.source_lines) else None)
         bundle.accepted_amount=Decimal(0)
-        bundle.unknown_cost=True
+        bundle.unknown_cost=bundle.amount is None
         bundle.can_post=bundle.can_receive=False
         return bundle
     lines = list(bundle.lines.all())

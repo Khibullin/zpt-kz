@@ -279,6 +279,8 @@ class GoodsDocument(models.Model):
 
 class SupplierStatement(models.Model):
     """Supplier-confirmed settlements, independent of cash accounts and stock."""
+    source_kind = models.CharField(max_length=12, default='statement', choices=[('statement', 'Акт сверки'), ('website', 'Кабинет поставщика')])
+    source_url = models.URLField(blank=True)
     supplier = models.ForeignKey('procurement.Supplier', on_delete=models.PROTECT)
     buyer = models.CharField('Покупатель', max_length=250)
     number = models.CharField('Номер акта', max_length=120)

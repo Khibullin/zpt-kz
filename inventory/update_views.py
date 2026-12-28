@@ -296,6 +296,10 @@ def updates(request):
     analysis=analyze(chosen)
     baseline=current_baseline() if can_sales else None
     if analysis and baseline:add_rollforward(analysis,baseline)
+    from .pending_receipts import pending_documents, add_pending_notes
+    pending = list(pending_documents(request.user))
+    add_pending_notes(analysis, pending)
+    if analysis:analysis['pending_receipts']=pending
     if analysis:
         from .reconciliation_report import row_note
         for row in analysis['comparisons']:
@@ -341,7 +345,7 @@ def updates(request):
     history_params=request.GET.copy()
     for key in ('history_page','export'):history_params.pop(key,None)
     from .kaspi_links import review_groups
-    return render(request,'inventory/updates.html',{'kaspi_groups':review_groups(),'form':form,'blocks':blocks,'preview':preview,
+    return render(request,'inventory/updates.html',{'pending_receipts':pending,'kaspi_groups':review_groups(),'form':form,'blocks':blocks,'preview':preview,
         'reviews':reviews,'expired':expired,'analysis':analysis,'result_page':result_page,
         'selected_sources':chosen,'sales_mode':sales_mode,'result_filters':filters,
         'history_page':history_page,'history_querystring':history_params.urlencode(),

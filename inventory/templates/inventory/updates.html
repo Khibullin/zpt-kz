@@ -70,6 +70,7 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 @media print{body.office-inventory #stock-desk .check-sticky-header{display:none}}
 </style>
 <div id="stock-desk">
+{% include "inventory/pending_receipts.html" %}
 <div class="check-header">
 <h1>Сверка остатков</h1>
 {% if can_apply_stock %}

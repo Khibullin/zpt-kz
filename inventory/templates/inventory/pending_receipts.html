@@ -1,0 +1,8 @@
+{% for document in pending_receipts %}
+<section class="panel">
+<h2>{{ document.counterparty }} · Поставка №{{ document.number }} от {{ document.date|date:'d.m.Y' }}</h2>
+<p><strong>Рапида ещё не оприходовала. В Kaspi загружены не все товары.</strong> Отсутствие в файлах не является недостачей. Списание этих позиций по сверке заблокировано до подтверждения учёта.</p>
+<p><a href="{% url 'inventory:goods_detail' document.pk %}">Состав поставки и документы</a></p>
+<details><summary>{{ document.source_lines|length }} наименований · количества по документу поставщика</summary><table><thead><tr><th>Бренд</th><th>Артикул</th><th>Наименование</th><th>Количество</th></tr></thead><tbody>{% for row in document.source_lines %}<tr><td>{{ row.brand }}</td><td>{{ row.article }}</td><td>{{ row.name }}</td><td>{{ row.planned }}</td></tr>{% endfor %}</tbody></table></details>
+</section>
+{% endfor %}

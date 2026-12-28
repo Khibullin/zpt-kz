@@ -1,13 +1,18 @@
+{% for total in supplier_balance_totals %}
+<section class="panel"><strong>{{ total.supplier }} · Общий остаток аванса: {{ total.amount|floatformat:2 }} ₸</strong><p class="muted">Сумма последних подтверждённых остатков по покупателям. Архивные акты повторно не учитываются.</p></section>
+{% endfor %}
 {% for statement in supplier_statements %}
+{% if not statement.is_current %}<details class="panel"><summary>Архивный акт №{{ statement.number }} от {{ statement.as_of|date:'d.m.Y' }}</summary>{% endif %}
 <section class="panel" style="margin:16px 0">
- <h2>Расчёты по акту №{{ statement.number }} от {{ statement.as_of|date:'d.m.Y' }}</h2>
+ <h2>{% if statement.source_kind == 'website' %}Расчёты по кабинету поставщика на {{ statement.as_of|date:'d.m.Y' }}{% else %}Расчёты по акту №{{ statement.number }} от {{ statement.as_of|date:'d.m.Y' }}{% endif %}</h2>
  <p>{{ statement.supplier.name }} · Покупатель: <strong>{{ statement.buyer }}</strong></p>
  <div class="tablewrap"><table>
-  <thead><tr><th>Дата</th><th>Документ</th><th>Оплата / аванс, ₸</th><th>Поставка по акту, ₸</th></tr></thead>
-  <tbody>{% for line in statement.lines.all %}<tr><td>{{ line.date|date:'d.m.Y' }}</td><td>{{ line.get_kind_display }} №{{ line.reference }}</td><td>{% if line.kind == 'payment' %}{{ line.amount|floatformat:2 }}{% else %}—{% endif %}</td><td>{% if line.kind == 'invoice' %}{{ line.amount|floatformat:2 }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+  <thead><tr><th>Дата</th><th>Документ</th><th>Оплата / аванс, ₸</th><th>Поставка, ₸</th></tr></thead>
+  <tbody>{% for line in statement.lines.all %}<tr><td>{{ line.date|date:'d.m.Y' }}</td><td>{% if line.kind == 'invoice' %}Накладная{% else %}Оплата / аванс{% endif %} №{{ line.reference }}</td><td>{% if line.kind == 'payment' %}{{ line.amount|floatformat:2 }}{% else %}—{% endif %}</td><td>{% if line.kind == 'invoice' %}{{ line.amount|floatformat:2 }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
  </table></div>
  <p><strong>Остаток аванса у поставщика: {{ statement.closing_advance|floatformat:2 }} ₸</strong> на {{ statement.as_of|date:'d.m.Y' }}.</p>
- <p><a href="{% url 'inventory:supplier_statement_file' statement.pk %}">Скачать оригинал акта сверки</a></p>
- <p class="muted">Оплата подтверждена актом, счёт списания не указан. Аванс относится к покупателю и поставщику целиком. Накладные указаны по акту; их оригиналы пока не приложены. Суммы и складские остатки закупок не изменены.</p>
+ <p><a href="{% url 'inventory:supplier_statement_file' statement.pk %}">{% if statement.source_kind == 'website' %}Скачать сохранённую сверку и выгрузки поставщика{% else %}Скачать оригинал акта сверки{% endif %}</a>{% if statement.source_url %} · <a href="{{ statement.source_url }}" target="_blank" rel="noopener">Кабинет Омеги</a>{% endif %}</p>
+ {% if statement.source_kind == 'website' %}<p class="muted">Расчёты подтверждены выгрузками кабинета Омеги. Приёмка Рапидой и размещение на Kaspi учитываются отдельно; поставка от 12.12 ещё ожидает учёта Рапиды. Повторных оплат и складских движений не создано.</p>{% else %}<p class="muted">Оплата подтверждена актом, счёт списания не указан. Аванс относится к покупателю и поставщику целиком. Накладные указаны по акту; их оригиналы пока не приложены. Суммы и складские остатки закупок не изменены.</p>{% endif %}
 </section>
+{% if not statement.is_current %}</details>{% endif %}
 {% endfor %}

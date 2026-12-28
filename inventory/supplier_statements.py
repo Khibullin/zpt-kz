@@ -1,6 +1,7 @@
 """Read supplier evidence without attributing a shared advance to one order."""
 from io import BytesIO
 from django.http import FileResponse
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from .models import SupplierStatement
@@ -12,7 +13,20 @@ def visible_statements(user):
     rows = SupplierStatement.objects.defer('data').select_related('supplier').prefetch_related('lines')
     if profile(user) is not None and not allowed(user, 'purchases', 'view'):
         return rows.none()
-    return rows if user.is_superuser else rows.filter(created_by=user)
+    rows = rows if user.is_superuser else rows.filter(created_by=user)
+    newer = rows.filter(supplier_id=OuterRef('supplier_id'), buyer=OuterRef('buyer')).filter(
+        Q(as_of__gt=OuterRef('as_of')) | Q(as_of=OuterRef('as_of'), pk__gt=OuterRef('pk')))
+    return rows.annotate(is_current=~Exists(newer))
+
+
+def balance_totals(statements):
+    """One latest snapshot per supplier/buyer; old acts never count twice."""
+    totals = {}
+    for statement in statements:
+        if statement.is_current:
+            row = totals.setdefault(statement.supplier_id, {'supplier': statement.supplier.name, 'amount': 0})
+            row['amount'] += statement.closing_advance
+    return list(totals.values())
 
 
 @never_cache
