@@ -74,3 +74,21 @@ reuse a failed or old pass as fresh. Send a factual failure report if fresh data
 or a validated export is missing; deduplicate by local date and both recipients.
 The owner uploads the file into Kaspi manually. No automatic Kaspi API update
 or upload is authorized. A scheduled email task is not proof of future delivery.
+
+## Preserve current prices in the native export (28 December 2026)
+
+The saved ACTIVE workbook supplies the original structure, stock columns,
+preorder values and other sheets. For price exports, populate the price column
+from the full plan's displayed current prices (`proposal_current`), including
+unselected and filtered-out rows. Then apply proposed prices only to the exact
+selected SKU. An old source price must not overwrite a newer observed own price;
+an unselected proposal must never be applied. Selected reductions are checked
+against that same current price. Conflicting or missing current prices block the
+download instead of silently falling back to stale workbook cells.
+
+This only prepares the file. It does not update catalogue/listing prices, stock,
+monitoring, manager decisions or the saved source workbook. Downloading the
+original ACTIVE still returns the original bytes unchanged. Regression tests in
+`repricer/tests/test_export_current_prices.py` cover older source prices in both
+directions, selected-price validation, unselected proposals, all stock columns,
+other cells/sheets, leading-zero SKU, ambiguous prices and unchanged database data.

@@ -174,7 +174,21 @@ def plan_digest(batch, plan):
     return sha256(raw).hexdigest()
 
 
-def update_price_file(upload, selected):
+def current_export_prices(plan):
+    """Use the displayed current price, never an unselected proposal or old XLSX cell."""
+    prices = {}
+    for item in plan:
+        sku = item['sku']
+        if not sku:
+            continue
+        observation = item.get('new_monitoring')
+        if sku in prices or (observation and observation.get('own_price') is None):
+            raise ValueError(f'Неоднозначная текущая цена SKU {sku}. Обновите ACTIVE или мониторинг.')
+        prices[sku] = item['proposal_current']
+    return prices
+
+
+def update_price_file(upload, selected, *, current_prices=None):
     if not upload or not upload.name.lower().endswith('.xlsx'):
         raise ValueError('Выберите прайс-лист Kaspi в формате XLSX: Управление товарами → Прайс-лист → Скачать в Excel.')
     if upload.size > MAX_BYTES:
@@ -206,12 +220,31 @@ def update_price_file(upload, selected):
     missing = [item['sku'] for item in selected if item['sku'] not in by_sku]
     if missing:
         raise ValueError('В прайс-листе не найдены выбранные SKU: ' + ', '.join(missing[:5]) + '. Цены не выгружены.')
+    baseline = {}
+    if current_prices is not None:
+        for sku, value in current_prices.items():
+            try:
+                price = Decimal(str(value))
+            except InvalidOperation:
+                price = Decimal('NaN')
+            if not price.is_finite() or not 1 <= price <= 999999999:
+                raise ValueError(f'Нет текущей цены SKU {sku}. Обновите ACTIVE или мониторинг.')
+            if sku not in by_sku:
+                raise ValueError(f'В прайс-листе не найден SKU {sku}. Обновите ACTIVE.')
+            if by_sku[sku][3].data_type == 'f':
+                raise ValueError(f'Цена SKU {sku} должна быть числом, без формулы.')
+            baseline[sku] = price
     for item in selected:
         cells = by_sku[item['sku']]
         if not (1 <= item['new'] < item['current']):
             raise ValueError('Выгрузка разрешает только снижение положительной цены.')
-        if cells[3].data_type == 'f' or cells[3].value != item['current']:
+        current = baseline.get(item['sku']) if current_prices is not None else cells[3].value
+        if cells[3].data_type == 'f' or current != item['current']:
             raise ValueError(f"Цена SKU {item['sku']} в прайс-листе отличается от ACTIVE. Обновите ACTIVE и проверьте расчёт повторно.")
+    # The original workbook is only the native template and stock source.
+    # Preserve current prices for the full assortment before applying selections.
+    for sku, price in baseline.items():
+        by_sku[sku][3].value = price
     for item in selected:
         by_sku[item['sku']][3].value = item['new']
     output = BytesIO()
@@ -401,7 +434,8 @@ def prepare_kaspi_prices(request):
                 for item in panel['plan']):
             raise ValueError('Сначала нажмите «Сохранить цены», затем сформируйте файл.')
         ids = set(request.POST.getlist('selected'))
-        selected = [{**item, 'new': item['proposal']} for item in panel['proposal_eligible'] if str(item['id']) in ids]
+        selected = [{**item, 'current': item['proposal_current'], 'new': item['proposal']}
+                    for item in panel['proposal_eligible'] if str(item['id']) in ids]
         if action == 'download' and (not selected or ids != {str(item['id']) for item in selected}):
             raise ValueError(panel['export_block_reason'] or 'Выберите хотя бы одну доступную цену галочкой «В файл».')
         source = KaspiActiveSourceFile.objects.filter(batch=batch).first()
@@ -415,7 +449,8 @@ def prepare_kaspi_prices(request):
             selected = []
             content = data
         else:
-            content = update_price_file(SimpleUploadedFile(source.filename, data), selected)
+            content = update_price_file(SimpleUploadedFile(source.filename, data), selected,
+                                        current_prices=current_export_prices(panel['plan']))
         stamp = timezone.localtime().strftime('%Y%m%d-%H%M')
         filename = f'ACTIVE_original_{stamp}.xlsx' if action == 'download_source' else f'Kaspi_prices_{stamp}.xlsx'
         request.session['repricer_download_result'] = {
