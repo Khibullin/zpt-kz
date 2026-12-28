@@ -8,8 +8,8 @@ const source = fs.readFileSync(path.join(__dirname, '../repricer/templates/repri
 async function submit(action, response) {
   let handler, prevented = false, fetched, clicked = false;
   const status = {textContent: 'Initial'};
-  const panel = {outerHTML: ''};
-  const button = {disabled: false, isConnected: true, name: 'action', value: action};
+  const panel = {outerHTML: '', dataset: {}};
+  const button = {disabled: false, isConnected: true, name: 'action', value: action, dataset: {}};
   // An input named "action" shadows HTMLFormElement.action in real browsers.
   const form = {action: {toString: () => '[object HTMLInputElement]'}, actionValue: action,
     dataset: {}, querySelector: () => null, closest: () => panel, getAttribute: name => name === 'action' ? '/office/repricer/prepare-kaspi-prices/' : null};
@@ -20,7 +20,12 @@ async function submit(action, response) {
     createElement: () => ({click: () => {clicked = true;}, remove: () => {}}),
     body: {appendChild: () => {}},
   };
-  vm.runInNewContext(source, {document, window: {scrollY: 0, scrollTo: () => {}}, FormData: class {constructor() {this.action = undefined;} get() {return this.action;} set(_name, value) {this.action = value;}},
+  vm.runInNewContext(source, {document, window: {scrollY: 0, scrollTo: () => {}}, FormData: class {
+    constructor() {this.values = new Map([['selected', ['test-selected-sku']]]);}
+    get(name) {return this.values.get(name);}
+    getAll(name) {const value = this.values.get(name); return value === undefined ? [] : Array.isArray(value) ? value : [value];}
+    set(name, value) {this.values.set(name, value);}
+  },
     fetch: async (url, options) => {fetched = {url, options}; return response;},
     URL: {createObjectURL: () => 'blob:result', revokeObjectURL: () => {}}, setTimeout: () => {}});
   await handler({target: form, submitter: button, preventDefault: () => {prevented = true;}});
@@ -80,3 +85,4 @@ test('editing a proposal updates its change and marks only the draft dirty', () 
   assert.equal(delta.textContent, '—');
   assert.equal(percent.textContent, '');
 });
+
