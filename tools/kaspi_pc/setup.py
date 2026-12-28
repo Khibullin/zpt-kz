@@ -24,7 +24,7 @@ def ps_literal(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def task_xml(root, sid, daily=True, hour=2):
+def task_xml(root, sid, daily=False, hour=2):
     namespace = 'http://schemas.microsoft.com/windows/2004/02/mit/task'
     ET.register_namespace('', namespace)
     def node(parent, name, text=None, **attrs):
@@ -112,8 +112,8 @@ def main():
     if len(manifest.get('products',[])) != 107 or manifest.get('city_id') != '750000000':
         raise RuntimeError('Site manifest must contain 107 products / Almaty')
     connection.write_bytes(protect(token.encode()))
-    choice='2'  # Owner approved daily 02:00 Almaty.
-    print('Расписание: ежедневно в 02:00 по Алматы.')
+    choice='1'  # Owner approved Monday/Wednesday/Friday, 02:00 Almaty, 28.12.2026.
+    print('Расписание: понедельник, среда, пятница в 02:00 по Алматы.')
     sid=powershell('[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value').stdout.strip()
     xml=task_xml(root,sid,daily=choice!='1',hour=9 if choice=='3' else 2)
     xml_path=root/'task.xml'
@@ -141,4 +141,5 @@ if __name__=='__main__':
     except Exception as exc:
         print('Установка не завершена: '+str(exc))
         sys.exit(1)
+
 

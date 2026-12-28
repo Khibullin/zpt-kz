@@ -18,7 +18,7 @@ to a separate bearer-only endpoint. It cannot access staff price or stock endpoi
   stop collection without bypass attempts.
 - The installer copies code to LOCALAPPDATA/KaspiMonitor107, creates its venv,
   registers a least-privilege InteractiveToken Windows task, verifies the task
-  registration and starts its first pass. Owner-approved schedule: daily 02:00 UTC+5. No Windows/site password is retained.
+  registration and starts its first pass. Owner-approved schedule (28 December 2026): Monday, Wednesday and Friday, 02:00 Almaty (UTC+5). No Windows/site password is retained.
 - The user must execute SETUP_AUTO.cmd on the PC and authorize its dedicated key.
   Preparing/deploying these files does not prove Windows task registration or a
   live PC collection. A signed-in Windows session (which may be locked), power
@@ -46,3 +46,31 @@ Both RUN_NOW.cmd and the existing scheduled task use this pipeline.
 RUN_NOW.cmd updates an existing installation from the unpacked package under the
 same lock, without replacing its key or changing/enabling its scheduled task.
 The owner must run the new package once on the PC to install these changes.
+
+
+## Schedule and morning email (28 December 2026)
+
+The owner approved collection on Monday, Wednesday and Friday at 02:00 Almaty.
+Existing daily Windows tasks require a one-time local run of SET_SCHEDULE_MWF.cmd
+and configure_schedule.py. The updater backs up the existing task XML, preserves
+actions, Windows identity and recovery settings, replaces triggers with one
+weekly M/W/F trigger, enables the task, verifies the exported task and writes
+LOCALAPPDATA/KaspiMonitor107/schedule_status.json. It does not start a collection,
+read the connection key, replace collector code or alter evidence. Deployment
+does not mean this Windows change has been applied. Live logs on 28 December
+still showed daily 02:00 starts, including Sunday 27 December.
+
+The existing ChatGPT task Automation_3231c292b4188191ab290fbfae1e42a6 is enabled
+for M/W/F 05:45 Asia/Almaty, preparing and emailing results by 06:00. Recipients:
+rkhaibullin@gmail.com and rasidhajbullin42@gmail.com (Rashid Khaibullin, verified
+Google contact). Both receive the same XLSX attachment and price-change table.
+The table includes SKU/article, product, our current Kaspi price, competitor
+price/name, proposed price and difference in KZT/percent. Confirm fresh accepted
+results and the current ACTIVE; preserve manual choices, other prices, stocks
+and source structure. Do not restore stale ACTIVE prices over unchanged current
+Kaspi prices. Only lower prices for cheaper matching competitors, normally
+floor(competitor * 0.97); preserve subsequently approved percentages. Do not
+reuse a failed or old pass as fresh. Send a factual failure report if fresh data
+or a validated export is missing; deduplicate by local date and both recipients.
+The owner uploads the file into Kaspi manually. No automatic Kaspi API update
+or upload is authorized. A scheduled email task is not proof of future delivery.
