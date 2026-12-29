@@ -9,6 +9,7 @@ import getpass
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -17,6 +18,19 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import psycopg
 from psycopg import sql
+
+
+def canonical_index(definition):
+    """Normalize PostgreSQL's equivalent varchar-array to text-array casts.
+
+    Some minor versions deparse a cast of the whole constant array; newer
+    versions deparse the exact same cast on each constant element. Keep every
+    index name, operator, column and literal unchanged.
+    """
+    literal = r"'(?:[^']|'')*'::character varying"
+    pattern = r"\(ARRAY\[(" + literal + r"(?:,\s*" + literal + r")*)\]\)::text\[\]"
+    return re.sub(pattern, lambda match: 'ARRAY[' + re.sub(
+        '(' + literal + ')', r'(\1)::text', match.group(1)) + ']', definition)
 
 def pg_environment(url):
     parsed = urlsplit(url)
@@ -55,8 +69,9 @@ def manifest(conn):
     result['constraints'] = conn.execute("SELECT n.nspname,c.relname,k.conname,pg_get_constraintdef(k.oid),k.convalidated "
         "FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
         "WHERE n.nspname NOT IN ('pg_catalog','information_schema') ORDER BY 1,2,3").fetchall()
-    result['indexes'] = conn.execute("SELECT schemaname,tablename,indexname,indexdef FROM pg_indexes "
-        "WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1,2,3").fetchall()
+    result['indexes'] = [(*row[:3],canonical_index(row[3])) for row in conn.execute(
+        "SELECT schemaname,tablename,indexname,indexdef FROM pg_indexes "
+        "WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1,2,3").fetchall()]
     return result
 
 
