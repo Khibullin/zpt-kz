@@ -67,7 +67,7 @@ def requirements(request, kwargs):
     action = 'view' if request.method in ('GET', 'HEAD', 'OPTIONS') else 'change'
     section = None
     if ns == 'repricer':
-        section = 'repricing' if name in {'work_report','dashboard','rules','apify_export','apify_output','apify_clear','apify_diagnostics','apify_api','apify_attach','apify_start','apify_step','product','save_price','save_prices','export','prepare_prices','upload_kaspi','manual_start','manual_step','manual_pause','manual_resume'} else None
+        section = 'repricing' if name in {'work_report','dashboard','guide_rules','rules','apify_export','apify_output','apify_clear','apify_diagnostics','apify_api','apify_attach','apify_start','apify_step','product','save_price','save_prices','export','prepare_prices','upload_kaspi','manual_start','manual_step','manual_pause','manual_resume'} else None
         if name in {'export', 'apify_export', 'apify_diagnostics'}: action = 'export'
         elif name in {'upload_kaspi', 'apify_output'}: action = 'add'
         elif name == 'apify_clear': action = 'delete'
@@ -102,7 +102,7 @@ def requirements(request, kwargs):
             section = 'kaspi'
             if name in {'retail_excel','price_review_queue'}: action = 'export'
         elif name == 'settings': section = 'settings'
-        elif name in {'presence_detail','dashboard','detail','favorite','verify','refresh_shared_fitments','apify_review','comparison_first_ten','comparison_next_fifty','comparison_run_one','comparison','comparison_paste_screenshot','comparison_manage_screenshot','comparison_recognize_screenshots','comparison_confirm_screenshots','comparison_review_identity','eep_comparison'}:
+        elif name in {'dashboard_rules','presence_detail','dashboard','detail','favorite','verify','refresh_shared_fitments','apify_review','comparison_first_ten','comparison_next_fifty','comparison_run_one','comparison','comparison_paste_screenshot','comparison_manage_screenshot','comparison_recognize_screenshots','comparison_confirm_screenshots','comparison_review_identity','eep_comparison'}:
             section = 'profitable'
             if name == 'dashboard' and request.GET.get('mode') not in (None, '', 'best'): section = 'suppliers'
             if name == 'comparison_paste_screenshot': action = 'add'
@@ -110,7 +110,7 @@ def requirements(request, kwargs):
     elif ns == 'inventory':
         groups = {
             'stock': {'items','item_detail','stock','balances_at','search','prepare_openings'},
-            'reconciliation': {'updates','comparison','reconciliation','prepare_items','confirm_mapping','delete_original','kaspi_group_review','evidence_template'},
+            'reconciliation': {'updates_rules','updates','comparison','reconciliation','prepare_items','confirm_mapping','delete_original','kaspi_group_review','evidence_template'},
             'purchases': {'purchases','purchase_register_detail','purchase_action','purchase_listing','restore_order','supplier_statement_file'},
             'receipts': {'receipts','documents','document_action','goods_new','goods_detail','goods_edit','journal','attachment','edit','cancel_document'},
             'transfers': {'transfers','archive_transfer','warehouse_new'},

@@ -1,0 +1,20 @@
+{% extends base_template %}
+{% block title %}{{ guide.title }} — Правила · ZPT.KZ{% endblock %}
+{% block workspace_back %}{% endblock %}
+{% block content %}
+<style>
+.office-rule{max-width:1100px;min-width:0}.office-rule h1{margin:0 0 16px;font-size:26px;line-height:1.25;overflow-wrap:anywhere}
+.office-rule-back{display:inline-block;margin:0 0 18px}.office-rule-content{background:#fff;border:1px solid #d6dfe7;border-radius:8px;padding:22px}
+.office-rule h2{font-size:18px;line-height:1.4;margin:0 0 12px}.office-rule-part+.office-rule-part{border-top:1px solid #e1e6ec;margin-top:22px;padding-top:20px}
+.office-rule-text{font-size:15px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}.office-rule-technical{border-top:1px solid #e1e6ec;margin-top:24px;padding-top:14px;font-size:13px}
+.office-rule-technical summary{cursor:pointer;font-weight:600}.office-rule-technical pre{font:13px/1.6 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 0}
+.office-rule :is(a,summary):focus-visible{outline:2px solid #087e88;outline-offset:3px}@media(max-width:600px){.office-rule-content{padding:16px}.office-rule h1{font-size:23px}}
+</style>
+<div class="office-rule" data-office-rule data-registry-version="{{ payload.registry_version }}">
+<h1>{{ guide.title }}</h1><a class="office-rule-back" href="{{ back_url }}">← Назад</a>
+<article class="office-rule-content">
+{% for part in guide.parts %}<section class="office-rule-part" data-rule-part="{{ part.id }}"><h2>{{ part.title }}</h2><div class="office-rule-text">{{ part.body }}</div></section>{% endfor %}
+<details class="office-rule-technical" data-rule-technical><summary>Служебная информация</summary><pre>{{ guide.technical }}</pre></details>
+</article>
+</div>
+{% endblock %}

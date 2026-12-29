@@ -72,7 +72,7 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 <div id="stock-desk">
 {% include "inventory/pending_receipts.html" %}
 <div class="check-header">
-<h1>Сверка остатков</h1>
+<div class="check-actions"><h1>Сверка остатков</h1><a class="button secondary" href="{% url 'inventory:updates_rules' %}">Правила</a></div>
 {% if can_apply_stock %}
 <form method="post" action="{% url 'inventory:updates' %}#stock-confirmation" class="check-actions">{% csrf_token %}
 {% if analysis.sources.pp2.batch and analysis.sources.stock.batch %}
@@ -189,7 +189,7 @@ body.office-inventory #stock-desk .check-sticky-header table{margin:0}
 {% if analysis.sales_period_note %}<p class="check-small">{{ analysis.sales_period_note }}</p>{% endif %}
 {% if analysis.rollforward %}<p class="check-small">Движения от {{ baseline.as_of|date:'d.m.Y' }} по {{ analysis.rollforward.through|date:'d.m.Y' }}. В исходном отчёте {{ analysis.rollforward.baseline_events }} товарных событий; {% if analysis.rollforward.sales_ready %}новых после точки: {{ analysis.rollforward.new_events }}.{% else %}Новый период без свежего отчёта продаж.{% endif %} Без сопоставления: {{ analysis.rollforward.unmatched_sales }} событий продаж и {{ analysis.rollforward.unmapped_moves }} складских записей.</p>{% endif %}
 {% if analysis.rollforward %}<p class="check-small">{% if analysis.rollforward.sales_ready %}Продано за период {{ baseline.as_of|date:'d.m.Y' }} — {{ analysis.rollforward.through|date:'d.m.Y' }}: <strong>{{ analysis.rollforward.sold_total|default_if_none:'требует проверки' }}{% if analysis.rollforward.sold_total != None %} шт.{% endif %}</strong> по сопоставленным товарам.{% else %}<strong>Продажи за новый период не загружены.</strong> Отчёт по {{ analysis.rollforward.sales_as_of|date:'d.m.Y'|default:'—' }}; нужен отчёт на дату новых остатков.{% endif %}</p>{% endif %}
-<details class="check-rules"><summary>Правила сопоставления</summary><p>Подтверждённые связи, коды и полный артикул в названии Kaspi. Несколько карточек одного артикула требуют проверки; их остатки не суммируются. Нет строки в файле — не подтверждение нулевого остатка. Предварительные связи доступны в фильтре «Требуют сопоставления».</p></details>
+
 <nav class="check-actions check-tabs" aria-label="Фильтры сверки">
 {% for option in result_filters.status_options %}<a class="button secondary" href="{{ option.url }}" {% if result_filters.status == option.value %}aria-current="page"{% endif %}>{{ option.label }} · {{ option.count }}</a>{% endfor %}
 </nav>

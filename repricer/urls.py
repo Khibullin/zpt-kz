@@ -4,6 +4,7 @@ from .views import repricer_dashboard, repricer_product, repricer_save_price, re
 from .manual_collection import manual_start, manual_step, manual_pause, manual_resume
 from .kaspi_upload import upload_kaspi_assortment
 from .apify_json import repricer_rules, repricer_apify_export
+from core.interface_rules import repricer_rules as repricer_guide
 from .apify_output import repricer_output_upload, repricer_clear_output, repricer_output_diagnostics
 from .apify_api import api_runs, api_attach, api_start, api_step
 
@@ -25,6 +26,7 @@ urlpatterns = [
     path('work-report/', work_report, name='work_report'),
     path("", repricer_dashboard, name="dashboard"),
     path("rules/", repricer_rules, name="rules"),
+    path("guide/", repricer_guide, name="guide_rules"),
     path("apify-json/", repricer_apify_export, name="apify_export"),
     path("apify-output/", repricer_output_upload, name="apify_output"),
     path("apify-clear/", repricer_clear_output, name="apify_clear"),
@@ -44,4 +46,3 @@ urlpatterns = [
     path("manual/<int:run_id>/pause/", manual_pause, name="manual_pause"),
     path("manual/<int:run_id>/resume/", manual_resume, name="manual_resume"),
 ]
-

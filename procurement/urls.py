@@ -1,6 +1,7 @@
 from django.urls import path
 from django.contrib.auth.views import LogoutView
 from . import views
+from core.interface_rules import buying_rules
 from .employee_views import employees
 from .omega_price_comparison import omega_prices
 from . import eep_comparison
@@ -47,6 +48,7 @@ urlpatterns = [
     path('price-updates/<int:pk>/advance/', price_update_views.advance, name='price_update_advance'),
     path('retail/', retail_workspace, name='retail'),
     path('retail/excel/', retail_excel, name='retail_excel'),
+    path('rules/', buying_rules, name='dashboard_rules'),
     path('', views.dashboard, name='dashboard'),
     path('login/', WorkspaceLoginView.as_view(), name='login'),
     path('logout/', LogoutView.as_view(next_page='/office/procurement/login/'), name='logout'),

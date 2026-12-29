@@ -12,26 +12,7 @@
 {% if office_can_configure_profit %}<a href="{% url 'procurement:settings' %}">Параметры расчёта</a>{% endif %}
 <h1>{% if mode == 'best' %}Выгодные к закупке{% else %}Оптовые закупки{% endif %}</h1>
 {% if mode == 'best' %}
-<details class="panel" id="buying-policy" style="padding:5px 12px;margin:0 0 0 auto">
- <summary style="cursor:pointer;font-weight:700">Правила</summary>
- <ol style="padding-left:24px;line-height:1.6;font-size:13px">
-  <li>Доходность — не ниже 50% после комиссии и всех расходов.</li>
-  <li>Категории — все выбранные.</li>
-  <li>Наличие — подтверждённый положительный остаток у поставщика.</li>
-  <li>«Тот же товар» — совпадает бренд и полный артикул. «Аналог» — другой товар для сравнения; прибыль и доходность по нему предварительные.</li>
-  <li>Единый список включает товары с точной ценой, аналоги и позиции без цены. По умолчанию — закупка от 1 000 ₸, прибыль от установленного порога (не менее 1 000 ₸), доходность от 50% и положительный остаток.</li>
-  <li>Цена выгрузки — минимум только среди полученных карточек и продавцов. Это не подтверждение минимальной цены на всём Kaspi.</li>
-  <li>Результаты Фаэтона доступны в общем списке. Менеджер проверяет товар и актуальную цену на Kaspi при выборе.</li>
-  <li>Сравнение карточек — наименование, бренд, артикул, фотографии, характеристики и применимость поставщика и Kaspi.</li>
-  <li>На странице сравнения под изображением Kaspi — кнопка «Загрузить скриншот».</li>
-  <li>Статусы: «Совпадение подтверждено», «Требует проверки», «Не соответствует».</li>
-  <li>Доходность = чистая прибыль / закупочная цена × 100%. Упаковка — 250 ₸, один раз.</li>
-  <li>Сортировка — по доходности в процентах, по убыванию.</li>
-  <li>История цен, расчётов, сравнений и подтверждений сохраняется; старые товары автоматически не удаляются.</li>
-  <li>Закупка — только после подтверждения соответствия, актуальной цены и возможности исполнения.</li>
- </ol>
- <p style="font-size:13px;margin:7px 0 0">Отсутствие фотографии или характеристик — повод для статуса «Требует проверки», а не доказательство несовпадения. Скриншот не заменяет фото товара и не подтверждает идентичность автоматически.</p>
-</details>
+<a class="button" href="{% url 'procurement:dashboard_rules' %}">Правила</a>
 {% endif %}
 {% if mode != 'best' %}<form method="get" class="supplier-picker"><input type="hidden" name="mode" value="{{ mode }}">{% if mode == 'best' and request.GET.batch == 'next50' %}<input type="hidden" name="batch" value="next50">{% elif mode == 'best' and request.GET.batch == 'next100' %}<input type="hidden" name="batch" value="next100">{% elif mode == 'best' and request.GET.batch == 'next100b' %}<input type="hidden" name="batch" value="next100b">{% elif mode == 'best' and request.GET.batch == 'next100c' %}<input type="hidden" name="batch" value="next100c">{% elif mode == 'best' and request.GET.batch == 'next100d' %}<input type="hidden" name="batch" value="next100d">{% elif mode == 'best' and request.GET.batch == 'next100e' %}<input type="hidden" name="batch" value="next100e">{% elif mode == 'best' and request.GET.batch == 'next200' %}<input type="hidden" name="batch" value="next200">{% elif mode == 'best' and request.GET.batch == 'final153' %}<input type="hidden" name="batch" value="final153">{% endif %}{% if mode == "best" and request.GET.apify_source %}<input type="hidden" name="apify_source" value="{{ request.GET.apify_source }}">{% endif %}<label>Поставщик {{ filter_form.supplier }}</label><button{% if mode == 'best' %} class="visually-hidden"{% endif %}>Выбрать</button></form>{% endif %}
 {% if can_manage and mode != 'best' %}<div class="actions"><a class="button" href="{% url 'procurement:selection_rules' %}#upload-step-title">Загрузить прайс-лист</a></div>{% endif %}
@@ -200,7 +181,7 @@
 <iframe title="Карточка товара" id="product-frame"></iframe>
 </dialog>
 <style>
-.buying-kind{font-weight:600;color:#526478}.buying-alternative{min-width:170px;max-width:240px;font-size:12px}.buying-alternative small{font-size:11px}.buying-filter-line{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:8px 0}.buying-filter-line label{min-width:125px}.buying-filter-line .buying-search{flex:1;min-width:240px}.buying-filter-line select,.buying-filter-line input{min-height:36px}.buying-filter-line button{margin:0}.buying-orders{white-space:nowrap}.buying-orders small{display:block}#buying-policy>summary{color:#fff;background:#078c80;border-radius:5px;padding:7px 12px}#buying-policy[open]>summary{background:#a56a09}#buying-policy:not([open]){background:transparent;border:0;box-shadow:none}
+.buying-kind{font-weight:600;color:#526478}.buying-alternative{min-width:170px;max-width:240px;font-size:12px}.buying-alternative small{font-size:11px}.buying-filter-line{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:8px 0}.buying-filter-line label{min-width:125px}.buying-filter-line .buying-search{flex:1;min-width:240px}.buying-filter-line select,.buying-filter-line input{min-height:36px}.buying-filter-line button{margin:0}.buying-orders{white-space:nowrap}.buying-orders small{display:block}
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.buying-sort-note{font-size:13px;color:#244863;margin:10px 0 5px}
 .buying-sort-note strong{color:#087a68}
 .apify-live-status{margin:10px 0 8px;padding:9px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-radius:8px;border:1px solid #d7e1e7;background:#f7f9fb;font-size:13px}
