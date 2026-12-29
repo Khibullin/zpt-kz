@@ -157,22 +157,17 @@ class Command(BaseCommand):
                 # errors, images or storefront snapshots must never delay a
                 # freshly uploaded supplier file or its profitable calculation.
                 from procurement.suppliers import ACTIVE_SUPPLIER_NAMES
-                query = PriceUpdate.objects.filter(status__in=['ready', 'running'], supplier__name__in=ACTIVE_SUPPLIER_NAMES).order_by('pk')
+                query = PriceUpdate.objects.filter(status__in=['ready', 'running'], supplier__name__in=ACTIVE_SUPPLIER_NAMES).defer('rows').order_by('pk')
                 if options['batch']:
                     query = query.filter(pk=options['batch'])
                 for batch in query.iterator(chunk_size=1):
-                    rows = batch.rows
                     try:
                         while running and batch.status != 'done':
-                            batch = advance_update(batch.pk, prepared_rows=rows)
+                            batch = advance_update(batch.pk)
                         self.stdout.write(f'Price update {batch.pk}: {batch.cursor}/{batch.row_count}')
                     finally:
-                        # A staged supplier import can contain a very large JSON
-                        # array. Release BOTH references before the long-lived
-                        # consumer continues with unrelated background jobs.
-                        # Otherwise the completed import can stay resident for
-                        # hours, causing a 512-MiB Render instance to be OOM killed.
-                        del rows
+                        # Each step reads at most BATCH_SIZE source rows. The
+                        # whole immutable archive remains in PostgreSQL.
                         del batch
                 if options['watch']:
                     from procurement.selection_rule_views import warm_selection_preview

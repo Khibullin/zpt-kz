@@ -78,7 +78,10 @@ def stage_update(file, supplier, user, date, full_catalog=False):
         raise ValueError('Дата прайса не может быть в будущем.')
     # Check identical source first (including pending staged imports) so a retry
     # never creates another history entry nor blocks with the unfinished batch.
-    digest = hashlib.sha256(file.read()).hexdigest()
+    checksum = hashlib.sha256()
+    for block in iter(lambda: file.read(1024 * 1024), b''):
+        checksum.update(block)
+    digest = checksum.hexdigest()
     file.seek(0)
     previous = PriceUpdate.objects.filter(
         supplier=supplier, sha256=digest, checked_on=date,
@@ -165,9 +168,11 @@ def advance_update(batch_id, prepared_rows=None):
     if batch.status == 'done':
         return batch
     batch.status = 'running'
-    from .price_source import stored_rows_slice
-    stored = prepared_rows if prepared_rows is not None else batch.rows
-    rows = list(stored_rows_slice(stored, batch.cursor, batch.cursor + BATCH_SIZE))
+    from .price_source import iter_price_rows, stored_rows_slice
+    if prepared_rows is None:
+        rows = list(iter_price_rows(batch.pk, start=batch.cursor, stop=batch.cursor + BATCH_SIZE))
+    else:
+        rows = list(stored_rows_slice(prepared_rows, batch.cursor, batch.cursor + BATCH_SIZE))
     brands = {row['brand'] for row in rows}
     articles = {row['article'] for row in rows}
     existing = {(o.brand, o.article): o for o in Offer.objects.filter(
@@ -270,11 +275,13 @@ def advance_update(batch_id, prepared_rows=None):
         if batch.full_catalog:
             # Only finalize after every validated row was applied. Never act on a partial upload.
             keys, unknown_brand_articles = set(), set()
-            for row in stored_rows_slice(stored):
+            source_rows = (iter_price_rows(batch.pk, fields=('brand', 'article')) if prepared_rows is None
+                           else stored_rows_slice(prepared_rows))
+            for row in source_rows:
                 keys.add((row['brand'], row['article']))
                 if not row['brand']:
                     unknown_brand_articles.add(row['article'])
-            absent = [o.pk for o in Offer.objects.filter(supplier=batch.supplier).only('pk', 'brand', 'article')
+            absent = [o.pk for o in Offer.objects.filter(supplier=batch.supplier).only('pk', 'brand', 'article').iterator(chunk_size=500)
                       if (o.brand, o.article) not in keys and o.article not in unknown_brand_articles]
             for start in range(0, len(absent), 500):
                 Offer.objects.filter(pk__in=absent[start:start+500]).update(stock='0', supplier_checked_on=batch.checked_on)
