@@ -118,6 +118,12 @@
 
 @media(max-width:600px){.step-heading.policy-heading .step-heading-main{flex-basis:auto}.step-policy-content{padding:12px}}
 </style>
+{% if request.GET.rules == "1" %}
+<div class="rule-header"><h1>Правила подготовки товаров к закупке</h1><p><a class="button" href="?">← Подготовка товаров к закупке</a> <a class="button" href="https://asiagreat.kz/cabinet/rules/">Все правила</a></p></div>
+<section class="rule-card" id="rules-pick"><h2>Выбор товара из прайса</h2>{% include "procurement/selection_policy_pick.html" %}</section>
+<section class="rule-card" id="rules-apify"><h2>Мониторинг Kaspi</h2>{% include "procurement/selection_policy_apify.html" %}</section>
+<section class="rule-card" id="rules-buying"><h2>Проверка выгодности</h2>{% include "procurement/selection_policy_buying.html" %}</section>
+{% else %}
 <div class="rule-header"><h1>Подготовка товаров к закупке</h1><p>Прайс {{ selected_supplier.name }} → выбор товара → ручной мониторинг Kaspi → проверка выгодности</p></div>
 <section class="rule-card step-card omega-first-step" aria-labelledby="omega-pick-title">
   <div class="step-heading omega-pick-head policy-heading">
@@ -127,26 +133,7 @@
   
   <details class="step-policy" id="rules-pick">
     <summary>Правила</summary>
-    <div class="step-policy-content">
-      <ol>
-        <li><strong>Поставщик — {{ selected_supplier.name }}. История прайсов и запросов ведётся отдельно.</strong></li>
-        <li><strong>Закупочная цена — по выбранному порогу в блоке №1; по умолчанию от 1 000 ₸ за продаваемую единицу. Порог можно изменить для отдельного запроса.</strong></li>
-        <li><strong>Наличие — только товары с положительным остатком.</strong></li>
-        <li><strong>Категории — все товары выбранных категорий или групп.</strong> Если в прайсе нет категории, она предварительно определяется по названию. Неопознанные товары остаются в «Без категории»; применимость этим не подтверждается.</li>
-        <li><strong>Приоритетные марки и модели:</strong>
-          <ul>
-            {% for group in vehicle_priority_groups %}
-            <li><strong>{{ group.make }}:</strong> {{ group.models }}.</li>
-            {% endfor %}
-          </ul>
-          <p>Сначала обрабатываются товары для приоритетных моделей, затем остальные товары выбранных категорий. Модель определяется по применимости в прайсе поставщика, а не по бренду запчасти. Неясная модель или поколение сохраняются для уточнения; текст прайса не подтверждает точную применимость.</p>
-        </li>
-        <li><strong>Возраст автомобиля — до 20 лет, с возможностью изменения.</strong> Модель и поколение сверять с применимостью в прайсе. Данные без подтверждённого поколения или возраста рассматривать отдельно для уточнения.</li>
-        <li><strong>Комплектность:</strong> закупочную цену и цену Kaspi сравнивать за одинаковую продаваемую единицу. Штука, пара и комплект не равнозначны.</li>
-        <li><strong>Результат — сохранённый запрос и список товаров для поиска на Kaspi.</strong></li>
-      </ol>
-      <p>Все выбранные категории рассматриваются на равных условиях. Спрос оценивает менеджер. Каждый новый прайс требует новой проверки Kaspi всех отобранных товаров, даже при прежнем артикуле и закупочной цене.</p>
-    </div>
+    {% include "procurement/selection_policy_pick.html" %}
   </details>
   </div>
   <form method="post" enctype="multipart/form-data" class="price-upload-form omega-upload-compact">
@@ -567,21 +554,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <div class="step-heading policy-heading"><div class="step-heading-main"><span class="step-number">2</span><div><h2 id="apify-step-title">Подготовка мониторинга</h2><p class="muted">Поиск запчастей внутри категорий магазина Kaspi.kz.</p></div></div>
   <details class="step-policy" id="rules-apify">
     <summary>Правила</summary>
-    <div class="step-policy-content"><ol>
-      <li><strong>Категория Kaspi.kz</strong> — Автотовары → Автозапчасти.</li>
-      <li><strong>Стабилизаторы</strong> — Автозапчасти → Ходовая часть → Стабилизатор, крепление.</li>
-      <li><strong>Поисковая строка</strong> — название детали и полный артикул.</li>
-      <li><strong>Совпадение</strong> — бренд и полный артикул проверяются по карточке Kaspi.</li>
-      <li><strong>Порог закупки</strong> — выбранный в блоке №1; можно от 1 000 ₸.</li>
-      <li><strong>Города</strong> — только отмеченные галочками.</li>
-      <li><strong>Карточки</strong> — до 20 на запрос в каждом выбранном городе.</li>
-      <li><strong>Цена</strong> — минимальная среди найденных совпавших карточек и их продавцов.</li>
-      <li><strong>Партия</strong> — по умолчанию 1 000 запросов; доступны 500 / 1 000 / 1 500 / 2 000.</li>
-      <li><strong>Количество файлов</strong> — зависит от числа запросов и размера партии, а не от городов.</li>
-      <li><strong>Повторы запросов</strong> — исключаются.</li>
-      <li><strong>Отзывы</strong> — не загружаются.</li>
-      <li><strong>Мониторинг</strong> — вручную в Kaspi. Apify отключён.</li>
-    </ol></div>
+    {% include "procurement/selection_policy_apify.html" %}
   </details>
   </div>
   {% if not apify_enabled %}<p class="muted">Мониторинг выполняется вручную в Kaspi. Apify отключён; сохранённые запросы и история доступны ниже.</p><details><summary>Архив подготовки JSON</summary>{% endif %}
@@ -646,25 +619,7 @@ document.addEventListener('DOMContentLoaded',function(){
   
   <details class="step-policy" id="rules-buying">
     <summary>Правила</summary>
-    <div class="step-policy-content">
-      <ol>
-        <li><strong>Закупочная цена — от 1 000 ₸ за продаваемую единицу. Чистая прибыль — от 1 000 ₸.</strong></li>
-        <li><strong>Доходность — не ниже 50% после комиссии и всех расходов.</strong></li>
-        <li><strong>Категории — все выбранные.</strong></li>
-        <li><strong>Наличие — подтверждённый положительный остаток у поставщика.</strong></li>
-        <li><strong>Первичное совпадение — бренд и полный артикул самой карточки, а не поисковый запрос. Пробелы и тире в артикуле не учитываются; все буквы и цифры, включая L/R, должны совпадать. Подтверждённый вариант PARTS-MALL / PMC PARTS MALL допускается. Явные противоречия стороны, оси или количества в штуках исключаются; неизвестное исполнение проверяет менеджер.</strong></li>
-        <li><strong>Цена выгрузки — минимум среди полученных карточек и продавцов, а не подтверждённый минимум всего Kaspi. Результаты Фаэтона доступны в общем списке; менеджер проверяет товар и актуальную цену на Kaspi при выборе.</strong></li>
-        <li><strong>Сравнение карточек — сопоставление наименования, бренда, полного артикула, стороны, исполнения, комплектности, фотографий, характеристик и применимости. Штуку и комплект не считать одним товаром; неизвестные сведения проверяет менеджер.</strong></li>
-        <li><strong>Скриншот Kaspi — на странице сравнения есть кнопка «Загрузить скриншот»; снимок сохраняется отдельно от фотографии товара и не подтверждает совпадение автоматически.</strong></li>
-        <li><strong>Подтверждение соответствия — три статуса: «Совпадение подтверждено», «Требует проверки», «Не соответствует».</strong></li>
-        <li><strong>Расчёт доходности — чистая прибыль / закупочная цена × 100%. Упаковка — 250 ₸, учитывается один раз.</strong></li>
-        <li><strong>Сортировка — по доходности в процентах, по убыванию.</strong></li>
-        <li><strong>Новый цикл — результаты связываются с выбранным запросом из блока 2; закупочная цена и наличие берутся из его прайса, а цены Kaspi — только из нового JSON. Старые выгрузки не подмешиваются.</strong></li>
-        <li><strong>История — исходные строки новых JSON сохраняются для повторной обработки без нового запуска Apify. Цены, расчёты, сравнения и подтверждения сохраняются. Повторный импорт той же выгрузки не перезаписывает применённую цену со скриншота. Старые товары автоматически не удаляются.</strong></li>
-        <li><strong>Закупка — только после подтверждения соответствия товара, актуальной цены и возможности исполнения заказа.</strong></li>
-      </ol>
-      <p class="muted">Отсутствие фотографии или характеристик не означает несовпадение товара. Такая карточка получает статус «Требует проверки».</p>
-    </div>
+    {% include "procurement/selection_policy_buying.html" %}
   </details>
   </div>
   <form method="post" enctype="multipart/form-data" class="buying-upload" id="apify-source-upload">
@@ -789,5 +744,5 @@ document.addEventListener('DOMContentLoaded',function(){
 }());
 </script>
 {% load static %}<script src="{% static 'procurement/price_updates.js' %}" defer></script>
+{% endif %}
 {% endblock %}
-
