@@ -103,7 +103,7 @@ def run():
             print('Freezing source writes and reconnecting application sessions', flush=True)
             control.execute(sql.SQL('ALTER DATABASE {} SET default_transaction_read_only=on').format(sql.Identifier(database)))
             frozen = True
-            control.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()').fetchall()
+            control.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND pid<>pg_backend_pid()').fetchall()
             print('Copying all schema, rows, indexes and sequences', flush=True)
             with tempfile.TemporaryFile() as dump_error, tempfile.TemporaryFile() as restore_error:
                 dump = subprocess.Popen(['pg_dump','--format=custom','--no-owner','--no-privileges'],
@@ -131,7 +131,7 @@ def run():
         finally:
             if frozen:
                 control.execute(sql.SQL('ALTER DATABASE {} RESET default_transaction_read_only').format(sql.Identifier(database)))
-                control.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()').fetchall()
+                control.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND pid<>pg_backend_pid()').fetchall()
                 print('Source write setting restored after failure',flush=True)
 
 
