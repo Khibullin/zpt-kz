@@ -9,6 +9,7 @@ def summarize(payload):
     if not isinstance(payload, dict) or not isinstance(payload.get('rows'), list):
         raise ValidationError('Нужны сохранённые строки расчёта.')
     totals = {k: Decimal('0') for k in ('china_sales', 'omega_sales', 'omega_cost', 'pending_sales')}
+    totals['pending_count'] = 0
     seen = set()
     for row in payload['rows']:
         try:
@@ -24,12 +25,13 @@ def summarize(payload):
                 totals['china_sales'] += value
             elif group == 'Омега':
                 cost = Decimal(row['cost'])
-                if not cost.is_finite() or cost < 0:
+                if not cost.is_finite() or (cost < 0 and row.get('operation') != 'Возврат'):
                     raise ValueError
                 totals['omega_sales'] += value
                 totals['omega_cost'] += cost
             elif group == 'Не определено':
                 totals['pending_sales'] += value
+                totals['pending_count'] += 1
             else:
                 raise ValueError
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:

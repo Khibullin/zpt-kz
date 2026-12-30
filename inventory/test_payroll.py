@@ -48,7 +48,7 @@ class PayrollTests(SimpleTestCase):
             with patch('inventory.payroll_views.render', return_value=HttpResponse(status=403)) as render:
                 rashid_salary(request)
                 self.assertEqual(render.call_args.kwargs['status'], 403)
-        request = RequestFactory().post('/office/accounting/rashid-salary/')
+        request = RequestFactory().put('/office/accounting/rashid-salary/')
         request.user = SimpleNamespace(is_authenticated=True, is_active=True, is_superuser=True)
         self.assertEqual(rashid_salary(request).status_code, 405)
 
@@ -60,6 +60,6 @@ class PayrollTests(SimpleTestCase):
         totals = summarize({'rows': [row(1,'Китай','100'),row(2,'Не определено','800')]})
         request=SimpleNamespace(user=SimpleNamespace(is_authenticated=True, username='owner', email='', get_full_name=lambda:''))
         html=render_to_string('inventory/rashid_salary.html',dict(report=report,reports=[report],totals=totals,groups=[],request=request))
-        for term in ('Зарплата Рашида', '100\xa0020,00', 'Предварительный расчёт', 'История расчётов', 'Служебная информация', 'пока не начислен'):
+        for term in ('Зарплата Рашида', '100\xa0020,00', 'Предварительный расчёт', 'История зарплат', 'Служебная информация', 'пока не начислен'):
             self.assertIn(term,html)
         self.assertNotIn('<details open',html)

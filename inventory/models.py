@@ -4,6 +4,16 @@ from django.db import models
 import uuid
 
 
+class PayrollSalesSource(models.Model):
+    filename = models.CharField('Файл продаж', max_length=255)
+    digest = models.CharField(max_length=64, unique=True)
+    original_data = models.BinaryField(editable=False)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+
 class PayrollCalculation(models.Model):
     period = models.DateField('Месяц расчёта', help_text='Первое число месяца')
     preliminary = models.BooleanField('Предварительный расчёт', default=True)
@@ -11,6 +21,7 @@ class PayrollCalculation(models.Model):
     created_at = models.DateTimeField('Сохранено', auto_now_add=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False)
     digest = models.CharField(max_length=64, editable=False)
+    sales_source = models.ForeignKey(PayrollSalesSource, null=True, blank=True, on_delete=models.PROTECT, related_name='calculations', editable=False)
 
     class Meta:
         verbose_name = 'Расчёт зарплаты Рашида'

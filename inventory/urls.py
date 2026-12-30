@@ -3,7 +3,7 @@ from django.views.generic import RedirectView
 from . import comparison_views
 from . import update_views, evidence_views
 from core.interface_rules import reconciliation_rules, salary_rules
-from .payroll_views import rashid_salary
+from .payroll_views import rashid_salary, salary_source
 from . import purchasing
 from . import supplier_statements
 from . import views, document_views, matching_views, tools_views
@@ -11,6 +11,7 @@ from . import workspace_views as workspace
 app_name = 'inventory'
 urlpatterns = [
     path('rashid-salary/', rashid_salary, name='rashid_salary'),
+    path('rashid-salary/source/<int:pk>/', salary_source, name='salary_source'),
     path('rashid-salary/rules/', salary_rules, name='rashid_salary_rules'),
     path('warehouses/new/', workspace.warehouse_new, name='warehouse_new'),
     path('updates/groups/confirm/',evidence_views.review_group,name='kaspi_group_review'),
