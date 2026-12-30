@@ -3,6 +3,50 @@ from django.conf import settings
 from django.db import models
 import uuid
 
+
+class PayrollCalculation(models.Model):
+    period = models.DateField('Месяц расчёта', help_text='Первое число месяца')
+    preliminary = models.BooleanField('Предварительный расчёт', default=True)
+    payload = models.JSONField('Данные расчёта')
+    created_at = models.DateTimeField('Сохранено', auto_now_add=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False)
+    digest = models.CharField(max_length=64, editable=False)
+
+    class Meta:
+        verbose_name = 'Расчёт зарплаты Рашида'
+        verbose_name_plural = 'Расчёты зарплаты Рашида'
+        ordering = ['-period', '-created_at', '-pk']
+        constraints = [models.UniqueConstraint(fields=['period', 'digest'], name='inventory_unique_payroll_revision')]
+
+    def clean(self):
+        super().clean()
+        from .payroll import validate_payload
+        from django.core.exceptions import ValidationError
+        validate_payload(self.payload)
+        if self.period and self.period.day != 1:
+            raise ValidationError({'period': 'Укажите первое число месяца.'})
+        if self.period:
+            from datetime import datetime
+            try:
+                for row in self.payload['rows']:
+                    occurred = datetime.strptime(row['date'], '%d.%m.%Y').date()
+                    if (occurred.year, occurred.month) != (self.period.year, self.period.month):
+                        raise ValueError
+            except (ValueError, KeyError, TypeError) as exc:
+                raise ValidationError('Все строки должны относиться к выбранному месяцу.') from exc
+        if self.pk:
+            raise ValidationError('Сохранённая версия неизменна. Добавьте новую версию расчёта.')
+
+    def save(self, *args, **kwargs):
+        import hashlib, json
+        self.digest = hashlib.sha256(json.dumps({'preliminary': self.preliminary, 'payload': self.payload},
+            ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'Рашид · {self.period:%m.%Y} · {self.created_at:%d.%m.%Y %H:%M}' if self.created_at else f'Рашид · {self.period:%m.%Y}'
+
 class ImportBatch(models.Model):
     def __str__(self):
         return f'{self.filename} · {self.as_of}'

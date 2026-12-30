@@ -11,7 +11,7 @@ from django.views.decorators.http import require_safe
 
 GUIDE_PATH = Path(__file__).with_name('interface_rules.json')
 REGISTRY_URL = 'https://asiagreat.kz/cabinet/rules/'
-SECTIONS = {'reconciliation': 'reconciliation', 'repricer': 'repricing', 'buying': 'profitable'}
+SECTIONS = {'reconciliation': 'reconciliation', 'repricer': 'repricing', 'buying': 'profitable', 'salary': 'salary'}
 
 
 def load_guides():
@@ -23,6 +23,8 @@ def may_read(user, key):
         return False
     if user.is_superuser:
         return True
+    if key == 'salary':
+        return False
     from procurement.staff_access import profile, allowed
     if profile(user) is not None:
         return allowed(user, SECTIONS[key], 'view')
@@ -49,7 +51,7 @@ def guide_page(request, key):
     from_registry = request.GET.get('from') == 'registry' or urlsplit(request.META.get('HTTP_REFERER', '')).hostname == 'asiagreat.kz'
     context = dict(guide=guide, payload=payload,
                    back_url=REGISTRY_URL if from_registry else guide['back_url'],
-                   base_template='inventory/base.html' if key == 'reconciliation' else 'procurement/base.html')
+                   base_template='inventory/base.html' if key in {'reconciliation', 'salary'} else 'procurement/base.html')
     response = render(request, 'office/interface_rule.html', context)
     response['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
     response['Referrer-Policy'] = 'same-origin'
@@ -66,3 +68,7 @@ def repricer_rules(request):
 
 def buying_rules(request):
     return guide_page(request, 'buying')
+
+
+def salary_rules(request):
+    return guide_page(request, 'salary')

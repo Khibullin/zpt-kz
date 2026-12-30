@@ -103,6 +103,9 @@ class InterfaceRuleTests(unittest.TestCase):
         module.profile=lambda user:object()
         user=self.request(owner=False).user
         for key,section in views.SECTIONS.items():
+            if key == 'salary':
+                self.assertFalse(views.may_read(user, key))
+                continue
             with patch.dict(sys.modules,{'procurement.staff_access':module}):
                 with patch.object(module,'allowed',lambda user,s,action:s==section and action=='view',create=True):
                     self.assertTrue(views.may_read(user,key))

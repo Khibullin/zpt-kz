@@ -1,0 +1,29 @@
+{% extends 'inventory/base.html' %}{% load humanize %}
+{% block title %}Зарплата Рашида · ZPT.KZ{% endblock %}
+{% block content %}
+<style>
+.salary-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.salary-head h1{margin:0}.salary-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.salary-table td,.salary-table th{padding:8px 10px}.salary-table .number{text-align:right;white-space:nowrap}.salary-table tbody tr:nth-child(even){background:#f7f9fb}.salary-table thead th{position:sticky;top:0;background:#edf3f8}.salary-total{font-weight:700}.salary-negative{color:#9d302a}.salary-service{margin-top:20px;font-size:13px}.salary-service pre{white-space:pre-wrap;overflow-wrap:anywhere}.salary-table{font-variant-numeric:tabular-nums}.salary-panel{overflow:auto;max-width:100%}@media(max-width:900px){body.office-inventory .salary-summary{min-width:0}.salary-head h1{font-size:23px}}
+</style>
+<nav><a href="{% url 'inventory:purchases' %}">← Назад</a></nav>
+<div class="salary-head"><h1>Зарплата Рашида</h1><a class="button secondary" href="{% url 'inventory:rashid_salary_rules' %}">Правила</a></div>
+{% if report %}
+<div class="salary-meta"><strong>{{ report.period|date:'F Y' }}</strong><span class="status">{% if report.preliminary %}Предварительный расчёт{% else %}Полный расчёт{% endif %}</span><span class="muted">Сохранено {{ report.created_at|date:'d.m.Y H:i' }}</span></div>
+<p>{{ report.payload.coverage_note }}</p>
+{% if report.preliminary %}<div class="notice">После загрузки полного файла продаж за месяц итог будет пересчитан. Текущая версия сохранится в истории.</div>{% endif %}
+{% if totals.pending_sales %}<div class="notice">Продажи на {{ totals.pending_sales|floatformat:2|intcomma }} ₸ ожидают уточнения поставщика и закупочной цены. Процент по ним пока не начислен.</div>{% endif %}
+<div class="panel salary-panel"><table class="salary-table salary-summary"><thead><tr><th>Часть расчёта</th><th class="number">База, ₸</th><th class="number">Начислено, ₸</th></tr></thead><tbody>
+<tr><td>Оклад</td><td class="number">—</td><td class="number">{{ totals.base_salary|floatformat:2|intcomma }}</td></tr>
+<tr><td>Продажи китайских товаров · 20%</td><td class="number">{{ totals.china_sales|floatformat:2|intcomma }}</td><td class="number">{{ totals.china_bonus|floatformat:2|intcomma }}</td></tr>
+<tr><td>Наценка Омеги · 20%</td><td class="number">{{ totals.omega_markup|floatformat:2|intcomma }}</td><td class="number">{{ totals.omega_bonus|floatformat:2|intcomma }}</td></tr>
+<tr class="salary-total"><td>Итоговая зарплата{% if report.preliminary %} · предварительно{% endif %}</td><td></td><td class="number">{{ totals.salary|floatformat:2|intcomma }}</td></tr>
+</tbody></table>
+<p class="totals">Омега: продажи {{ totals.omega_sales|floatformat:2|intcomma }} ₸ − закупочная стоимость {{ totals.omega_cost|floatformat:2|intcomma }} ₸ = наценка {{ totals.omega_markup|floatformat:2|intcomma }} ₸.</p></div>
+{% for group, rows in groups %}{% if rows %}
+<h2>{% if group == 'Китай' %}Продажи китайских товаров{% elif group == 'Омега' %}Продажи и наценка Омеги{% else %}На проверке{% endif %}</h2>
+<div class="panel salary-panel"><table class="salary-table"><thead><tr><th>Дата / заказ</th><th>Товар</th><th class="number">Продажа, ₸</th>{% if group == 'Омега' %}<th class="number">Закупка, ₸</th><th class="number">Наценка, ₸</th>{% endif %}<th class="number">Начислено, ₸</th></tr></thead><tbody>
+{% for row in rows %}<tr><td>{{ row.date }}<br><small>{{ row.order }}</small></td><td>{% if row.source %}<a href="{{ row.source }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</td><td class="number">{{ row.value|floatformat:2|intcomma }}</td>{% if group == 'Омега' %}<td class="number">{{ row.cost|floatformat:2|intcomma }}</td><td class="number {% if row.markup|slice:':1' == '-' %}salary-negative{% endif %}">{{ row.markup|floatformat:2|intcomma }}</td>{% endif %}<td class="number">{% if row.bonus != None %}{{ row.bonus|floatformat:2|intcomma }}{% else %}На проверке{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}{% endfor %}
+<h2>История расчётов</h2><div class="panel"><ul>{% for version in reports %}<li><a href="?version={{ version.pk }}">{{ version.period|date:'F Y' }} · {{ version.created_at|date:'d.m.Y H:i' }}{% if version.preliminary %} · предварительно{% endif %}</a>{% if version.pk == report.pk %} · открытая версия{% endif %}</li>{% endfor %}</ul></div>
+<details class="salary-service"><summary>Служебная информация</summary><p>Источник: {{ report.payload.source_name }} · период {{ report.payload.source_period }}.</p><p>Контрольная сумма: {{ report.payload.source_digest }}</p><p>{{ report.payload.method_note }}</p>{% for note in report.payload.notes %}<p>{{ note }}</p>{% endfor %}<p>Сохранение расчёта не выполняет выплату и не создаёт складских или денежных проводок.</p></details>
+{% else %}<div class="panel">Сохранённых расчётов пока нет.</div>{% endif %}
+{% endblock %}

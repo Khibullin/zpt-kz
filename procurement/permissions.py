@@ -33,6 +33,7 @@ def navigation_access(request):
         ('reconciliation','Сверка остатков','inventory:updates'),
         ('kaspi','Товары для Kaspi','procurement:kaspi_products'),
         ('repricing','Репрайсинг','repricer:dashboard'),
+        ('salary','Зарплата Рашида','inventory:rashid_salary'),
         ('employees','Сотрудники и права','procurement:users'),
     ]
     # Existing users without a matrix keep the original navigation predicates.
@@ -47,6 +48,9 @@ def navigation_access(request):
             elif name.startswith('inventory:'): visible = accounting
             elif section == 'repricing': visible = bool(request.user.is_authenticated and request.user.is_staff)
             else: visible = role is not None
+        if section == 'salary':
+            from inventory.payroll import may_read_payroll
+            visible = may_read_payroll(request.user)
         if visible:
             url = reverse(name) + ('?supplier=&mode=best' if section == 'profitable' else '')
             if section == 'purchases' and employee is not None and not allowed(request.user, 'purchases'):
