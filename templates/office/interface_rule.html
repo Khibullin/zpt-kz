@@ -11,7 +11,7 @@
 .office-rule :is(a,summary):focus-visible{outline:2px solid #087e88;outline-offset:3px}@media(max-width:600px){.office-rule-content{padding:16px}.office-rule h1{font-size:23px}}
 </style>
 <div class="office-rule" data-office-rule data-registry-version="{{ payload.registry_version }}">
-<h1>{{ guide.title }}</h1><a class="office-rule-back" href="{{ back_url }}">← Назад</a>
+<h1>{{ guide.title }}</h1><a data-office-list-back class="office-rule-back" href="{{ back_url }}">← Назад</a>
 <article class="office-rule-content">
 {% for part in guide.parts %}<section class="office-rule-part" data-rule-part="{{ part.id }}"><h2>{{ part.title }}</h2><div class="office-rule-text">{{ part.body }}</div></section>{% endfor %}
 <details class="office-rule-technical" data-rule-technical><summary>Служебная информация</summary><pre>{{ guide.technical }}</pre></details>

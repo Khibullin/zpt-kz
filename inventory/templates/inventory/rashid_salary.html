@@ -4,7 +4,7 @@
 <style>
 .salary-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.salary-head h1{margin:0}.salary-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.salary-table td,.salary-table th{padding:8px 10px}.salary-table .number{text-align:right;white-space:nowrap}.salary-table tbody tr:nth-child(even){background:#f7f9fb}.salary-table thead th{position:sticky;top:0;background:#edf3f8}.salary-total{font-weight:700}.salary-negative{color:#9d302a}.salary-service{margin-top:20px;font-size:13px}.salary-service pre{white-space:pre-wrap;overflow-wrap:anywhere}.salary-table{font-variant-numeric:tabular-nums}.salary-panel{overflow:auto;max-width:100%}@media(max-width:900px){body.office-inventory .salary-summary{min-width:0}.salary-head h1{font-size:23px}}
 </style>
-<nav><a href="{% url 'inventory:purchases' %}">← Назад</a></nav>
+<nav><a data-office-list-back href="{% url 'inventory:purchases' %}">← Назад</a></nav>
 <div class="salary-head"><h1>Зарплата Рашида</h1><a class="button secondary" href="{% url 'inventory:rashid_salary_rules' %}">Правила</a></div>
 {% if report %}
 <div class="salary-meta"><strong>{{ report.period|date:'F Y' }}</strong><span class="status">{% if report.preliminary %}Предварительный расчёт{% else %}Полный расчёт{% endif %}</span><span class="muted">Сохранено {{ report.created_at|date:'d.m.Y H:i' }}</span></div>
